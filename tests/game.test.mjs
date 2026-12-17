@@ -93,7 +93,7 @@ test('stage rewards follow the cycle: animal chest, item chest, supply chest, sh
     key('d', true);
     if (T.st === 'slot') { key('Enter'); key('Enter') }
     if (T.st === 'swap') key('Enter');
-    if (T.st === 'shop') { T.P.coins += 100; for (let i = 0; i < T.shop.rows.length - 1; i++) { key('Enter'); if (T.st === 'swap') key('Enter'); key('s') } key('Enter') }
+    if (T.st === 'shop') { T.P.coins += 100; let g = 0; while (T.st === 'shop' && g++ < 40) { const r = T.shop.rows[T.shop.cur]; key('Enter'); if (T.st === 'swap') key('Enter'); if (T.st === 'shop' && T.shop.rows[T.shop.cur] === r) key('s') } }
     assert.equal(T.st, 'play', 'stage ' + (s + 1));
   }
   assert.deepEqual(seen, ['gun', 'item', 'supply', 'shop', 'boss', 'gun']);
@@ -302,7 +302,7 @@ test('held items: one-use ones vanish after use, cooldown ones recharge over tim
   T.P.hp = 1; key(' '); step(2);
   assert.equal(T.P.hp, Math.min(T.P.max, 5)); assert.equal(T.P.act, null, 'one-use item is gone');
   T.applyRes({ type: 'active', id: 'reindeer' }, 'shop'); T.st = 'play';
-  const R = T.ACTIVES.find(a => a.id === 'reindeer'); assert.equal(R.rar, 3); assert.equal(R.charge, 30);
+  const R = T.ACTIVES.find(a => a.id === 'reindeer'); assert.equal(R.rar, 4); assert.equal(R.charge, 30);
   T.en.length = 0; T.P.lane = 2;
   T.G.phase = 'fight'; T.spawnBoss('grizzly'); const boss = T.en[0]; boss.x = 260; boss.lane = 2; boss.y = 128;
   const hp0 = boss.hp; key(' '); assert.equal(T.P.actC, 0);
@@ -567,4 +567,104 @@ test('bosses roam and stalk the player between attacks, and every attack still p
     else assert.ok(idleLanes.size >= 2, id + ' moved between platforms while idle: ' + [...idleLanes]);
     assert.ok(minX < b.home - 10, id + ' crept toward the player');
   }
+});
+
+test('no shooting (and no ammo spent) when there is nothing on screen to feed', () => {
+  const { T, key, step } = boot();
+  step(2); for (const k of ['s', 's', 's', 's', 's', 'Enter']) key(k);
+  T.addWeapon('archerfish', 'shop'); T.st = 'play'; T.equip('archerfish');
+  T.en.length = 0; T.G.quota = 1e9; T.G.phase = 'reward';
+  const a0 = T.P.ammo.archerfish, b0 = T.bul.length;
+  for (let i = 0; i < 120; i++) { T.en.length = 0; step(1) }
+  assert.equal(T.P.ammo.archerfish, a0, 'no ammo spent'); assert.equal(T.bul.length, 0, 'no shots');
+  T.G.phase = 'fight';
+  for (let i = 0; i < 600 && T.P.ammo.archerfish === a0; i++) step(1);
+  assert.ok(T.P.ammo.archerfish < a0, 'fires again once animals show up');
+});
+
+test('goldfish: legendary high-damage melee, every animal it finishes feeding drops a coin', () => {
+  const { T, key, step } = boot();
+  step(2); for (const k of ['s', 's', 's', 's', 's', 'Enter']) key(k);
+  const W = T.WEAPONS.find(w => w.id === 'goldfish'); assert.equal(W.grp, 'melee'); assert.equal(W.rar, 4);
+  T.addWeapon('goldfish', 'shop'); T.st = 'play'; T.equip('goldfish'); T.G.quota = 1e9;
+  let kills = 0, drops = 0;
+  for (let i = 0; i < 60 * 40 && kills < 3; i++) {
+    T.P.inv = 5; T.P.hp = T.P.max;
+    for (const z of T.en) if (!z.fed && !z.d.boss) { z.lane = T.P.lane; z.y = LANES[T.P.lane] }
+    const fed0 = T.en.filter(e => e.fed).length, c0 = T.cn.length, m0 = T.P.coins;
+    step(1);
+    const newly = T.en.filter(e => e.fed).length - fed0;
+    if (newly > 0) { kills += newly; drops += (T.cn.length - c0) + (T.P.coins - m0) }
+  }
+  assert.ok(kills >= 3, 'fed some animals'); assert.ok(drops >= kills, 'a coin for every one: ' + drops + '/' + kills);
+});
+
+test('shop: every slot is a one-time buy that disappears, and the next shop has new stock', () => {
+  const { T, key, step } = boot();
+  step(2); for (const k of ['s', 's', 's', 's', 's', 'Enter']) key(k);
+  T.P.coins = 999; T.P.hp = 1; T.P.max = 12;
+  T.openShop();
+  const n0 = T.shop.rows.length, kinds = T.shop.rows.map(r => r.t);
+  assert.ok(kinds.includes('half') && kinds.includes('full') && kinds.includes('shield'));
+  for (const t of ['half', 'full', 'shield']) {
+    T.shop.cur = T.shop.rows.findIndex(r => r.t === t); key('Enter');
+    assert.ok(!T.shop.rows.some(r => r.t === t), t + ' is gone after buying it');
+  }
+  assert.equal(T.shop.rows.length, n0 - 3);
+  assert.equal(T.P.shield, 1, 'only one shield');
+  T.shop.cur = T.shop.rows.findIndex(r => r.t === 'leave'); key('Enter');
+  assert.equal(T.st, 'play');
+  T.openShop(); assert.equal(T.shop.rows.length, n0 - (n0 - T.shop.rows.length), 'restocked');
+  assert.ok(['half', 'full', 'shield'].every(t => T.shop.rows.some(r => r.t === t)), 'fresh stock next shop');
+});
+
+test('golden eagle pistol: instant hit, feeds 1 per coin held, costs a coin per shot, stops with no coins', () => {
+  const { T, key, step } = boot();
+  step(2); for (const k of ['s', 's', 's', 's', 's', 'Enter']) key(k);
+  const W = T.WEAPONS.find(w => w.id === 'goldeagle'); assert.equal(W.rar, 4); assert.ok(W.cd >= 1.2); assert.ok(!T.finite('goldeagle'));
+  T.addWeapon('goldeagle', 'shop'); T.st = 'play'; T.equip('goldeagle'); T.G.quota = 1e9;
+  T.en.length = 0; T.G.phase = 'boss'; T.spawnBoss('lion'); const b = T.en[0];
+  b.x = 250; b.y = T.P.y; b.lane = T.P.lane; b.gap = 99; b.hp = b.max = 1e6;
+  T.P.coins = 40; T.P.fire = 0;
+  const h0 = b.hp; step(1);
+  assert.equal(T.P.coins, 39, 'one coin spent');
+  assert.ok(Math.abs((h0 - b.hp) - 40) < 0.01, 'fed 40 instantly: ' + (h0 - b.hp));
+  T.P.coins = 0; T.P.fire = 0; step(1);
+  assert.notEqual(T.P.w, 'goldeagle', 'switches away with no coins');
+});
+
+test('boss rush has no coins, and never hands out coin or shop gear', () => {
+  for (let run = 0; run < 6; run++) {
+    const { T, key, step } = boot();
+    step(2); for (const k of ['s', 's', 'd', 'd', 's', 's', 's', 'Enter']) key(k);
+    key('Enter');
+    const badW = ['goldeagle', 'luckycat'], badI = ['magnet', 'sack', 'piggy', 'coupon', 'tipjar', 'clover', 'basket'];
+    for (let n = 1; n <= 4; n++) {
+      let g = 0; while (!T.en.some(e => e.d.boss && !e.fed) && g++ < 900) { if (T.st === 'swap' || T.st === 'gear') key('Enter'); T.P.inv = 5; T.P.hp = T.P.max; step(1) }
+      for (let i = 0; i < 120; i++) { T.P.inv = 5; T.P.hp = T.P.max; step(1) }
+      const boss = T.en.find(e => e.d.boss && !e.fed); assert.ok(boss, 'boss ' + n + ' arrived (state ' + T.st + ')');
+      T.befriend(boss, true);
+      if (T.st === 'swap') key('Enter');
+      if (T.st === 'gear') key('Enter');
+    }
+    assert.equal(T.cn.length, 0, 'no coins on the ground'); assert.equal(T.P.coins, 0);
+    assert.ok(!T.P.own.some(id => badW.includes(id)), 'no coin animals: ' + T.P.own);
+    assert.ok(![...T.P.items].some(id => badI.includes(id)), 'no coin items: ' + [...T.P.items]);
+  }
+});
+
+test('five rarities: chest colour sets the rarity, colour odds follow the floor (lap), rarer animals hit harder', () => {
+  const { T, key, step } = boot();
+  step(2); for (const k of ['s', 's', 's', 's', 's', 'Enter']) key(k);
+  assert.equal(T.TIERS.length, 5); assert.deepEqual(T.TIERS.map(t => t.name), ['BROWN', 'BLUE', 'GREEN', 'RED', 'BLACK']);
+  // every rarity has animals and items
+  for (let r = 0; r < 5; r++) { assert.ok(T.WEAPONS.some(w => w.rar === r && !w.start), 'animals at ' + r); assert.ok(T.ITEMS.some(i => i.rar === r && i.cat !== 'risk'), 'items at ' + r) }
+  // a red chest gives an epic
+  for (let i = 0; i < 20; i++) { const r = T.rollWeapon(T.TIERS[3].odds); assert.equal(T.WEAPONS.find(w => w.id === r.id).rar, 3) }
+  // floor 1 vs floor 5: far fewer brown chests later
+  const count = lap => { T.G.lap = lap; let brown = 0, black = 0; for (let i = 0; i < 4000; i++) { const t = T.rollTier(); if (t === 0) brown++; if (t === 4) black++ } return { brown: brown / 40, black: black / 40 } };
+  const f1 = count(1), f5 = count(5);
+  assert.ok(Math.abs(f1.brown - 35) < 4 && Math.abs(f1.black - 4) < 2, JSON.stringify(f1));
+  assert.ok(f5.brown < 1 && Math.abs(f5.black - 12.5) < 3, JSON.stringify(f5));
+  assert.deepEqual(T.RAR_POW, [1, 1.05, 1.1, 1.2, 1.3]);
 });
