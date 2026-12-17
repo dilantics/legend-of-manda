@@ -159,7 +159,11 @@ test('boss rush: gear card first, random unlimited animal and item, five bosses,
     T.befriend(b, true);
     for (let i = 0; i < 60 && T.st === 'play'; i++) step(1);
     if (T.st === 'swap') key('Enter');
-    if (n < 5) { assert.equal(T.P.list.length, 1 + n); }
+    if (n < 5) {
+      assert.equal(T.st, 'gear', 'gear card after fight ' + n); assert.equal(T.G.rushGear.after, b.d.name);
+      assert.equal(T.P.list.length, 1 + n);
+      key('Enter'); assert.equal(T.st, 'play');
+    }
   }
   assert.deepEqual(fought.sort(), ['coyote', 'eagle', 'gator', 'lion', 'queenbee']);
   for (let i = 0; i < 300 && T.st === 'play'; i++) step(1);
@@ -249,7 +253,7 @@ test('collection remembers every animal, item and active found, and pages throug
   T.addWeapon('owl', 'shop'); T.st = 'play'; T.addItem('honey'); T.applyRes({ type: 'active', id: 'net' }, 'shop'); T.st = 'play';
   assert.ok(T.coll.w.includes('owl') && T.coll.w.includes('frog') && T.coll.i.includes('honey') && T.coll.a.includes('net'));
   T.st = 'over'; key('Enter'); assert.equal(T.st, 'title');
-  for (const k of ['s', 's', 's', 's', 'Enter']) key(k);
+  T.setup.row = 5; key('Enter');
   assert.equal(T.st, 'coll');
   for (let i = 0; i < 12; i++) key('d');
   key('s'); for (let i = 0; i < 12; i++) key('d');
@@ -454,4 +458,60 @@ test('Pet Supply: one use, drops a green and a brown ammo box that refill when p
   key(' '); assert.equal(T.P.act, null, 'used up');
   for (let i = 0; i < 60 * 4; i++) { T.P.inv = 5; T.P.hp = T.P.max; step(1) }
   assert.ok(T.P.ammo.archerfish > 50, 'refilled by the boxes');
+});
+
+test('boss rush heals a heart and refills every animal after each fight', () => {
+  const { T, key, step } = boot();
+  step(2); for (const k of ['s', 's', 'd', 'd', 's', 's', 's', 'Enter']) key(k);
+  key('Enter');
+  T.addWeapon('archerfish', 'play'); T.P.ammo.archerfish = 1; T.P.hp = 1;
+  let g = 0; while (!T.en.some(e => e.d.boss && !e.fed) && g++ < 400) step(1);
+  T.G.bossHit = 1; // took a hit, so no max-heart bonus muddles the count
+  T.befriend(T.en.find(e => e.d.boss && !e.fed), true);
+  assert.equal(T.P.hp, 3, '+1 heart');
+  assert.equal(T.P.ammo.archerfish, T.WEAPONS.find(w => w.id === 'archerfish').ammo, 'ammo refilled');
+});
+
+test('continue run: checkpoints save the run, CONTINUE RUN restores it, a lost run clears it', () => {
+  const { T, key, step } = boot();
+  step(2); for (const k of ['s', 's', 's', 's', 's', 'Enter']) key(k);
+  assert.equal(T.loadRun().kind, 'stage', 'saved at the start of the run');
+  T.addWeapon('owl', 'shop'); T.st = 'play'; T.addItem('honey'); T.P.coins = 7; T.G.stage = 3; T.G.score = 1234;
+  T.saveRun('stage');
+  // back to the title as if the tab had been closed and reopened
+  T.st = 'title'; T.setup.row = 0;
+  key('Enter');
+  assert.equal(T.st, 'play');
+  assert.ok(T.P.own.includes('owl') && T.P.items.has('honey'));
+  assert.equal(T.P.coins, 7); assert.equal(T.G.stage, 3); assert.equal(T.G.score, 1234);
+  // boss checkpoint: continue goes straight into that boss
+  T.G.phase = 'fight'; T.spawnBoss('lion'); assert.equal(T.loadRun().kind, 'boss'); assert.equal(T.loadRun().boss, 'lion');
+  T.st = 'title'; T.setup.row = 0; key('Enter');
+  for (let i = 0; i < 200 && !T.en.some(e => e.d.boss && !e.fed); i++) step(1);
+  assert.equal(T.en.find(e => e.d.boss && !e.fed).type, 'lion');
+  // losing clears the save
+  T.P.hp = 1; T.P.shield = 0; T.P.inv = 0; T.hurt();
+  assert.equal(T.st, 'over'); assert.equal(T.loadRun(), null);
+});
+
+test('starting a new run over a saved one asks first', () => {
+  const { T, key, step } = boot();
+  step(2); for (const k of ['s', 's', 's', 's', 's', 'Enter']) key(k);
+  T.G.score = 999; T.saveRun('stage');
+  T.st = 'title'; T.setup.row = 6; T.setup.confirm = 0;
+  key('Enter'); assert.equal(T.st, 'title'); assert.equal(T.setup.confirm, 1, 'asks');
+  key('Enter'); assert.equal(T.st, 'play'); assert.equal(T.G.score, 0, 'fresh run');
+});
+
+test('continue run survives an update that removed something from the save', () => {
+  const { T, key, step, store } = boot();
+  step(2); for (const k of ['s', 's', 's', 's', 's', 'Enter']) key(k);
+  T.addItem('honey'); T.saveRun('stage');
+  const d = T.loadRun(); d.P.own.push('removedanimal'); d.P.items.__set.push('removeditem'); d.P.act = 'removedactive';
+  T.setRaw(JSON.stringify(d));
+  T.st = 'title'; T.setup.row = 0; key('Enter');
+  assert.equal(T.st, 'play');
+  assert.ok(!T.P.own.includes('removedanimal') && !T.P.items.has('removeditem') && T.P.act === null && T.P.items.has('honey'));
+  T.setRaw('{broken'); T.st = 'title'; T.setup.row = 0; key('Enter');
+  assert.equal(T.st, 'title', 'a broken save just stays on the title');
 });
