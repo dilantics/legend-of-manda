@@ -787,3 +787,13 @@ test('boards are separate: ascension levels, daily (always ascension 0) and boss
   assert.equal(T.setup.mode, 1); for (const k of ['s', 's', 's', 's', 'Enter']) key(k);
   assert.equal(T.st, 'play'); assert.equal(T.G.daily, 1); assert.equal(T.G.asc, 0, 'daily ignores ascension');
 });
+
+test('title taps: the < arrow goes back and the > arrow goes forward on starter, ascension and mode', () => {
+  const { T, key, step } = boot();
+  step(2);
+  const rowY = i => 44 + i * 19 + 4;
+  T.tapMenu(330, rowY(2)); assert.equal(T.setup.mode, 1, '> moves forward');
+  T.tapMenu(T.setup.arrX[2] + 2, rowY(2)); assert.equal(T.setup.mode, 0, '< moves back');
+  T.tapMenu(T.setup.arrX[0] + 2, rowY(0)); assert.equal(T.setup.si, 2, '< wraps backwards on the starter');
+  T.tapMenu(T.setup.arrX[1] + 2, rowY(1)); assert.equal(T.setup.asc, 10, '< wraps backwards on ascension');
+});

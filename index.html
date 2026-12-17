@@ -2304,8 +2304,9 @@ function drawTitle(){
   ];
   rows.forEach((r,i)=>{
     const y=44+i*19,sel=i===s.row;
-    if(sel)box(40,y-3,304,18,C.sel);
+    if(sel)box(40,y-3,304,21,C.sel);
     if(i>=3){txt(r[0],48,y,C.me);txt(r[2],48,y+9,C.dim);return}
+    s.arrX=s.arrX||[];s.arrX[i]=336-('< '+r[1]+' >').length*8;
     txt(r[0],48,y,C.dim);txt('< '+r[1]+' >',336,y,i===0?WD[s.starters[s.si]].col:i===1&&s.asc?['#ffd84a','#ffb347','#ff8a4a','#ff6a4a','#ff4a4a'][Math.min(4,Math.floor(s.asc/2))]:C.ink,8,'right');
     txt(r[2],48,y+9,C.dim);
   });
@@ -2352,8 +2353,8 @@ function drawColl(){
   });
   box(6,194,60,14,C.dark);txt('< PREV',36,197,coll.page>0?C.ink:C.dim,8,'center');
   box(W-66,194,60,14,C.dark);txt('NEXT >',W-36,197,coll.page<pages-1?C.ink:C.dim,8,'center');
-  txt('PAGE '+(coll.page+1)+'/'+pages,W/2,190,C.dim,8,'center');
-  txt('A/D PAGE  W/S TAB  ESC BACK',W/2,201,C.dim,8,'center');
+  txt('PAGE '+(coll.page+1)+'/'+pages,W-8,4,C.dim,8,'right');
+  box(W/2-40,194,80,14,C.dark);txt('BACK',W/2,197,C.ink,8,'center');
 }
 // boss rush: the card showing the animal and item you start with
 function drawRushGear(){
@@ -2452,8 +2453,9 @@ function drawMusic(){
   });
   box(6,194,60,14,C.dark);txt('< PREV',36,197,p>0?C.ink:C.dim,8,'center');
   box(W-66,194,60,14,C.dark);txt('NEXT >',W-36,197,p<pages-1?C.ink:C.dim,8,'center');
-  txt('PAGE '+(p+1)+'/'+pages,W/2,190,C.dim,8,'center');
-  txt(!MUS.on||muted?'MUSIC IS OFF - PRESS N':'W/S PLAY  A/D PAGE  Q/E TAB',W/2,201,!MUS.on||muted?C.hp:C.dim,8,'center');
+  txt('PAGE '+(p+1)+'/'+pages,W-8,4,C.dim,8,'right');
+  if(!MUS.on||muted)txt('MUSIC OFF - N',8,4,C.hp);
+  box(W/2-40,194,80,14,C.dark);txt('BACK',W/2,197,C.ink,8,'center');
 }
 function drawEnding(on){
   box(0,0,W,H,'rgba(14,12,24,.94)');
@@ -2787,7 +2789,9 @@ const gpos=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)/r.wi
 function tapMenu(gx,gy){
   if(st==='title'){
     if(gy>=158&&gy<=180){const k=gx<W/2?0:1;if(k===0&&!loadRun())return;if(setup.row!==6||setup.col!==k)setup.confirm=0;setup.row=6;setup.col=k;menuOK()}
-    else{const i=Math.floor((gy-41)/19);if(i>=0&&i<6){setup.confirm=0;setup.row=i;menuOK()}}
+    else{const i=Math.floor((gy-41)/19);if(i>=0&&i<6){setup.confirm=0;setup.row=i;
+      // on the STARTER / ASCENSION / MODE rows, the < arrow goes back and the > arrow (or the row) goes forward
+      const ax=setup.arrX&&setup.arrX[i];if(i<3&&ax!=null&&gx>=ax-12&&gx<=ax+16)menuX(-1);else menuOK()}}
   }
   else if(st==='gear'){st='play';sfx('ui')}
   else if(st==='lboard')boardTap(gx,gy);

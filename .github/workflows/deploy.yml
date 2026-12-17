@@ -28,6 +28,8 @@ jobs:
         run: |
           mkdir -p site
           cp index.html site/index.html
+          # the online leaderboard settings (yours, not in the zip) ship with the site when present
+          if [ -f supabase-config.js ]; then cp supabase-config.js site/supabase-config.js; fi
           touch site/.nojekyll
       - uses: actions/upload-pages-artifact@v3
         with:
