@@ -141,22 +141,27 @@ test('the Bald Eagle runs its full cycle, steals an animal, and the animal can b
   assert.ok(T.P.own.includes(id), 'grabbed it back');
 });
 
-test('boss rush: random unlimited animal and item, four bosses, new gear after each, then the ending', () => {
+test('boss rush: gear card first, random unlimited animal and item, five bosses, new gear after each, then the ending', () => {
   const { T, key, step } = boot();
   step(2);
   for (const k of ['s', 's', 'd', 'd']) key(k);
   assert.equal(T.setup.mode, 2);
   for (const k of ['s', 's', 's', 'Enter']) key(k);
+  assert.equal(T.st, 'gear', 'shows the gear card'); assert.ok(T.G.rushGear.w && T.G.rushGear.i);
+  step(30); assert.equal(T.st, 'gear', 'waits for you');
+  key('Enter');
   assert.equal(T.st, 'play'); assert.equal(T.G.rush, 1);
   assert.equal(T.P.own.length, 1); assert.ok(!T.finite(T.P.own[0])); assert.equal(T.P.list.length, 1);
-  for (let n = 1; n <= 4; n++) {
+  const fought = [];
+  for (let n = 1; n <= 5; n++) {
     let g = 0; while (!T.en.some(e => e.d.boss && !e.fed) && g++ < 400) step(1);
-    const b = T.en.find(e => e.d.boss && !e.fed); assert.ok(b, 'boss ' + n);
+    const b = T.en.find(e => e.d.boss && !e.fed); assert.ok(b, 'boss ' + n); fought.push(b.type);
     T.befriend(b, true);
     for (let i = 0; i < 60 && T.st === 'play'; i++) step(1);
     if (T.st === 'swap') key('Enter');
-    if (n < 4) { assert.equal(T.P.list.length, 1 + n); }
+    if (n < 5) { assert.equal(T.P.list.length, 1 + n); }
   }
+  assert.deepEqual(fought.sort(), ['coyote', 'eagle', 'gator', 'lion', 'queenbee']);
   for (let i = 0; i < 300 && T.st === 'play'; i++) step(1);
   assert.equal(T.st, 'ending');
 });
