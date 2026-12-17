@@ -712,21 +712,153 @@ function drawSynPop(){
   txt(p.kind==='once'?'ONE TIME':'ALWAYS ON',x+312,y+6,p.kind==='once'?'#ff9ad0':'#9be36b',8,'right');
   txt(p.parts,x+8,y+19,C.ink);txt(p.desc,x+8,y+31,C.dim);
 }
-const curses=[null,'junk','midnight','wild'];
+const curses=[null,'junk','midnight','wild']; // old curses: no longer offered (replaced by ascension)
+// ---------- ascension (like Slay the Spire): each level adds a rule and keeps every rule below it ----------
+const ASC=['OFF','ANIMALS ARRIVE 25% FASTER','ANIMALS NEED 25% MORE FOOD','START WITH 1.5 HEARTS','BOSSES NEED 20% MORE FOOD','BOSSES WAIT 3 S, NOT 4',
+  'A COIN EVERY 4TH FRIEND, NOT 3RD','SHOP PRICES +25%','ANIMALS MOVE 20% FASTER','EVERY HIT COSTS A FULL HEART','FINAL REMATCH WITH THE FIRST BOSS'];
+// which level turns on each rule
+const AL={arrive:1,food:2,hurt:3,bossFood:4,bossGap:5,coins:6,prices:7,speed:8,heavy:9,rematch:10};
+const ASC_ALL=true; // testing: every level is open. set false to make each win unlock the next level
+const ascOpen=()=>{if(ASC_ALL)return 10;try{return clamp(+localStorage.getItem('fl-asc')||0,0,10)}catch(e){return 0}};
+function unlockAsc(n){try{if(n>(+localStorage.getItem('fl-asc')||0))localStorage.setItem('fl-asc',String(Math.min(10,n)))}catch(e){}}
+const asc=n=>G&&G.asc>=n;
 function say(a,b,col){G.msgs.push({a,b:b||'',col:col||C.love,t:3})}
 
 // ---------- run setup / reset ----------
 function newSetup(){
-  const sv=!!loadRun();setup={row:sv?5:0,col:sv?0:1,starters:['frog','dex','piper'],si:0,curse:0,mode:0,confirm:0};
+  const sv=!!loadRun();setup={row:sv?6:0,col:sv?0:1,starters:['frog','dex','piper'],si:0,asc:setup&&setup.asc||0,mode:0,confirm:0};
 }
 function dateSeed(){const d=new Date();return d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate()}
 function reset(){
   P={x:40,lane:2,y:L[2],from:2,to:2,jt:1,hp:4,max:4,shield:0,inv:0,fire:0,rapid:0,rapidMax:6,buf:0,w:'frog',prevW:null,own:['frog'],items:new Set(),list:[],
      act:null,actC:0,ammo:{},starter:'frog',noAmmo:0,mfx:[],later:[],hug:null,roll:null,dash:null,coins:0,fol:[],vdir:0};
   G={stage:1,kills:0,quota:12,phase:'fight',st:0,time:0,banner:2.5,score:0,friends:0,seen:new Set(),msgs:[],rapidAt:Math.floor(12*rnd(.3,.7)),
-     syn:new Set(),synOn:new Set(),synPop:[],cursed:0,stay:0,owlC:0,crow:0,song:0,catN:0,duckF:0,streak:0,hitStage:0,lastType:null,hermit:'archerfish',glass:{bites:0,broken:0},
+     syn:new Set(),synOn:new Set(),synPop:[],cursed:0,asc:0,rematch:0,hits:0,daily:0,day:'',ended:0,runId:'',stay:0,owlC:0,crow:0,song:0,catN:0,duckF:0,streak:0,hitStage:0,lastType:null,hermit:'archerfish',glass:{bites:0,broken:0},
      acorn:0,metro:0,lastHop:-9,chime:new Set(),lands:[],sheetCd:0,songCd:0,still:0,holdT:0,dashCd:0,folT:0,dog:null,nextLane:2,shopT:0,bossT:0,nextT:0,endT:0,lap:1,coinsTotal:0,befriended:0,fought:[],rush:0,lastTap:{k:'',t:0}};
   bul=[];eb=[];en=[];pt=[];pk=[];hz=[];cn=[];mines=[];snacks=[];puddles=[];allies=[];fx=[];slams=[];lionW=[];scents=[];night=0;sleighs=[];combs=[];tracers=[];chest=null;slot=null;shop=null;swap=null;bag=null;spawnT=1.5;
+}
+// ---------- leaderboards: one per board (base game, each ascension, boss rush, each day's daily) ----------
+// a run's score: +10 per fed animal, -30 per hit taken. Always saved on this device, and online in Supabase when
+// supabase-config.js is next to index.html (the GitHub Pages site).
+const dayKey=()=>{const d=new Date();return d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0')};
+const cleanName=v=>String(v||'').toUpperCase().replace(/[^A-Z0-9 ]/g,'').replace(/\s+/g,' ').trim().slice(0,10);
+let NAME='';try{NAME=cleanName(localStorage.getItem('fl-name'))}catch(e){}
+function setName(n){NAME=cleanName(n);try{localStorage.setItem('fl-name',NAME)}catch(e){}}
+const boardOf=g=>g.rush?'rush':g.daily?'daily-'+(g.day||dayKey()):'a'+(g.asc||0);
+const LB={sb:null,cache:{},loading:0,err:0};
+function localRuns(){try{const a=JSON.parse(localStorage.getItem('fl-runs')||'[]');return Array.isArray(a)?a:[]}catch(e){return[]}}
+// keeps the best 10 runs per board (per player), so documents stay small
+function pruneRuns(a){const by={};for(const r of a)(by[r.board]=by[r.board]||[]).push(r);const out=[];for(const k in by)out.push(...by[k].sort(cmpRuns).slice(0,10));return out}
+const cmpRuns=(a,b)=>b.score-a.score||a.hits-b.hits||a.t-b.t;
+function cleanRun(r){if(!r||typeof r!=='object')return null;const n=x=>Number.isFinite(+x)?+x:0;
+  return{id:String(r.id||'').slice(0,40),name:cleanName(r.name)||'PLAYER',score:Math.max(0,Math.round(n(r.score))),hits:Math.max(0,Math.round(n(r.hits))),board:String(r.board||'').slice(0,20),stage:n(r.stage),win:!!r.win,t:n(r.t)}}
+function lbRuns(){
+  let src=localRuns();
+  if(LB.sb&&!LB.err){const m=new Map();for(const r of Object.values(LB.cache).flat().concat(localRuns()))if(r&&r.id)m.set(r.id,r);src=[...m.values()]}
+  return src.map(cleanRun).filter(Boolean)}
+// ---- online leaderboard for the GitHub Pages site (Supabase). Settings come from supabase-config.js next to index.html ----
+async function sbInit(){
+  if(typeof document==='undefined'||!document.createElement||!document.head)return;
+  await new Promise(res=>{const sc=document.createElement('script');sc.src='supabase-config.js';sc.onload=res;sc.onerror=res;document.head.appendChild(sc)});
+  const c=window.MANDA_SUPABASE;
+  if(c&&/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/i.test(String(c.url))&&c.key&&!/YOUR-/.test(c.key)){LB.sb={url:String(c.url).replace(/\/$/,''),key:String(c.key)};LB.cache={}}
+}
+// new publishable keys (sb_publishable_...) go only in the apikey header; older anon keys (JWTs) also go in Authorization
+const sbHeaders=()=>LB.sb.key.startsWith('sb_')?{apikey:LB.sb.key}:{apikey:LB.sb.key,Authorization:'Bearer '+LB.sb.key};
+function lbFetch(board){
+  if(!LB.sb||typeof fetch==='undefined')return;
+  LB.loading=1;
+  const base=LB.sb.url+'/rest/v1/scores?select=run_id,name,board,score,hits,stage,win,created_at&board=eq.'+encodeURIComponent(board);
+  const order='&order=score.desc,hits.asc,created_at.asc&limit=100';
+  const urls=[base+order];if(NAME)urls.push(base+'&name=eq.'+encodeURIComponent(NAME)+order);
+  Promise.all(urls.map(u=>fetch(u,{headers:sbHeaders()}).then(r=>r.ok?r.json():Promise.reject(r.status)))).then(lists=>{
+    const m=new Map();for(const a of lists)for(const r of a)m.set(r.run_id,{id:r.run_id,name:r.name,board:r.board,score:r.score,hits:r.hits,stage:r.stage,win:r.win,t:Date.parse(r.created_at)||0});
+    LB.cache[board]=[...m.values()];LB.loading=0;LB.err=0;
+  }).catch(()=>{LB.loading=0;LB.err=1});
+}
+async function lbInit(){try{await sbInit()}catch(e){}}
+function submitRun(r){
+  r.name=NAME||'PLAYER';
+  try{localStorage.setItem('fl-runs',JSON.stringify(pruneRuns(localRuns().concat([r]))))}catch(e){}
+  if(LB.sb&&typeof fetch!=='undefined'){
+    fetch(LB.sb.url+'/rest/v1/scores',{method:'POST',headers:Object.assign({'Content-Type':'application/json',Prefer:'return=minimal'},sbHeaders()),
+      body:JSON.stringify({run_id:r.id,name:r.name,board:r.board,score:r.score,hits:r.hits,stage:r.stage,win:r.win})}).then(()=>lbFetch(r.board)).catch(()=>{});
+  }
+}
+// called once when a run ends (game over, the ending, or a boss rush win)
+function runEnd(){
+  if(G.ended)return;G.ended=1;
+  const r={id:Date.now().toString(36)+Math.floor(Math.random()*1e6).toString(36),score:G.score,hits:G.hits,board:boardOf(G),stage:G.stage,win:st==='ending',t:Date.now()};
+  G.runId=r.id;G.board=r.board;
+  if(NAME)submitRun(r);else askName(()=>submitRun(r),'');
+}
+// ---------- the name box: a real text field over the game, so phone keyboards work ----------
+let nameOpen=false;
+function askName(done,initial){
+  if(typeof document==='undefined'||!document.createElement||!document.body){done&&done();return}
+  nameOpen=true;
+  const wrap=document.createElement('div');
+  wrap.style.cssText='position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;background:rgba(14,12,24,.82);font-family:"Press Start 2P",monospace';
+  const card=document.createElement('div');
+  card.style.cssText='background:#2a2540;border:3px solid #ffd84a;padding:18px;display:flex;flex-direction:column;gap:12px;align-items:center;max-width:90vw;color:#f4f0ff';
+  const t=document.createElement('div');t.textContent=initial?'CHANGE YOUR NAME':'NAME YOUR SCORE';t.style.cssText='color:#ffd84a;font-size:14px';
+  const sub=document.createElement('div');sub.textContent='UP TO 10 LETTERS OR NUMBERS';sub.style.cssText='font-size:9px;color:#9a93b8';
+  const inp=document.createElement('input');inp.maxLength=10;inp.value=initial||'';inp.autocomplete='off';inp.spellcheck=false;
+  inp.style.cssText='font-family:inherit;font-size:16px;text-transform:uppercase;padding:8px;width:14em;max-width:70vw;background:#1b1830;color:#fff;border:2px solid #6fb6ff;outline:none;text-align:center';
+  const row=document.createElement('div');row.style.cssText='display:flex;gap:10px';
+  const mk=(label,col)=>{const b=document.createElement('button');b.textContent=label;b.style.cssText='font-family:inherit;font-size:11px;padding:8px 12px;background:#1b1830;color:'+col+';border:2px solid '+col+';cursor:pointer';return b};
+  const ok=mk('OK','#ffd84a'),skip=mk(initial?'CANCEL':'SKIP','#9a93b8');
+  row.append(ok,skip);card.append(t,sub,inp,row);wrap.append(card);document.body.append(wrap);
+  setTimeout(()=>{try{inp.focus()}catch(e){}},30);
+  const close=()=>{nameOpen=false;wrap.remove();try{document.getElementById('g').focus()}catch(e){}};
+  inp.addEventListener('input',()=>{const v=inp.value.toUpperCase().replace(/[^A-Z0-9 ]/g,'');if(v!==inp.value)inp.value=v});
+  const accept=()=>{const n=cleanName(inp.value);if(!n){inp.style.borderColor='#ff6a6a';return}setName(n);close();sfx('buy');done&&done()};
+  ok.addEventListener('click',accept);
+  skip.addEventListener('click',()=>{close();if(!initial&&done)done()});
+  inp.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter')accept();else if(e.key==='Escape'){close();if(!initial&&done)done()}});
+}
+// ---------- the leaderboard screen ----------
+const LB_CATS=()=>[{k:'a0',name:'BASE GAME'},...[1,2,3,4,5,6,7,8,9,10].map(n=>({k:'a'+n,name:'ASCENSION '+n})),{k:'rush',name:'BOSS RUSH'},{k:'daily-'+dayKey(),name:'DAILY '+dayKey().slice(4,6)+'/'+dayKey().slice(6)}];
+let lbv={cat:0,tab:0,from:'title'};
+function openBoard(from){
+  const cats=LB_CATS();let cat=0;
+  if(from==='end'&&G&&G.board){const i=cats.findIndex(c=>c.k===G.board);cat=i>=0?i:0}
+  lbv={cat,tab:0,from};st='lboard';sfx('ui');lbFetch(cats[cat].k);
+}
+function leaveBoard(){if(lbv.from==='end')newSetup();st='title';sfx('ui')}
+function drawBoard(){
+  box(0,0,W,H,'#1b1830');
+  const cats=LB_CATS(),c=cats[lbv.cat],on=Math.floor(blink*2)%2;
+  txt('LEADERBOARD',W/2,4,C.gold,8,'center');
+  box(16,14,W-32,13,C.dark);txt('<',24,17,C.ink);txt('>',W-24,17,C.ink,8,'right');txt(c.name,W/2,17,C.me,8,'center');
+  ['TOP 5','YOUR RUNS'].forEach((t,i)=>{const x=16+i*((W-32)/2+2),w=(W-32)/2-2,sel=i===lbv.tab;box(x,31,w,13,sel?C.sel:C.dark);txt(i===1&&NAME?NAME+"'S RUNS":t,x+w/2,34,sel?C.gold:C.dim,8,'center')});
+  const all=lbRuns().filter(r=>r.board===c.k).sort(cmpRuns);
+  const list=lbv.tab===0?all.slice(0,5):all.filter(r=>r.name===(NAME||'PLAYER')).slice(0,7);
+  txt('#',22,50,C.dim);txt('NAME',44,50,C.dim);txt('SCORE',250,50,C.dim,8,'right');txt('HITS',300,50,C.dim,8,'right');txt('REACHED',W-16,50,C.dim,8,'right');
+  if(!list.length)txt(lbv.tab===0?'NO RUNS ON THIS BOARD YET':'NO RUNS UNDER YOUR NAME HERE YET',W/2,100,C.dim,8,'center');
+  list.forEach((r,i)=>{
+    const y=62+i*17,mine=G&&r.id===G.runId;
+    if(mine)box(14,y-3,W-28,14,on?C.sel:'#2a2540');
+    const col=lbv.tab===0&&i===0?C.gold:mine?C.me:C.ink;
+    txt(String(i+1),22,y,col);txt(r.name,44,y,col);txt(String(r.score),250,y,col,8,'right');txt(String(r.hits),300,y,col,8,'right');
+    txt(r.win?'WON':'STAGE '+r.stage,W-16,y,r.win?C.gold:C.dim,8,'right');
+  });
+  const stat=LB.sb?(LB.err?['OFFLINE - SHOWING THIS DEVICE',C.hp]:LB.loading?['LOADING...',C.dim]:['ONLINE LEADERBOARD','#9be36b']):['THIS DEVICE ONLY',C.dim];
+  txt(stat[0],W/2,182,stat[1],8,'center');
+  box(W/2-40,193,80,14,C.dark);txt('BACK',W/2,196,C.ink,8,'center');
+  txt('A/D BOARD',16,196,C.dim);txt('W/S TAB',W-16,196,C.dim,8,'right');
+}
+function boardKey(k,lk){
+  const n=LB_CATS().length;
+  if(k==='Escape'||k==='Enter'||k===' ')leaveBoard();
+  else if(k==='ArrowLeft'||lk==='a'){lbv.cat=(lbv.cat-1+n)%n;sfx('rtick');lbFetch(LB_CATS()[lbv.cat].k)}else if(k==='ArrowRight'||lk==='d'){lbv.cat=(lbv.cat+1)%n;sfx('rtick');lbFetch(LB_CATS()[lbv.cat].k)}
+  else if(k==='ArrowUp'||k==='ArrowDown'||lk==='w'||lk==='s'||lk==='q'||lk==='e'||k==='Tab'){lbv.tab^=1;sfx('rtick')}
+}
+function boardTap(gx,gy){
+  const n=LB_CATS().length;
+  if(gy>=12&&gy<=29){if(gx<W/3){lbv.cat=(lbv.cat-1+n)%n;sfx('rtick');lbFetch(LB_CATS()[lbv.cat].k)}else if(gx>W*2/3){lbv.cat=(lbv.cat+1)%n;sfx('rtick');lbFetch(LB_CATS()[lbv.cat].k)}}
+  else if(gy>=30&&gy<=46){const t=gx<W/2?0:1;if(t!==lbv.tab){lbv.tab=t;sfx('rtick')}}
+  else if(gy>=190&&gx>W/2-50&&gx<W/2+50)leaveBoard();
 }
 // ---------- continue run: checkpoints saved in this browser ----------
 // saved at the start of every stage (so after each chest or shop) and right before every boss.
@@ -792,7 +924,8 @@ function startRun(){
     G.phase='reward';G.banner=0;G.bossT=3;G.rushGear={w:s,i:it.id};st='gear';sfx('ui');return;
   }
   const s=setup.starters[setup.si];P.own=[s];P.w=s;P.starter=s;seeColl('w',s);
-  const cu=curses[setup.curse];if(cu){addItem(cu,true);G.cursed=1}
+  G.daily=setup.mode===1?1:0;G.day=dayKey();G.asc=G.daily?0:Math.min(setup.asc||0,ascOpen()); // daily runs are always ascension 0
+ if(asc(AL.hurt))P.hp=3; // start a little hurt
   st='play';sfx('ui');
   saveRun('stage');
 }
@@ -801,8 +934,8 @@ let spawnT=1.5;
 // ---------- hungry wild animals ----------
 function mk(type,lane,x){
   const d=FOES[type],s=G.stage;
-  const hp=d.hp+(d.hp>=2?Math.floor((s-1)/3):0)+(has('junk')?1:0);
-  en.push({type,d,lane,base:lane,from:lane,to:lane,jt:1,x,y:L[lane],w:d.w,h:d.h,hp,max:hp,sp:rnd(...d.sp)*(1+(s-1)*.07),
+  const hp=Math.ceil((d.hp+(d.hp>=2?Math.floor((s-1)/3):0)+(has('junk')?1:0))*(asc(AL.food)&&!d.boss?1.25:1));
+  en.push({type,d,lane,base:lane,from:lane,to:lane,jt:1,x,y:L[lane],w:d.w,h:d.h,hp,max:hp,sp:rnd(...d.sp)*(1+(s-1)*.07)*(asc(AL.speed)&&!d.boss?1.2:1),
     flash:0,t:rnd(0,3),fed:0,ph:0,cd:1,wind:0,stop:rnd(285,330),life:7,leave:0,hop:0,switchX:rnd(120,260),popX:rnd(140,250),up:0,sw:0,hide:0,
     slow:0,stun:0,sleep:0,dot:[],bit:0,shoved:0,angry:0,skate:0});
   if(!G.seen.has(type)){G.seen.add(type);say('NEW: '+d.name,d.tip);sfx('newfoe')}
@@ -875,7 +1008,7 @@ function befriend(e,credit){
   if(e.d.boss){bossDone(e);return}
   if(!credit||G.phase!=='fight')return;
   const n=has('wild')?2:1;
-  G.score+=e.pts*n;G.friends+=n;G.befriended++;G.lastType=e.type;
+  G.score+=10*n;G.friends+=n;G.befriended++;G.lastType=e.type;
   if(cur()==='caterpillar'){const was=G.catN;G.catN++;if(was<25&&G.catN>=25)say('CATERPILLAR','IS NOW A COCOON');if(was<35&&G.catN>=35)say('CATERPILLAR','BECAME A BUTTERFLY!',C.gold)}
   if(owns('mamaduck'))G.duckF++;
   if(has('crumb'))for(let i=0;i<6;i++){const a=i*Math.PI/3;bul.push({x:e.x+e.w/2,y:e.y-e.h/2,vx:Math.cos(a)*160,vy:Math.sin(a)*160,dmg:.4,col:'#e8c890',w:2,h:2,pierce:0,life:.4,trav:0,hit:new Set([e]),k:'shot',special:1,seed:1,nomod:1})}
@@ -886,7 +1019,7 @@ function befriend(e,credit){
   // ammo boxes: green refills the held animal, brown half-refills everyone
   else if(rng()<1/80)pk.push({x:e.x,lane:e.lane,kind:'shield'});
   else if(rng()<.1)pk.push({x:e.x,lane:e.lane,kind:rng()<.6?'green':'brown'});
-  const every=has('sack')?2:3;
+  const every=(has('sack')?2:3)+(asc(AL.coins)?1:0);
   if(Math.floor(G.friends/every)>Math.floor((G.friends-n)/every))dropCoin(e.x+e.w/2-2,e.lane);
   if(G.kills>=G.quota)clearStage();
 }
@@ -1012,10 +1145,10 @@ function hurt(){
   if(has('sack')&&P.coins>0){const k=Math.min(3,P.coins);P.coins-=k;for(let i=0;i<k;i++)cn.push({x:P.x+mr(10,40),y:P.y-10,t:0,v:1,vy:mr(-60,-20),re:1})}
   if(has('vest'))for(let i=0;i<8;i++){const a=i*Math.PI/4;bul.push({x:P.x+4,y:P.y-9,vx:Math.cos(a)*220,vy:Math.sin(a)*220,dmg:.8,col:'#c9a27a',w:2,h:2,pierce:0,life:.5,trav:0,hit:new Set(),k:'shot',special:1,nomod:1})}
   G.streak=0;G.hitStage=1;
-  P.hp--;P.inv=1.2;shake=.25;vib(60);burst(P.x+4,P.y-9,C.me,12);sfx('hurt');P.hug=null;
+  P.hp-=asc(AL.heavy)?2:1;G.hits++;G.score=Math.max(0,G.score-30);P.inv=1.2;shake=.25;vib(60);burst(P.x+4,P.y-9,C.me,12);sfx('hurt');P.hug=null;
   if(P.hp<=0){
     if(has('feather')){P.items.delete('feather');P.list=P.list.filter(i=>i!=='feather');P.hp=2;P.inv=2.5;sfx('revive');say('PHOENIX FEATHER','BACK ON YOUR FEET!',C.gold);burst(P.x+4,P.y-9,'#ff8a3a',30);return}
-    st='over';clearRun();sfx('over');burst(P.x+4,P.y-9,C.me,30);if(G.score>best){best=G.score;saveBest()}
+    st='over';clearRun();runEnd();sfx('over');burst(P.x+4,P.y-9,C.me,30);if(G.score>best){best=G.score;saveBest()}
   }
 }
 function move(d){
@@ -1113,9 +1246,10 @@ function rollWeapon(odds,not=[]){
   const w=fromPool(WEAPONS.filter(w=>!w.start&&!owns(w.id)&&!not.includes(w.id)),odds,x=>Math.pow(.6,counts[x.grp]||0));
   return w?{type:'weapon',id:w.id}:{type:'heal'};
 }
-function rollItem(odds,not=[]){const i=fromPool(ITEMS.filter(i=>!has(i.id)&&!not.includes(i.id)),odds);return i?{type:'item',id:i.id}:{type:'heal'}}
+function rollItem(odds,not=[]){const i=fromPool(ITEMS.filter(i=>i.cat!=='risk'&&!has(i.id)&&!not.includes(i.id)),odds); // curses only come from the title screen
+  return i?{type:'item',id:i.id}:{type:'heal'}}
 function rollActive(odds,not=[]){const a=fromPool(ACTIVES.filter(a=>a.id!==P.act&&!not.includes(a.id)),odds);return a?{type:'active',id:a.id}:{type:'heal'}}
-function rollTier(){let t=rollRar(floorOdds());if(G.cursed)t=Math.min(4,t+1);return t}
+function rollTier(){return rollRar(floorOdds())}
 const resDef=r=>r.type==='weapon'?WD[r.id]:r.type==='item'?ID[r.id]:r.type==='active'?AD[r.id]:r.type==='supply'?SUP[r.id]:{name:'FULL HEAL',col:C.hp,rar:0,desc:'+200 POINTS'};
 const resCol=r=>r.type==='weapon'?WD[r.id].col:r.type==='item'?RCOL[ID[r.id].rar]:r.type==='active'?AD[r.id].col:r.type==='supply'?SUP[r.id].col:C.hp;
 // supply chest: hearts and ammo, rarely a shield, very rarely an animal or item
@@ -1145,7 +1279,7 @@ function applyRes(r,ret){
     else if(r.id==='ammo'){for(const id of P.own)if(finite(id))P.ammo[id]=ammoMax(id)}
     else if(r.id==='shield'){if(P.shield<3)P.shield++;else gain(5)}
   }
-  else{P.hp=P.max;G.score+=200}
+  else{P.hp=P.max}
   cont(ret);
 }
 
@@ -1154,7 +1288,6 @@ function clearStage(){
   G.phase='reward';sfx('clear');
   for(const e of en)if(!e.fed)befriend(e,false);
   eb=[];hz=[];
-  P.hp=Math.min(P.max,P.hp+2); // clearing a stage heals one heart
   if(has('piggy')){const k=Math.floor(P.coins/5);if(k){gain(k);say('PIGGY BANK','+'+k+' COINS',C.gold)}}
   if(!G.hitStage)G.streak++;
   // fixed cycle after each stage: animal chest, item chest, supply chest, shop, boss; then it repeats
@@ -1177,13 +1310,13 @@ function spawnBoss(force){
   G.fought.push(id);
   G.seen.add(id);mk(id,d.hl!=null?d.hl:['kraken','eagle'].includes(id)?3:2,W+6);const b=en[en.length-1];b.hl=b.lane;
   G.bossHit=0;
-  b.hp=b.max=bossHP(d);b.cd=2;b.life=3;b.wind=4;b.leave=6;b.stop=3;b.base=b.lane;b.ph=0;b.gap=2;b.atk=null;b.queue=[];b.home=300;
+  b.hp=b.max=Math.round(bossHP(d)*(asc(AL.bossFood)?1.2:1));b.cd=2;b.life=3;b.wind=4;b.leave=6;b.stop=3;b.base=b.lane;b.ph=0;b.gap=2;b.atk=null;b.queue=[];b.home=300;
   say('BOSS '+G.lap+'/5: '+d.name,d.tip,C.hp);sfx('newfoe');
 }
 const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 // ---------- full-design boss engine: A1, A2, A3 in a shuffled order, then R1; 4 s between attacks ----------
 function bossNext(e){if(!e.queue.length)e.queue=shuffle(['a1','a2','a3']).concat(['r1']);e.atk={id:e.queue.shift(),t:0}}
-function bossEnd(e){e.atk=null;e.gap=4}
+function bossEnd(e){e.atk=null;e.gap=asc(AL.bossGap)?3:4}
 // stolen animal lying on the top platform, scrolling away
 let dropped=[];
 function eagleUpd(e,dt){
@@ -1591,10 +1724,12 @@ function updDropped(dt){
   dropped=dropped.filter(d=>!d.dead);
 }
 function bossDone(e){
-  G.score+=e.d.pts;G.friends++;G.befriended++;gain(10);
+  G.score+=10;G.friends++;G.befriended++;gain(10);
   for(const x of en)if(!x.fed)x.fed=.001;eb=[];slams=[];lionW=[];scents=[];combs=[];
   G.phase='reward';
   dropped=[];
+  // beating a boss heals one heart (boss rush heals in its own step below); stages no longer heal
+  if(!G.rush)P.hp=Math.min(P.max,P.hp+2);
   // no-hit boss: one more max heart (up to 6 hearts); at the cap it refills you instead
   if(!G.bossHit){if(P.max<12){P.max+=2;P.hp=Math.min(P.max,P.hp+2);say('NO-HIT BOSS!','+1 MAX HEART',C.gold)}else{P.hp=P.max;say('NO-HIT BOSS!','HEARTS FULL - HEALED UP',C.gold)}}
   if(G.rush){
@@ -1609,6 +1744,10 @@ function bossDone(e){
     if(w.type==='weapon')addWeapon(w.id,'rush');else cont('rush');
     return;
   }
+  if(G.lap>=5&&asc(AL.rematch)&&!G.rematch){
+    // top level: no ending yet - straight into a rematch with the first boss of the run
+    G.rematch=1;G.lap++;G.forceBoss=G.fought[0];G.bossT=3;G.nextT=0;
+    say(e.d.name+' BEFRIENDED!','FINAL STAGE: '+FOES[G.fought[0]].name+' RETURNS',C.hp);sfx('clear');return}
   if(G.lap>=5){G.endT=2.5;say(e.d.name+' BEFRIENDED!','EVERY ANIMAL IS YOUR FRIEND',C.gold);sfx('clear');return}
   say('BOSS BEFRIENDED!','+10 COINS - ON TO THE NEXT LAP',C.gold);sfx('clear');
   G.nextT=2.5;G.lap++;
@@ -1642,8 +1781,9 @@ function priceOf(row){
   let p=0;
   if(row.t==='item')p=[5,8,12,16,22][ID[row.id].rar];
   else if(row.t==='weapon')p=[7,10,14,18,24][WD[row.id].rar];
-  else if(row.t==='active')p=[4,7,10,14][AD[row.id].rar];
+  else if(row.t==='active')p=[4,7,10,14,18][AD[row.id].rar];
   else if(row.t==='heal')p=3;else if(row.t==='slot')p=10;else if(row.t==='ammo')p=4;else if(row.t==='half')p=4;else if(row.t==='full')p=6;else if(row.t==='shield')p=12;
+  if(asc(AL.prices))p=Math.ceil(p*1.25);
   if(has('coupon'))p=Math.max(1,Math.round(p*.75));
   return row.t==='leave'?0:p;
 }
@@ -1821,12 +1961,12 @@ function upd(dt){
   // spawning, only while the stage is being fought
   if(G.phase==='fight'&&G.banner<1.5){
     spawnT-=dt*(has('wild')?1.4:1);
-    if(spawnT<=0){spawn();spawnT=Math.max(.32,1.25-(G.stage-1)*.1-G.st*.01)*rnd(.6,1.3)}
+    if(spawnT<=0){spawn();spawnT=Math.max(.32,1.25-(G.stage-1)*.1-G.st*.01)*rnd(.6,1.3)*(asc(AL.arrive)?.75:1)}
   }
   if(G.shopT>0&&(G.shopT-=dt)<=0)openShop();
   if(G.bossT>0&&(G.bossT-=dt)<=0)spawnBoss(G.forceBoss);
   if(G.nextT>0&&(G.nextT-=dt)<=0){G.nextT=0;beginStage()}
-  if(G.endT>0&&(G.endT-=dt)<=0){G.endT=0;st='ending';clearRun();sfx('jingle');if(G.score>best){best=G.score;saveBest()}}
+  if(G.endT>0&&(G.endT-=dt)<=0){G.endT=0;st='ending';clearRun();runEnd();if(!G.rush)unlockAsc(G.asc+1);sfx('jingle');if(G.score>best){best=G.score;saveBest()}}
   for(const sl of slams){sl.t-=dt;if(!sl.on&&sl.t<=0){sl.on=1;sl.t=.35;shake=Math.max(shake,.12);sfx('thud')}else if(sl.on&&sl.t<=0)sl.dead=1}
   slams=slams.filter(sl=>!sl.dead);
   for(const e of en)updFoe(e,dt);
@@ -2105,7 +2245,8 @@ function drawHUD(){
   if(finite(P.w)){const f=ammoFrac(P.w);box(nx,12,88,2,T.plat);box(nx,12,R(88*f),2,f>.25?'#5fd35f':C.hp)}
   if(P.rapid>0)box(nx,21,R(P.rapid/P.rapidMax*88),1,C.gold);
   if(!G.rush){coin(216,5);txt(''+P.coins,224,4,C.gold)}
-  txt(G.rush?'BOSS '+G.lap+'/5':'STAGE '+G.stage,W-24,4,C.dim,8,'right');
+  txt('SCORE '+G.score,216,14,C.ink);
+  txt(G.rush?'BOSS '+G.lap+'/5':G.rematch?'FINAL'+(G.asc?' A'+G.asc:''):'STAGE '+G.stage+(G.asc?' A'+G.asc:''),W-24,4,C.dim,8,'right');
   box(W-96,15,72,3,T.plat);
   box(W-96,15,R(72*Math.min(1,G.kills/G.quota)),3,C.gold);
   drawGear();
@@ -2118,6 +2259,7 @@ function draw(){
   if(st==='title'){drawTitle();return}
   if(st==='music'){drawMusic();return}
   if(st==='coll'){drawColl();return}
+  if(st==='lboard'){drawBoard();return}
   drawWorld();drawHUD();
   if(st==='gear'){drawRushGear();return}
   const on=Math.floor(blink*2)%2===0;
@@ -2137,10 +2279,10 @@ function draw(){
   else if(st==='over'){
     txt('GAME OVER',W/2,46,C.hp,16,'center');
     txt('REACHED STAGE '+G.stage,W/2,80,C.ink,8,'center');
-    txt('PTS '+G.score+'   FRIENDS MADE '+G.friends,W/2,96,C.ink,8,'center');
+    txt('SCORE '+G.score+'   HITS TAKEN '+G.hits,W/2,96,C.ink,8,'center');
     txt('ANIMALS '+P.own.length+'   ITEMS '+P.list.length,W/2,112,C.ink,8,'center');
     txt(G.score>0&&G.score>=best?'NEW BEST':'BEST '+best,W/2,128,G.score>0&&G.score>=best?C.gold:C.dim,8,'center');
-    if(on)txt('PRESS ENTER OR TAP',W/2,166,C.gold,8,'center');
+    if(on)txt('ENTER OR TAP: LEADERBOARD',W/2,166,C.gold,8,'center');
   }else if(st==='slot')drawSlot(on);
   else if(st==='shop')drawShop();
   else if(st==='swap')drawSwap();
@@ -2151,41 +2293,40 @@ function drawTitle(){
   c.fillStyle='#221d38';for(const t of towers)c.fillRect(t.x-40,H-t.h,t.w,t.h);
   txt('LEGEND OF MANDA',W/2,10,C.me,16,'center');
   txt('FEED HUNGRY ANIMALS, MAKE FRIENDS',W/2,30,C.ink,8,'center');
-  const s=setup,cu=curses[s.curse],sv=loadRun(),sum=sv&&runSummary(sv);
+  const s=setup,sv=loadRun(),sum=sv&&runSummary(sv);
   const rows=[
     ['STARTER',WD[s.starters[s.si]].name,WD[s.starters[s.si]].desc],
-    ['CURSE',cu?ID[cu].name:'NONE',cu?ID[cu].desc:'CURSES GIVE BETTER CHESTS'],
-    ['MODE',['NORMAL','DAILY','BOSS RUSH'][s.mode],['RANDOM RUN','SAME LOOT FOR EVERYONE TODAY','5 BOSSES, RANDOM GEAR (TESTING)'][s.mode]],
+    ['ASCENSION',s.asc?'LEVEL '+s.asc:'OFF',s.asc?(s.asc>1?'+ ':'')+ASC[s.asc]:'HARDER RUNS, ONE RULE AT A TIME'],
+    ['MODE',['NORMAL','DAILY','BOSS RUSH'][s.mode],['RANDOM RUN','SAME LOOT FOR EVERYONE TODAY','5 BOSSES, RANDOM GEAR'][s.mode]],
     ['MUSIC ROOM','',SONG_IDS.length+' THEMES - LISTEN AND TRANSITION'],
-    ['COLLECTION','',collFound()+'/'+collTotal()+' FOUND - EVERY ANIMAL AND ITEM']
+    ['COLLECTION','',collFound()+'/'+collTotal()+' FOUND - EVERY ANIMAL AND ITEM'],
+    ['LEADERBOARD','',(NAME?NAME+' - ':'')+'TOP SCORES FOR EVERY MODE']
   ];
   rows.forEach((r,i)=>{
     const y=44+i*19,sel=i===s.row;
     if(sel)box(40,y-3,304,18,C.sel);
     if(i>=3){txt(r[0],48,y,C.me);txt(r[2],48,y+9,C.dim);return}
-    txt(r[0],48,y,C.dim);txt('< '+r[1]+' >',336,y,i===0?WD[s.starters[s.si]].col:C.ink,8,'right');
+    txt(r[0],48,y,C.dim);txt('< '+r[1]+' >',336,y,i===0?WD[s.starters[s.si]].col:i===1&&s.asc?['#ffd84a','#ffb347','#ff8a4a','#ff6a4a','#ff4a4a'][Math.min(4,Math.floor(s.asc/2))]:C.ink,8,'right');
     txt(r[2],48,y+9,C.dim);
   });
   // CONTINUE RUN and START RUN side by side; continue is grayed out with no saved run
-  const by=144,on=s.row===5,fl=Math.floor(blink*2)%2;
+  const by=162,on=s.row===6,fl=Math.floor(blink*2)%2;
   [['CONTINUE RUN',40,!!sv],['START RUN',196,true]].forEach(([t,x,ok],k)=>{
     const sel=on&&s.col===k;
     box(x,by,148,16,sel?C.sel:C.dark);if(sel)box(x,by+15,148,1,C.gold);
     txt(sel&&fl?'> '+t+' <':t,x+74,by+4,!ok?'#4a4560':k===0?C.me:C.gold,8,'center');
   });
   const note=s.confirm?['REPLACES YOUR SAVED RUN - PRESS START AGAIN',C.hp]:sum?['SAVED: '+sum.where+' - '+sum.desc,C.dim]:['NO SAVED RUN',C.dim];
-  txt(note[0].slice(0,46),W/2,164,note[1],8,'center');
-  txt('W/S PICK  A/D CHANGE  ENTER START',W/2,180,C.dim,8,'center');
-  txt('ESC OR GEAR: SETTINGS - PHONE: TAP A ROW',W/2,190,C.dim,8,'center');
-  if(titleNoteT>0){titleNoteT-=1/60;txt(titleNote,W/2,202,C.hp,8,'center')}
-  else if(best)txt('BEST '+best,W/2,202,C.gold,8,'center');
+  txt(note[0].slice(0,46),W/2,183,note[1],8,'center');
+  if(titleNoteT>0){titleNoteT-=1/60;txt(titleNote,W/2,197,C.hp,8,'center')}
+  else if(best)txt('BEST '+best,W/2,197,C.gold,8,'center');
   drawGear();
 }
 // ---------- collection: every animal, item and active; found ones show their details, others show ??? ----------
-const COLL_TABS=[{k:'w',name:'ANIMALS',list:()=>WEAPONS},{k:'i',name:'ITEMS',list:()=>ITEMS},{k:'a',name:'ACTIVES',list:()=>ACTIVES}];
+const COLL_TABS=[{k:'w',name:'ANIMALS',list:()=>WEAPONS},{k:'i',name:'ITEMS',list:()=>ITEMS.filter(i=>i.cat!=='risk')},{k:'a',name:'ACTIVES',list:()=>ACTIVES}];
 const CATCOL={food:'#e8a860',lane:'#c8b8ff',move:'#7fd1ff',health:'#ff7f9a',econ:'#ffd84a',pal:'#9be36b',risk:'#ff6a4a'};
 const CATN={food:'FOOD',lane:'PLATFORM',move:'MOVEMENT',health:'HEALTH',econ:'ECONOMY',pal:'COMPANION',risk:'RISKY'};
-const collTotal=()=>WEAPONS.length+ITEMS.length+ACTIVES.length;
+const collTotal=()=>WEAPONS.length+ITEMS.filter(i=>i.cat!=='risk').length+ACTIVES.length;
 const collFound=()=>COLL.w.length+COLL.i.length+COLL.a.length;
 const COLL_PER=5;
 let coll={tab:0,page:0};
@@ -2247,6 +2388,7 @@ const MENU_DEF=[
   {k:'lefty',label:'LEFT-HANDED',val:()=>OPT.lefty?'ON':'OFF',ch:()=>{OPT.lefty^=1}},
   {k:'vibe',label:'VIBRATION',val:()=>OPT.vibe?'ON':'OFF',ch:()=>{OPT.vibe^=1;vib(30)}},
   {k:'shake',label:'SCREEN SHAKE',val:()=>OPT.shake?'ON':'OFF',ch:()=>{OPT.shake^=1}},
+  {k:'name',label:'NAME',val:()=>NAME||'NOT SET'},
   {k:'resume',label:'RESUME',btn:1},
   {k:'quit',label:'QUIT TO TITLE',btn:1}
 ];
@@ -2319,8 +2461,8 @@ function drawEnding(on){
   txt('MANDA BEFRIENDED THE WHOLE WORLD!',W/2,34,C.me,8,'center');
   const m=Math.floor(G.time/60),sec=String(Math.floor(G.time%60)).padStart(2,'0');
   txt('SCORE '+G.score+(G.score>=best?'  NEW BEST!':'  BEST '+best),W/2,52,G.score>=best?C.gold:C.ink,8,'center');
-  txt('COINS COLLECTED '+G.coinsTotal+'   ANIMALS BEFRIENDED '+G.befriended,W/2,66,C.ink,8,'center');
-  txt((G.rush?'BOSS RUSH - BOSSES 5/5':'BOSSES 5/5   STAGES 25')+'   TIME '+m+':'+sec,W/2,80,C.dim,8,'center');
+  txt('HITS TAKEN '+G.hits+'   COINS '+G.coinsTotal+'   FRIENDS '+G.befriended,W/2,66,C.ink,8,'center');
+  txt((G.rush?'BOSS RUSH - BOSSES 5/5':G.rematch?'ASCENSION 10 - BOSSES 6/6':G.asc?'ASCENSION '+G.asc+' - BOSSES 5/5':'BOSSES 5/5   STAGES 25')+'   TIME '+m+':'+sec,W/2,80,C.dim,8,'center');
   txt('ANIMALS CARRIED',W/2,98,C.gold,8,'center');
   const n=P.own.length;
   P.own.forEach((id,i)=>{const w=WD[id],x=R(W/2-(n-1)*36+i*72);box(x-10,110,20,20,RCOL[w.rar]);box(x-8,112,16,16,w.col);txt(w.name.length>9?w.name.slice(0,9):w.name,x,134,w.col,8,'center')});
@@ -2365,22 +2507,34 @@ function drawSlot(on){
   if(slot.t<2.1)txt('ENTER OR TAP TO SKIP',W/2,186,C.dim,8,'center');
   else if(on)txt(slot.res.length>1?'A/D PICK, ENTER OR TAP ONE':'PRESS ENTER OR TAP',W/2,186,C.gold,8,'center');
 }
+// shop panel layout (shared by drawing and taps): rows in a list, up/down arrows to the right of the panel,
+// BUY and LEAVE buttons along the bottom. LEAVE is the last row, drawn as the bottom-right button.
+const SHOP={x:W/2-140,w:280,rowY:52,rowH:14,arrX:W/2+146,upY:62,dnY:104,arrW:34,arrH:34,btnY:186,buyX:W/2+8,leaveX:W/2+72,btnW:58,btnH:16};
 function drawShop(){
-  const x=W/2-140;
-  panel(x,28,280,182);
+  const x=SHOP.x,on=Math.floor(blink*4)%2;
+  panel(x,28,SHOP.w,182);
   txt('SHOP',W/2,34,C.gold,16,'center');
   coin(x+12,38);txt(''+P.coins,x+20,37,C.gold);
   shop.rows.forEach((r,i)=>{
-    const y=52+i*14,sel=i===shop.cur,p=priceOf(r),can=!r.sold&&P.coins>=p;
+    if(r.t==='leave')return;
+    const y=SHOP.rowY+i*SHOP.rowH,sel=i===shop.cur,p=priceOf(r),can=!r.sold&&P.coins>=p;
     if(sel)box(x+6,y-3,268,13,C.sel);
     const rr=rowRar(r);if(rr>=0)box(x+12,y,6,6,RCOL[rr]);
-    txt(rowName(r),x+24,y,r.sold?C.dim:can||r.t==='leave'?C.ink:C.dim);
-    if(r.sold)txt('SOLD',x+270,y,C.dim,8,'right');
-    else if(p){coin(x+238,y);txt(''+p,x+270,y,can?C.gold:C.dim,8,'right')}
+    txt(rowName(r),x+24,y,can?C.ink:C.dim);
+    if(p){coin(x+238,y);txt(''+p,x+270,y,can?C.gold:C.dim,8,'right')}
   });
-  const r=shop.rows[shop.cur];
-  txt(shop.mt>0?shop.msg:rowDesc(r),W/2,182,shop.mt>0?C.gold:C.ink,8,'center');
-  txt('W/S PICK - ENTER/TAP TO BUY',W/2,198,C.dim,8,'center');
+  const r=shop.rows[shop.cur],onLeave=r.t==='leave';
+  txt(shop.mt>0?shop.msg:onLeave?'LEAVE THE SHOP':rowDesc(r),W/2,170,shop.mt>0?C.gold:C.ink,8,'center');
+  // buttons: BUY (buys the selected row) and LEAVE (bottom-right corner)
+  const btn=(bx,label,sel,col)=>{box(bx,SHOP.btnY,SHOP.btnW,SHOP.btnH,sel?C.sel:C.dark);if(sel)box(bx,SHOP.btnY+SHOP.btnH-1,SHOP.btnW,1,C.gold);txt(label,bx+SHOP.btnW/2,SHOP.btnY+4,col,8,'center')};
+  const canBuy=!onLeave&&P.coins>=priceOf(r);
+  btn(SHOP.buyX,'BUY',false,canBuy?C.gold:C.dim);
+  btn(SHOP.leaveX,'LEAVE',onLeave,onLeave&&on?C.gold:C.ink);
+  txt('W/S PICK',x+10,SHOP.btnY+1,C.dim);txt('ENTER BUY',x+10,SHOP.btnY+10,C.dim);
+  // up / down arrows to the right of the panel, for phones
+  const arrow=(y,up)=>{box(SHOP.arrX,y,SHOP.arrW,SHOP.arrH,C.dark);box(SHOP.arrX+1,y+1,SHOP.arrW-2,SHOP.arrH-2,'#2a2540');
+    for(let k=0;k<7;k++){const w=2+k*2,yy=up?y+10+k*2:y+22-k*2;box(SHOP.arrX+SHOP.arrW/2-w/2,yy,w,2,C.ink)}};
+  arrow(SHOP.upY,true);arrow(SHOP.dnY,false);
 }
 // ---------- replace screen: hands full (5 animals) or active slot taken ----------
 // options: each animal you hold (or your active item), then KEEP to skip the new one for coins
@@ -2493,7 +2647,7 @@ function drawPause(){
   const x=W/2-180;
   panel(x,26,360,184,C.me);
   if(pausePage===0){
-    txt('PAUSED - PTS '+G.score,W/2,32,C.me,8,'center');
+    txt('PAUSED - SCORE '+G.score,W/2,32,C.me,8,'center');
     txt('ANIMALS '+P.own.length+'/'+MAXW,x+8,46,C.gold);
     P.own.forEach((id,i)=>{const w=WD[id],cx=x+8+(i%2)*178,cy=58+Math.floor(i/2)*11;box(cx,cy,6,6,RCOL[w.rar]);txt(w.name,cx+10,cy,id===P.w?'#fff':w.col)});
     const ay=58+Math.ceil(P.own.length/2)*11+6;
@@ -2522,7 +2676,7 @@ function frame(ts){
 function togglePause(){if(st==='play'){st='pause';pausePage=0;sfx('ui')}else if(st==='pause'){st='play';sfx('ui')}}
 function menuNav(d){
   if(st==='menu'){const n=MENU_ROWS().length;menu.row=(menu.row+d+n)%n;sfx('rtick')}
-  else if(st==='title'){setup.confirm=0;setup.row=(setup.row+d+6)%6;if(setup.row===5&&!loadRun())setup.col=1;sfx('rtick')}
+  else if(st==='title'){setup.confirm=0;setup.row=(setup.row+d+7)%7;if(setup.row===6&&!loadRun())setup.col=1;sfx('rtick')}
   else if(st==='music'){MUS.pick=(MUS.pick+d+SONG_IDS.length)%SONG_IDS.length}
   else if(st==='shop'){shop.cur=(shop.cur+d+shop.rows.length)%shop.rows.length;sfx('rtick')}
   else if(st==='swap'){const n=swapOpts().length;swap.cur=(swap.cur+d+n)%n;sfx('rtick')}
@@ -2533,20 +2687,21 @@ function menuX(d){
   if(st==='menu'){menuChange(d);return}
   if(st==='title'){
     const s=setup;
-    s.confirm=0;if(s.row===0)s.si=(s.si+d+3)%3;else if(s.row===1)s.curse=(s.curse+d+4)%4;else if(s.row===2)s.mode=(s.mode+d+3)%3;
-    else if(s.row===5)s.col=loadRun()?1-s.col:1;
+    s.confirm=0;if(s.row===0)s.si=(s.si+d+3)%3;else if(s.row===1){const n=ascOpen()+1;s.asc=((s.asc||0)+d+n)%n}else if(s.row===2)s.mode=(s.mode+d+3)%3;
+    else if(s.row===6)s.col=loadRun()?1-s.col:1;
     sfx('rtick');
   }else if(st==='pause'){const n=1+Math.ceil(P.list.length/18);pausePage=(pausePage+d+n)%n;sfx('rtick')}
   else menuNav(d);
 }
 function menuOK(){
-  if(st==='menu'){const r=MENU_ROWS()[menu.row];if(r.k==='resume')closeMenu();else if(r.k==='quit'){menu.drag=null;newSetup();st='title';sfx('ui')}else if(r.ch)menuChange(1);return}
+  if(st==='menu'){const r=MENU_ROWS()[menu.row];if(r.k==='resume')closeMenu();else if(r.k==='name'){askName(null,NAME)}else if(r.k==='quit'){menu.drag=null;newSetup();st='title';sfx('ui')}else if(r.ch)menuChange(1);return}
   if(st==='title'){
-    if(setup.row===5&&setup.col===0){if(loadRun())continueRun();else sfx('deny')}
-    else if(setup.row===5){if(loadRun()&&!setup.confirm){setup.confirm=1;sfx('deny')}else{setup.confirm=0;startRun()}}
+    if(setup.row===6&&setup.col===0){if(loadRun())continueRun();else sfx('deny')}
+    else if(setup.row===5)openBoard('title');
+    else if(setup.row===6){if(loadRun()&&!setup.confirm){setup.confirm=1;sfx('deny')}else{setup.confirm=0;startRun()}}
     else if(setup.row===4){st='coll';coll={tab:0,page:0};sfx('ui')}else if(setup.row===3){st='music';mroom={tab:0,sel:0};MUS.pick=SONG_IDS.indexOf('manda');sfx('ui')}else menuX(1)}
   else if(st==='music'){st='title';sfx('ui')}
-  else if(st==='over'||st==='ending'){newSetup();st='title';sfx('ui')}
+  else if(st==='over'||st==='ending'){if(!nameOpen)openBoard('end')}
   else if(st==='pause')togglePause();
   else if(st==='slot')slotOK();
   else if(st==='shop')shopBuy();
@@ -2560,6 +2715,7 @@ function menuOK(){
   }
 }
 addEventListener('keydown',e=>{
+  if(nameOpen)return; // the name box is typing
   const k=e.key,lk=k.toLowerCase();
   audioOn();
   if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' ','Enter','Tab'].includes(k))e.preventDefault();
@@ -2603,6 +2759,8 @@ addEventListener('keydown',e=>{
     else if(lk==='q')musTab(-1);else if(lk==='e'||k==='Tab')musTab(1);
     return;
   }
+  if(st==='lboard'){boardKey(k,lk);return}
+  if(st==='shop'&&k==='Escape'){shopBuy(shop.rows.length-1);return} // Esc leaves the shop
   if(st==='gear'){if(k==='Enter'||k===' '||k==='Escape'){st='play';sfx('ui')}return}
   if(st==='coll'){
     if(k==='Escape'||k==='Enter'||k===' '){st='title';sfx('ui')}
@@ -2628,10 +2786,11 @@ const ptrs=new Map();
 const gpos=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)/r.width*W,(e.clientY-r.top)/r.height*H]};
 function tapMenu(gx,gy){
   if(st==='title'){
-    if(gy>=142&&gy<=162){const k=gx<W/2?0:1;if(k===0&&!loadRun())return;if(setup.row!==5||setup.col!==k)setup.confirm=0;setup.row=5;setup.col=k;menuOK()}
-    else{const i=Math.floor((gy-41)/19);if(i>=0&&i<5){setup.confirm=0;setup.row=i;menuOK()}}
+    if(gy>=158&&gy<=180){const k=gx<W/2?0:1;if(k===0&&!loadRun())return;if(setup.row!==6||setup.col!==k)setup.confirm=0;setup.row=6;setup.col=k;menuOK()}
+    else{const i=Math.floor((gy-41)/19);if(i>=0&&i<6){setup.confirm=0;setup.row=i;menuOK()}}
   }
   else if(st==='gear'){st='play';sfx('ui')}
+  else if(st==='lboard')boardTap(gx,gy);
   else if(st==='coll'){
     if(gy>=12&&gy<=29){const i=Math.floor((gx-16)/120);if(i>=0&&i<3&&i!==coll.tab){coll.tab=i;coll.page=0;sfx('rtick')}}
     else if(gy>=192){if(gx<70)collPage(-1);else if(gx>W-70)collPage(1);else{st='title';sfx('ui')}}
@@ -2643,7 +2802,16 @@ function tapMenu(gx,gy){
   }
   else if(st==='over'||st==='pause'||st==='ending')menuOK();
   else if(st==='slot'){if(slot.res.length>1&&slot.t>=2.1)slotOK(gx<W/2?0:1);else slotOK()}
-  else if(st==='shop'){const i=Math.floor((gy-49)/14);if(i>=0&&i<shop.rows.length)shopBuy(i)}
+  else if(st==='shop'){
+    // only the panel's own rows and buttons react; taps anywhere else do nothing
+    const inX=(a,w)=>gx>=a&&gx<=a+w,inY=(a,h)=>gy>=a&&gy<=a+h;
+    const move=d=>{shop.cur=(shop.cur+d+shop.rows.length)%shop.rows.length;sfx('rtick')};
+    if(inX(SHOP.arrX,SHOP.arrW)&&inY(SHOP.upY,SHOP.arrH))move(-1);
+    else if(inX(SHOP.arrX,SHOP.arrW)&&inY(SHOP.dnY,SHOP.arrH))move(1);
+    else if(inY(SHOP.btnY-2,SHOP.btnH+4)&&inX(SHOP.buyX,SHOP.btnW)){if(shop.rows[shop.cur].t!=='leave')shopBuy()}
+    else if(inY(SHOP.btnY-2,SHOP.btnH+4)&&inX(SHOP.leaveX,SHOP.btnW))shopBuy(shop.rows.length-1);
+    else if(inX(SHOP.x+4,SHOP.w-8)){const i=Math.floor((gy-SHOP.rowY+3)/SHOP.rowH);if(i>=0&&i<shop.rows.length-1){if(i===shop.cur)shopBuy(i);else{shop.cur=i;sfx('rtick')}}}
+  }
   else if(st==='swap'){
     // tap a tile to look at it, tap it again (or the button) to confirm
     const n=swapOpts().length;
@@ -2728,12 +2896,13 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&st==='play
 newSetup();reset();
 // test hook: the automated tests (tests/game.test.mjs) set __MANDA_TEST__ to drive the game without a screen
 if(globalThis.__MANDA_TEST__)globalThis.__MANDA__={get P(){return P},get G(){return G},get st(){return st},set st(v){st=v},get en(){return en},get chest(){return chest},get slot(){return slot},get shop(){return shop},get setup(){return setup},
-  MUS,SONG_IDS,WEAPONS,ITEMS,ACTIVES,addItem,addWeapon,applyRes,befriend,spawnBoss,get mroom(){return mroom},MUS_TABS,saveRun,loadRun,continueRun,setRaw:v=>localStorage.setItem('fl-run',v),get bul(){return bul},get pk(){return pk},setChest:c=>{chest=c},TIERS,RAR_POW,rollTier,rollWeapon,openShop,get cn(){return cn},get scents(){return scents},get lionW(){return lionW},get night(){return night},get coll(){return COLL},BOSS_ORDER,get dropped(){return dropped},hurt,equip,takePickup,finite};
+  MUS,SONG_IDS,WEAPONS,ITEMS,ACTIVES,addItem,addWeapon,applyRes,befriend,spawnBoss,get mroom(){return mroom},MUS_TABS,saveRun,loadRun,continueRun,setRaw:v=>localStorage.setItem('fl-run',v),get bul(){return bul},get pk(){return pk},get lbv(){return lbv},LB,lbRuns,localRuns,setName,get NAME(){return NAME},boardOf,openBoard,LB_CATS,ASC,AL,unlockAsc,ascOpen,rollItem,tapMenu,SHOP,setChest:c=>{chest=c},TIERS,RAR_POW,rollTier,rollWeapon,openShop,get cn(){return cn},get scents(){return scents},get lionW(){return lionW},get night(){return night},get coll(){return COLL},BOSS_ORDER,get dropped(){return dropped},hurt,equip,takePickup,finite};
 document.fonts?.load('8px "Press Start 2P"');
 const hot=window.claude?.hot;
 hot?.snapshot?.(()=>({best,vol:VOL}));
 const boot=d=>{if(d&&d.best>best)best=d.best|0;if(d&&d.vol)Object.assign(VOL,d.vol);requestAnimationFrame(frame)};
 hot?.ready?hot.ready(boot):boot(hot?.data??{});
+lbInit(); // online leaderboard when supabase-config.js is present; otherwise this device only
 }
 </script>
 </body>

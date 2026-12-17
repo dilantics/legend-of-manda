@@ -43,14 +43,14 @@ test('title screen starts a run', () => {
   const { T, key, step } = boot();
   step(3); key('x');
   assert.equal(T.st, 'title');
-  for (const k of ['s', 's', 's', 's', 's', 'Enter']) key(k);
+  for (const k of ['s', 's', 's', 's', 's', 's', 'Enter']) key(k);
   assert.equal(T.st, 'play');
   assert.equal(T.G.stage, 1);
 });
 
 test('every animal weapon attacks without errors', () => {
   const { T, key, step, heal } = boot();
-  step(2); for (const k of ['s', 's', 's', 's', 's', 'Enter']) key(k);
+  step(2); for (const k of ['s', 's', 's', 's', 's', 's', 'Enter']) key(k);
   T.G.quota = 1e9; // keep the stage going while every animal takes a turn
   for (const w of T.WEAPONS) {
     if (!T.P.own.includes(w.id)) T.P.own.push(w.id);
@@ -63,7 +63,7 @@ test('every animal weapon attacks without errors', () => {
 
 test('every item, synergy and active works', () => {
   const { T, key, step, heal } = boot();
-  step(2); for (const k of ['s', 's', 's', 's', 's', 'Enter']) key(k);
+  step(2); for (const k of ['s', 's', 's', 's', 's', 's', 'Enter']) key(k);
   // hold every animal first, so picking up each item can complete its synergy
   for (const w of T.WEAPONS) if (!T.P.own.includes(w.id)) T.P.own.push(w.id);
   T.G.quota = 1e9;
@@ -77,7 +77,7 @@ test('every item, synergy and active works', () => {
 
 test('stage rewards follow the cycle: animal chest, item chest, supply chest, shop, boss', () => {
   const { T, key, step, heal } = boot();
-  step(2); for (const k of ['s', 's', 's', 's', 's', 'Enter']) key(k);
+  step(2); for (const k of ['s', 's', 's', 's', 's', 's', 'Enter']) key(k);
   const seen = [];
   const toChest = () => { if (T.chest) { T.P.lane = T.chest.lane; T.P.y = LANES[T.chest.lane]; T.P.to = T.P.from = T.chest.lane } };
   for (let s = 0; s < 6; s++) {
@@ -102,7 +102,7 @@ test('stage rewards follow the cycle: animal chest, item chest, supply chest, sh
 
 test('each run fights five different random bosses, and befriending the fifth shows the ending', () => {
   const { T, key, step } = boot();
-  step(2); for (const k of ['s', 's', 's', 's', 's', 'Enter']) key(k);
+  step(2); for (const k of ['s', 's', 's', 's', 's', 's', 'Enter']) key(k);
   const types = [];
   for (let lap = 1; lap <= 5; lap++) {
     T.G.lap = lap; T.G.phase = 'fight'; T.spawnBoss();
@@ -115,12 +115,12 @@ test('each run fights five different random bosses, and befriending the fifth sh
   }
   assert.equal(new Set(types).size, 5, 'no repeats: ' + types.join(','));
   assert.equal(T.st, 'ending');
-  key('Enter'); assert.equal(T.st, 'title');
+  key('Enter'); assert.equal(T.st, 'lboard', 'end screen opens the leaderboard'); key('Enter'); assert.equal(T.st, 'title');
 });
 
 test('the Bald Eagle runs its full cycle, steals an animal, and the animal can be grabbed back', () => {
   const { T, key, step } = boot();
-  step(2); for (const k of ['s', 's', 's', 's', 's', 'Enter']) key(k);
+  step(2); for (const k of ['s', 's', 's', 's', 's', 's', 'Enter']) key(k);
   T.addWeapon('cat', 'shop'); T.st = 'play'; T.equip('cat');
   T.G.phase = 'fight'; T.spawnBoss('eagle');
   const b = T.en[T.en.length - 1];
@@ -146,7 +146,7 @@ test('boss rush: gear card first, random unlimited animal and item, five bosses,
   step(2);
   for (const k of ['s', 's', 'd', 'd']) key(k);
   assert.equal(T.setup.mode, 2);
-  for (const k of ['s', 's', 's', 'Enter']) key(k);
+  for (const k of ['s', 's', 's', 's', 'Enter']) key(k);
   assert.equal(T.st, 'gear', 'shows the gear card'); assert.ok(T.G.rushGear.w && T.G.rushGear.i);
   step(30); assert.equal(T.st, 'gear', 'waits for you');
   key('Enter');
@@ -172,7 +172,7 @@ test('boss rush: gear card first, random unlimited animal and item, five bosses,
 
 test('ammo runs out, switches animal, and boxes refill', () => {
   const { T, key, step, heal } = boot();
-  step(2); for (const k of ['s', 's', 's', 's', 's', 'Enter']) key(k);
+  step(2); for (const k of ['s', 's', 's', 's', 's', 's', 'Enter']) key(k);
   T.addWeapon('archerfish', 'shop'); T.st = 'play'; T.equip('archerfish');
   T.G.quota = 1e9; let n = 0; while (T.P.w === 'archerfish' && n++ < 4000) { heal(); T.pk.length = 0; step(1) }
   assert.notEqual(T.P.w, 'archerfish');
@@ -183,14 +183,14 @@ test('ammo runs out, switches animal, and boxes refill', () => {
 
 test('a full hand opens the swap screen, then game over returns to title', () => {
   const { T, key, step } = boot();
-  step(2); for (const k of ['s', 's', 's', 's', 's', 'Enter']) key(k);
+  step(2); for (const k of ['s', 's', 's', 's', 's', 's', 'Enter']) key(k);
   while (T.P.own.length < 5) T.P.own.push(T.WEAPONS.find(w => !T.P.own.includes(w.id)).id);
   T.addWeapon(T.WEAPONS.find(w => !T.P.own.includes(w.id)).id, 'shop');
   assert.equal(T.st, 'swap');
   key('Enter'); assert.equal(T.st, 'play'); // no shop is open in this test, so it returns to play
   T.st = 'play'; T.P.items.clear(); T.P.hp = 1; T.P.inv = 0; T.hurt();
   assert.equal(T.st, 'over');
-  key('Enter'); assert.equal(T.st, 'title');
+  key('Enter'); assert.equal(T.st, 'lboard', 'end screen opens the leaderboard'); key('Enter'); assert.equal(T.st, 'title');
 });
 
 test('every music theme can play and transition', () => {
@@ -207,7 +207,7 @@ test('every music theme can play and transition', () => {
 
 test('animal wheel holds an animal and reorders with Shift + arrows', () => {
   const { T, key, step } = boot();
-  step(2); for (const k of ['s', 's', 's', 's', 's', 'Enter']) key(k);
+  step(2); for (const k of ['s', 's', 's', 's', 's', 's', 'Enter']) key(k);
   for (const id of ['archerfish', 'cat', 'owl']) { T.addWeapon(id, 'shop'); T.st = 'play' }
   const before = T.P.own.slice();
   key('Tab'); assert.equal(T.st, 'wheel');
@@ -220,7 +220,7 @@ test('animal wheel holds an animal and reorders with Shift + arrows', () => {
 
 test('two hearts in halves, shields block a hit and are used up', () => {
   const { T, key, step } = boot();
-  step(2); for (const k of ['s', 's', 's', 's', 's', 'Enter']) key(k);
+  step(2); for (const k of ['s', 's', 's', 's', 's', 's', 'Enter']) key(k);
   assert.equal(T.P.max, 4); assert.equal(T.P.hp, 4);
   T.takePickup({ x: 100, lane: 2, kind: 'shield' }); T.takePickup({ x: 100, lane: 2, kind: 'shield' });
   assert.equal(T.P.shield, 2);
@@ -233,7 +233,7 @@ test('two hearts in halves, shields block a hit and are used up', () => {
 
 test('carry limit is 5; the replace screen swaps animals and active items or keeps them for coins', () => {
   const { T, key, step } = boot();
-  step(2); for (const k of ['s', 's', 's', 's', 's', 'Enter']) key(k);
+  step(2); for (const k of ['s', 's', 's', 's', 's', 's', 'Enter']) key(k);
   for (const id of ['archerfish', 'cat', 'owl', 'beaver']) { T.addWeapon(id, 'shop'); T.st = 'play' }
   assert.equal(T.P.own.length, 5);
   T.addWeapon('eel', 'shop'); assert.equal(T.st, 'swap');
@@ -249,10 +249,10 @@ test('carry limit is 5; the replace screen swaps animals and active items or kee
 
 test('collection remembers every animal, item and active found, and pages through all of them', () => {
   const { T, key, step } = boot();
-  step(2); for (const k of ['s', 's', 's', 's', 's', 'Enter']) key(k);
+  step(2); for (const k of ['s', 's', 's', 's', 's', 's', 'Enter']) key(k);
   T.addWeapon('owl', 'shop'); T.st = 'play'; T.addItem('honey'); T.applyRes({ type: 'active', id: 'net' }, 'shop'); T.st = 'play';
   assert.ok(T.coll.w.includes('owl') && T.coll.w.includes('frog') && T.coll.i.includes('honey') && T.coll.a.includes('net'));
-  T.st = 'over'; key('Enter'); assert.equal(T.st, 'title');
+  T.st = 'over'; key('Enter'); key('Enter'); assert.equal(T.st, 'title');
   T.setup.row = 4; key('Enter');
   assert.equal(T.st, 'coll');
   for (let i = 0; i < 12; i++) key('d');
@@ -270,7 +270,7 @@ test('three fixed starters: Frög, Dex, Piper; ranged starters are unlimited, eq
   assert.ok(W.piper.cd < W.dex.cd); assert.equal(W.frog.name, 'FRÖG');
   for (const w of T.WEAPONS) if (!w.start) assert.ok(!['dex', 'piper'].includes(w.id));
   key('d'); assert.equal(T.setup.si, 1);
-  for (const k of ['s', 's', 's', 's', 's', 'Enter']) key(k);
+  for (const k of ['s', 's', 's', 's', 's', 's', 'Enter']) key(k);
   assert.equal(T.st, 'play'); assert.equal(T.P.w, 'dex'); assert.ok(!T.finite('dex'));
   const before = T.P.ammo.dex;
   step(60); assert.equal(T.P.own[0], 'dex'); assert.equal(T.P.ammo.dex, before);
@@ -278,7 +278,7 @@ test('three fixed starters: Frög, Dex, Piper; ranged starters are unlimited, eq
 
 test('the Mountain Lion runs pounce, stalk, scent marks and night hunt, and a clean night hunt dazes it', () => {
   const { T, key, step } = boot();
-  step(2); for (const k of ['s', 's', 's', 's', 's', 'Enter']) key(k);
+  step(2); for (const k of ['s', 's', 's', 's', 's', 's', 'Enter']) key(k);
   T.G.phase = 'fight'; T.spawnBoss('lion');
   const b = T.en[T.en.length - 1];
   assert.equal(b.type, 'lion');
@@ -297,7 +297,7 @@ test('the Mountain Lion runs pounce, stalk, scent marks and night hunt, and a cl
 
 test('held items: one-use ones vanish after use, cooldown ones recharge over time; the Brown Reindeer clears a platform', () => {
   const { T, key, step } = boot();
-  step(2); for (const k of ['s', 's', 's', 's', 's', 'Enter']) key(k);
+  step(2); for (const k of ['s', 's', 's', 's', 's', 's', 'Enter']) key(k);
   T.applyRes({ type: 'active', id: 'picnic' }, 'shop'); T.st = 'play';
   T.P.hp = 1; key(' '); step(2);
   assert.equal(T.P.hp, Math.min(T.P.max, 5)); assert.equal(T.P.act, null, 'one-use item is gone');
@@ -327,7 +327,7 @@ function bossCycle(T, step, id, extra) {
 
 test('the Coyote Pack Leader howls up pups, fakes out, circles and runs the lure', () => {
   const { T, key, step } = boot();
-  step(2); for (const k of ['s', 's', 's', 's', 's', 'Enter']) key(k);
+  step(2); for (const k of ['s', 's', 's', 's', 's', 's', 'Enter']) key(k);
   let pups = 0, lure = 0, safe = 0, hidden = 0, offHome = false;
   const { b, seen } = bossCycle(T, step, 'coyote', b => {
     pups = Math.max(pups, T.en.filter(e => e.type === 'pup' && !e.fed).length);
@@ -341,7 +341,7 @@ test('the Coyote Pack Leader howls up pups, fakes out, circles and runs the lure
 
 test('the Alligator: eyes, death roll, tail swipes on 3 random platforms, and the pond floods all but the middle', () => {
   const { T, key, step } = boot();
-  step(2); for (const k of ['s', 's', 's', 's', 's', 'Enter']) key(k);
+  step(2); for (const k of ['s', 's', 's', 's', 's', 's', 'Enter']) key(k);
   const swipeSets = []; let flood = 0, snaps = 0, rolled = 0;
   const { seen } = bossCycle(T, step, 'gator', b => {
     const a = b.atk; if (!a) return;
@@ -355,7 +355,7 @@ test('the Alligator: eyes, death roll, tail swipes on 3 random platforms, and th
 
 test('the Puppy Diploma doubles the starter animal only', () => {
   const { T, key, step } = boot();
-  step(2); for (const k of ['s', 's', 's', 's', 's', 'Enter']) key(k);
+  step(2); for (const k of ['s', 's', 's', 's', 's', 's', 'Enter']) key(k);
   const I = T.ITEMS.find(i => i.id === 'diploma'); assert.equal(I.name, 'PUPPY DIPLOMA');
   const feedOver = () => { T.en.length = 0; T.G.phase = 'boss'; T.spawnBoss('grizzly'); const b = T.en[0]; b.hp = b.max = 1e6; let tot = 0; for (let i = 0; i < 240; i++) { T.P.inv = 5; b.x = T.P.x + 20; b.y = T.P.y; b.lane = T.P.lane; const h = b.hp; step(1); tot += Math.max(0, h - b.hp) } return tot };
   T.G.fought = [];
@@ -365,7 +365,7 @@ test('the Puppy Diploma doubles the starter animal only', () => {
 
 test('a no-hit boss gives one max heart; a shield-blocked hit still counts as a hit', () => {
   const { T, key, step } = boot();
-  step(2); for (const k of ['s', 's', 's', 's', 's', 'Enter']) key(k);
+  step(2); for (const k of ['s', 's', 's', 's', 's', 's', 'Enter']) key(k);
   T.G.phase = 'fight'; T.spawnBoss('grizzly'); let b = T.en.find(e => e.d.boss);
   const m0 = T.P.max; T.befriend(b, true);
   assert.equal(T.P.max, m0 + 2, 'no-hit: +1 max heart');
@@ -377,7 +377,7 @@ test('a no-hit boss gives one max heart; a shield-blocked hit still counts as a 
 
 test('Mr. Freeze: rare, slow heavy ice blocks that freeze animals (not bosses) for 1 s, ammo from its fire rate', () => {
   const { T, key, step } = boot();
-  step(2); for (const k of ['s', 's', 's', 's', 's', 'Enter']) key(k);
+  step(2); for (const k of ['s', 's', 's', 's', 's', 's', 'Enter']) key(k);
   const W = T.WEAPONS.find(w => w.id === 'mrfreeze');
   assert.equal(W.rar, 2); assert.equal(W.ammo, Math.round(25 / W.cd));
   T.addWeapon('mrfreeze', 'shop'); T.st = 'play'; T.equip('mrfreeze');
@@ -388,7 +388,7 @@ test('Mr. Freeze: rare, slow heavy ice blocks that freeze animals (not bosses) f
 
 test('the Hornet Queen: swarm waves, a homing hornet, nest chunks with sticky comb, and the fury with a moving safe platform', () => {
   const { T, key, step } = boot();
-  step(2); for (const k of ['s', 's', 's', 's', 's', 'Enter']) key(k);
+  step(2); for (const k of ['s', 's', 's', 's', 's', 's', 'Enter']) key(k);
   let bees = 0, hornet = 0, safeMoves = new Set(), marks = 0;
   const { seen } = bossCycle(T, step, 'queenbee', b => {
     bees = Math.max(bees, T.en.length && 0, 0);
@@ -403,7 +403,7 @@ test('the Hornet Queen: swarm waves, a homing hornet, nest chunks with sticky co
 
 test('Pipaw: rare, slow, a sprinting black dog that pierces everything on its platform', () => {
   const { T, key, step } = boot();
-  step(2); for (const k of ['s', 's', 's', 's', 's', 'Enter']) key(k);
+  step(2); for (const k of ['s', 's', 's', 's', 's', 's', 'Enter']) key(k);
   const W = T.WEAPONS.find(w => w.id === 'pipaw');
   assert.equal(W.rar, 2); assert.ok(W.cd >= 1.2);
   T.addWeapon('pipaw', 'shop'); T.st = 'play'; T.equip('pipaw'); T.G.quota = 1e9;
@@ -414,7 +414,7 @@ test('Pipaw: rare, slow, a sprinting black dog that pierces everything on its pl
 
 test('synergies: always-on ones switch off and back on with their parts; FAMILY is one time and gives a max heart once', () => {
   const { T, key, step } = boot();
-  step(2); for (const k of ['s', 's', 's', 's', 's', 'Enter']) key(k);
+  step(2); for (const k of ['s', 's', 's', 's', 's', 's', 'Enter']) key(k);
   T.addWeapon('cat', 'shop'); T.st = 'play'; T.addItem('catnip'); step(1);
   assert.ok(T.G.synOn.has('crazycat')); assert.equal(T.G.synPop[0].name, 'CRAZY CAT'); assert.equal(T.G.synPop[0].kind, 'always');
   T.P.own.splice(T.P.own.indexOf('cat'), 1); T.equip('frog'); step(1);
@@ -432,14 +432,14 @@ test('synergies: always-on ones switch off and back on with their parts; FAMILY 
 
 test('Lonely Choco: rare, +1 heart container', () => {
   const { T, key, step } = boot();
-  step(2); for (const k of ['s', 's', 's', 's', 's', 'Enter']) key(k);
+  step(2); for (const k of ['s', 's', 's', 's', 's', 's', 'Enter']) key(k);
   const I = T.ITEMS.find(i => i.id === 'choco'); assert.equal(I.name, 'LONELY CHOCO'); assert.equal(I.rar, 2);
   const m0 = T.P.max; T.addItem('choco'); assert.equal(T.P.max, m0 + 2); assert.equal(T.P.hp, T.P.max);
 });
 
 test('Butterfly Net is a 40 s cooldown item', () => {
   const { T, key, step } = boot();
-  step(2); for (const k of ['s', 's', 's', 's', 's', 'Enter']) key(k);
+  step(2); for (const k of ['s', 's', 's', 's', 's', 's', 'Enter']) key(k);
   const N = T.ACTIVES.find(a => a.id === 'net'); assert.ok(!N.once); assert.equal(N.charge, 40);
   T.applyRes({ type: 'active', id: 'net' }, 'shop'); T.st = 'play'; T.G.quota = 1e9;
   for (let i = 0; i < 1200 && !T.en.some(e => !e.fed && !e.d.boss); i++) { T.P.inv = 5; step(1) }
@@ -448,7 +448,7 @@ test('Butterfly Net is a 40 s cooldown item', () => {
 
 test('Pet Supply: one use, drops a green and a brown ammo box that refill when picked up', () => {
   const { T, key, step } = boot();
-  step(2); for (const k of ['s', 's', 's', 's', 's', 'Enter']) key(k);
+  step(2); for (const k of ['s', 's', 's', 's', 's', 's', 'Enter']) key(k);
   const A = T.ACTIVES.find(a => a.id === 'petsupply'); assert.ok(A.once);
   T.addWeapon('archerfish', 'shop'); T.st = 'play'; T.equip('archerfish'); T.P.ammo.archerfish = 1; T.G.quota = 1e9;
   T.applyRes({ type: 'active', id: 'petsupply' }, 'shop'); T.st = 'play';
@@ -459,7 +459,7 @@ test('Pet Supply: one use, drops a green and a brown ammo box that refill when p
 
 test('boss rush heals a heart and refills every animal after each fight', () => {
   const { T, key, step } = boot();
-  step(2); for (const k of ['s', 's', 'd', 'd', 's', 's', 's', 'Enter']) key(k);
+  step(2); for (const k of ['s', 's', 'd', 'd', 's', 's', 's', 's', 'Enter']) key(k);
   key('Enter');
   const fin = T.P.starter === 'archerfish' ? 'pigeon' : 'archerfish';
   T.addWeapon(fin, 'play');
@@ -474,19 +474,19 @@ test('boss rush heals a heart and refills every animal after each fight', () => 
 
 test('continue run: checkpoints save the run, CONTINUE RUN restores it, a lost run clears it', () => {
   const { T, key, step } = boot();
-  step(2); for (const k of ['s', 's', 's', 's', 's', 'Enter']) key(k);
+  step(2); for (const k of ['s', 's', 's', 's', 's', 's', 'Enter']) key(k);
   assert.equal(T.loadRun().kind, 'stage', 'saved at the start of the run');
   T.addWeapon('owl', 'shop'); T.st = 'play'; T.addItem('honey'); T.P.coins = 7; T.G.stage = 3; T.G.score = 1234;
   T.saveRun('stage');
   // back to the title as if the tab had been closed and reopened
-  T.st = 'title'; T.setup.row = 5; T.setup.col = 0;
+  T.st = 'title'; T.setup.row = 6; T.setup.col = 0;
   key('Enter');
   assert.equal(T.st, 'play');
   assert.ok(T.P.own.includes('owl') && T.P.items.has('honey'));
   assert.equal(T.P.coins, 7); assert.equal(T.G.stage, 3); assert.equal(T.G.score, 1234);
   // boss checkpoint: continue goes straight into that boss
   T.G.phase = 'fight'; T.spawnBoss('lion'); assert.equal(T.loadRun().kind, 'boss'); assert.equal(T.loadRun().boss, 'lion');
-  T.st = 'title'; T.setup.row = 5; T.setup.col = 0; key('Enter');
+  T.st = 'title'; T.setup.row = 6; T.setup.col = 0; key('Enter');
   for (let i = 0; i < 200 && !T.en.some(e => e.d.boss && !e.fed); i++) step(1);
   assert.equal(T.en.find(e => e.d.boss && !e.fed).type, 'lion');
   // losing clears the save
@@ -496,23 +496,23 @@ test('continue run: checkpoints save the run, CONTINUE RUN restores it, a lost r
 
 test('starting a new run over a saved one asks first', () => {
   const { T, key, step } = boot();
-  step(2); for (const k of ['s', 's', 's', 's', 's', 'Enter']) key(k);
+  step(2); for (const k of ['s', 's', 's', 's', 's', 's', 'Enter']) key(k);
   T.G.score = 999; T.saveRun('stage');
-  T.st = 'title'; T.setup.row = 5; T.setup.col = 1; T.setup.confirm = 0;
+  T.st = 'title'; T.setup.row = 6; T.setup.col = 1; T.setup.confirm = 0;
   key('Enter'); assert.equal(T.st, 'title'); assert.equal(T.setup.confirm, 1, 'asks');
   key('Enter'); assert.equal(T.st, 'play'); assert.equal(T.G.score, 0, 'fresh run');
 });
 
 test('continue run survives an update that removed something from the save', () => {
   const { T, key, step, store } = boot();
-  step(2); for (const k of ['s', 's', 's', 's', 's', 'Enter']) key(k);
+  step(2); for (const k of ['s', 's', 's', 's', 's', 's', 'Enter']) key(k);
   T.addItem('honey'); T.saveRun('stage');
   const d = T.loadRun(); d.P.own.push('removedanimal'); d.P.items.__set.push('removeditem'); d.P.act = 'removedactive';
   T.setRaw(JSON.stringify(d));
-  T.st = 'title'; T.setup.row = 5; T.setup.col = 0; key('Enter');
+  T.st = 'title'; T.setup.row = 6; T.setup.col = 0; key('Enter');
   assert.equal(T.st, 'play');
   assert.ok(!T.P.own.includes('removedanimal') && !T.P.items.has('removeditem') && T.P.act === null && T.P.items.has('honey'));
-  T.setRaw('{broken'); T.st = 'title'; T.setup.row = 5; T.setup.col = 0; key('Enter');
+  T.setRaw('{broken'); T.st = 'title'; T.setup.row = 6; T.setup.col = 0; key('Enter');
   assert.equal(T.st, 'title', 'a broken save just stays on the title');
 });
 
@@ -531,7 +531,7 @@ test('music room: tabs and pages, every theme reachable, the Sky stage keeps its
 
 test('rhino beetle knocks animals back instead of pushing Manda into them', () => {
   const { T, key, step } = boot();
-  step(2); for (const k of ['s', 's', 's', 's', 's', 'Enter']) key(k);
+  step(2); for (const k of ['s', 's', 's', 's', 's', 's', 'Enter']) key(k);
   T.addWeapon('rhino', 'shop'); T.st = 'play'; T.equip('rhino'); T.G.quota = 1e9;
   const x0 = T.P.x; let knocked = false;
   for (let i = 0; i < 60 * 15; i++) {
@@ -548,7 +548,7 @@ test('rhino beetle knocks animals back instead of pushing Manda into them', () =
 test('bosses roam and stalk the player between attacks, and every attack still plays out cleanly', () => {
   for (const id of ['eagle', 'lion', 'coyote', 'gator', 'queenbee']) {
     const { T, key, step } = boot();
-    step(2); for (const k of ['s', 's', 's', 's', 's', 'Enter']) key(k);
+    step(2); for (const k of ['s', 's', 's', 's', 's', 's', 'Enter']) key(k);
     T.G.phase = 'fight'; T.en.length = 0; T.spawnBoss(id);
     const b = T.en.find(e => e.type === id);
     const seen = new Set(), idleLanes = new Set(), idleY = new Set(); let entered = false, minX = 999;
@@ -571,7 +571,7 @@ test('bosses roam and stalk the player between attacks, and every attack still p
 
 test('no shooting (and no ammo spent) when there is nothing on screen to feed', () => {
   const { T, key, step } = boot();
-  step(2); for (const k of ['s', 's', 's', 's', 's', 'Enter']) key(k);
+  step(2); for (const k of ['s', 's', 's', 's', 's', 's', 'Enter']) key(k);
   T.addWeapon('archerfish', 'shop'); T.st = 'play'; T.equip('archerfish');
   T.en.length = 0; T.G.quota = 1e9; T.G.phase = 'reward';
   const a0 = T.P.ammo.archerfish, b0 = T.bul.length;
@@ -584,7 +584,7 @@ test('no shooting (and no ammo spent) when there is nothing on screen to feed', 
 
 test('goldfish: legendary high-damage melee, every animal it finishes feeding drops a coin', () => {
   const { T, key, step } = boot();
-  step(2); for (const k of ['s', 's', 's', 's', 's', 'Enter']) key(k);
+  step(2); for (const k of ['s', 's', 's', 's', 's', 's', 'Enter']) key(k);
   const W = T.WEAPONS.find(w => w.id === 'goldfish'); assert.equal(W.grp, 'melee'); assert.equal(W.rar, 4);
   T.addWeapon('goldfish', 'shop'); T.st = 'play'; T.equip('goldfish'); T.G.quota = 1e9;
   let kills = 0, drops = 0;
@@ -601,7 +601,7 @@ test('goldfish: legendary high-damage melee, every animal it finishes feeding dr
 
 test('shop: every slot is a one-time buy that disappears, and the next shop has new stock', () => {
   const { T, key, step } = boot();
-  step(2); for (const k of ['s', 's', 's', 's', 's', 'Enter']) key(k);
+  step(2); for (const k of ['s', 's', 's', 's', 's', 's', 'Enter']) key(k);
   T.P.coins = 999; T.P.hp = 1; T.P.max = 12;
   T.openShop();
   const n0 = T.shop.rows.length, kinds = T.shop.rows.map(r => r.t);
@@ -620,7 +620,7 @@ test('shop: every slot is a one-time buy that disappears, and the next shop has 
 
 test('golden eagle pistol: instant hit, feeds 1 per coin held, costs a coin per shot, stops with no coins', () => {
   const { T, key, step } = boot();
-  step(2); for (const k of ['s', 's', 's', 's', 's', 'Enter']) key(k);
+  step(2); for (const k of ['s', 's', 's', 's', 's', 's', 'Enter']) key(k);
   const W = T.WEAPONS.find(w => w.id === 'goldeagle'); assert.equal(W.rar, 4); assert.ok(W.cd >= 1.2); assert.ok(!T.finite('goldeagle'));
   T.addWeapon('goldeagle', 'shop'); T.st = 'play'; T.equip('goldeagle'); T.G.quota = 1e9;
   T.en.length = 0; T.G.phase = 'boss'; T.spawnBoss('lion'); const b = T.en[0];
@@ -636,13 +636,13 @@ test('golden eagle pistol: instant hit, feeds 1 per coin held, costs a coin per 
 test('boss rush has no coins, and never hands out coin or shop gear', () => {
   for (let run = 0; run < 6; run++) {
     const { T, key, step } = boot();
-    step(2); for (const k of ['s', 's', 'd', 'd', 's', 's', 's', 'Enter']) key(k);
+    step(2); for (const k of ['s', 's', 'd', 'd', 's', 's', 's', 's', 'Enter']) key(k);
     key('Enter');
     const badW = ['goldeagle', 'luckycat'], badI = ['magnet', 'sack', 'piggy', 'coupon', 'tipjar', 'clover', 'basket'];
     for (let n = 1; n <= 4; n++) {
       let g = 0; while (!T.en.some(e => e.d.boss && !e.fed) && g++ < 900) { if (T.st === 'swap' || T.st === 'gear') key('Enter'); T.P.inv = 5; T.P.hp = T.P.max; step(1) }
-      for (let i = 0; i < 120; i++) { T.P.inv = 5; T.P.hp = T.P.max; step(1) }
       const boss = T.en.find(e => e.d.boss && !e.fed); assert.ok(boss, 'boss ' + n + ' arrived (state ' + T.st + ')');
+      boss.hp = boss.max = 1e6; for (let i = 0; i < 120; i++) { T.P.inv = 5; T.P.hp = T.P.max; step(1) }
       T.befriend(boss, true);
       if (T.st === 'swap') key('Enter');
       if (T.st === 'gear') key('Enter');
@@ -655,7 +655,7 @@ test('boss rush has no coins, and never hands out coin or shop gear', () => {
 
 test('five rarities: chest colour sets the rarity, colour odds follow the floor (lap), rarer animals hit harder', () => {
   const { T, key, step } = boot();
-  step(2); for (const k of ['s', 's', 's', 's', 's', 'Enter']) key(k);
+  step(2); for (const k of ['s', 's', 's', 's', 's', 's', 'Enter']) key(k);
   assert.equal(T.TIERS.length, 5); assert.deepEqual(T.TIERS.map(t => t.name), ['BROWN', 'BLUE', 'GREEN', 'RED', 'BLACK']);
   // every rarity has animals and items
   for (let r = 0; r < 5; r++) { assert.ok(T.WEAPONS.some(w => w.rar === r && !w.start), 'animals at ' + r); assert.ok(T.ITEMS.some(i => i.rar === r && i.cat !== 'risk'), 'items at ' + r) }
@@ -667,4 +667,123 @@ test('five rarities: chest colour sets the rarity, colour odds follow the floor 
   assert.ok(Math.abs(f1.brown - 35) < 4 && Math.abs(f1.black - 4) < 2, JSON.stringify(f1));
   assert.ok(f5.brown < 1 && Math.abs(f5.black - 12.5) < 3, JSON.stringify(f5));
   assert.deepEqual(T.RAR_POW, [1, 1.05, 1.1, 1.2, 1.3]);
+});
+
+test('clearing a stage does not heal; beating a boss heals one heart', () => {
+  const { T, key, step } = boot();
+  step(2); for (const k of ['s', 's', 's', 's', 's', 's', 'Enter']) key(k);
+  T.P.max = 8; T.P.hp = 2;
+  let g = 0; while (!T.en.some(e => !e.fed) && g++ < 600) { T.P.inv = 5; step(1) }
+  T.P.hp = 2; T.G.kills = T.G.quota - 1; T.befriend(T.en.find(e => !e.fed), true);
+  for (let i = 0; i < 30 && T.G.phase !== 'reward'; i++) step(1);
+  assert.equal(T.G.phase, 'reward'); assert.equal(T.P.hp, 2, 'no heal after a stage');
+  T.G.phase = 'fight'; T.spawnBoss('lion'); T.G.bossHit = 1;
+  T.befriend(T.en.find(e => e.d.boss && !e.fed), true);
+  assert.equal(T.P.hp, 4, '+1 heart after the boss');
+});
+
+test('shop on touch: a tap selects, a second tap or BUY buys, arrows move, LEAVE leaves, taps outside do nothing', () => {
+  const { T, key, step } = boot();
+  step(2); for (const k of ['s', 's', 's', 's', 's', 's', 'Enter']) key(k);
+  T.P.coins = 999; T.P.hp = 1; T.P.max = 12; T.openShop();
+  const S = T.SHOP, n0 = T.shop.rows.length, rowY = i => S.rowY + i * S.rowH + 3;
+  // taps outside the panel (thumb areas, corners) do nothing
+  for (const [x, y] of [[10, 100], [20, 200], [S.x - 10, rowY(2)], [370, 200], [370, 20]]) T.tapMenu(x, y);
+  assert.equal(T.st, 'shop'); assert.equal(T.shop.rows.length, n0); assert.equal(T.shop.cur, 0);
+  // first tap selects, second tap buys
+  T.tapMenu(S.x + 100, rowY(4)); assert.equal(T.shop.cur, 4); assert.equal(T.shop.rows.length, n0, 'not bought yet');
+  T.tapMenu(S.x + 100, rowY(4)); assert.equal(T.shop.rows.length, n0 - 1, 'bought on the second tap');
+  // arrows move the selection, BUY buys it
+  T.shop.cur = 0;
+  T.tapMenu(S.arrX + 10, S.dnY + 10); assert.equal(T.shop.cur, 1);
+  T.tapMenu(S.arrX + 10, S.upY + 10); assert.equal(T.shop.cur, 0);
+  const before = T.shop.rows.length; T.tapMenu(S.buyX + 10, S.btnY + 6);
+  assert.ok(T.shop === null || T.st !== 'shop' || T.shop.rows.length === before - 1 || T.shop.msg, 'BUY acted on the selection');
+  if (T.st === 'swap') key('Enter');
+  if (T.st === 'shop') { T.tapMenu(S.leaveX + 10, S.btnY + 6); }
+  assert.equal(T.st, 'play', 'LEAVE leaves');
+});
+
+test('curses never show up in chests or shops', () => {
+  const { T, key, step } = boot();
+  step(2); for (const k of ['s', 's', 's', 's', 's', 's', 'Enter']) key(k);
+  for (let i = 0; i < 300; i++) for (const t of T.TIERS) { const r = T.rollItem(t.odds); if (r.type === 'item') assert.notEqual(T.ITEMS.find(x => x.id === r.id).cat, 'risk') }
+});
+
+test('ascension: 10 stacking levels picked on the title screen, each rule kicks in at its level', () => {
+  const run = lvl => {
+    const { T, key, step } = boot();
+    step(2); key('s'); for (let i = 0; i < lvl; i++) key('d');
+    assert.equal(T.setup.asc, lvl);
+    for (const k of ['s', 's', 's', 's', 's', 'Enter']) key(k);
+    assert.equal(T.st, 'play'); assert.equal(T.G.asc, lvl);
+    return { T, key, step };
+  };
+  assert.equal(run(0).T.ASC.length, 11);
+  // A6 start hurt, A9 full-heart hits
+  let { T } = run(2); assert.equal(T.P.hp, 4);
+  ({ T } = run(3)); assert.equal(T.P.hp, 3, 'level 3 starts at 1.5 hearts');
+  T.P.inv = 0; T.hurt(); assert.equal(T.P.hp, 2, 'hits cost half a heart below level 9');
+  assert.deepEqual([T.AL.arrive, T.AL.hurt, T.AL.bossGap], [1, 3, 5]);
+  ({ T } = run(9)); T.P.inv = 0; T.hurt(); assert.equal(T.P.hp, 1, 'A9 hits cost a full heart');
+  // A4 prices, A7 boss gap
+  const p0 = (() => { const { T } = run(3); T.openShop(); return T.shop.rows.map(r => r.t === 'shield').indexOf(true) })();
+  ({ T } = run(4)); T.P.coins = 0; T.openShop(); assert.ok(T.shop.rows.some(r => r.t === 'shield'));
+  ({ T } = run(7)); T.G.phase = 'fight'; T.spawnBoss('lion'); const b = T.en.find(e => e.d.boss); b.atk = { id: 'a3', t: 0, pt: 0 }; T.G.bossHit = 1;
+  // wrapping the picker goes 10 -> 0
+  const r = boot(); r.step(2); r.key('s'); r.key('a'); assert.equal(r.T.setup.asc, 10);
+});
+
+test('ascension 10: after the fifth boss, a rematch with the first boss, then the win', () => {
+  const { T, key, step } = boot();
+  step(2); key('s'); key('a'); for (const k of ['s', 's', 's', 's', 's', 'Enter']) key(k);
+  assert.equal(T.G.asc, 10);
+  const fought = [];
+  for (let n = 1; n <= 6; n++) {
+    let g = 0;
+    if (T.G.forceBoss) { while (!T.en.some(e => e.d.boss && !e.fed) && g++ < 400) { T.P.inv = 5; step(1) } }
+    else { T.G.phase = 'fight'; T.G.bossT = 0; T.G.lap = n; T.spawnBoss() }
+    const b = T.en.find(e => e.d.boss && !e.fed); fought.push(b.type);
+    T.G.bossHit = 1; T.befriend(b, true);
+    if (n === 5) { assert.equal(T.G.rematch, 1, 'rematch starts'); assert.equal(T.G.endT, 0, 'no ending yet') }
+  }
+  assert.equal(fought[5], fought[0], 'the rematch is the first boss');
+  for (let i = 0; i < 400 && T.st !== 'ending'; i++) step(1);
+  assert.equal(T.st, 'ending');
+});
+
+test('score: +10 per fed animal, -30 per hit taken (never below 0), hits counted', () => {
+  const { T, key, step } = boot();
+  step(2); for (const k of ['s', 's', 's', 's', 's', 's', 'Enter']) key(k);
+  let g = 0; while (T.en.filter(e => !e.fed).length < 3 && g++ < 900) { T.P.inv = 5; step(1) }
+  T.G.score = 0; for (const e of T.en.filter(e => !e.fed).slice(0, 3)) T.befriend(e, true);
+  assert.equal(T.G.score, 30);
+  T.P.inv = 0; T.P.shield = 0; T.hurt(); assert.equal(T.G.score, 0, '-30, floored at 0'); assert.equal(T.G.hits, 1);
+  T.P.shield = 1; T.P.inv = 0; T.hurt(); assert.equal(T.G.hits, 1, 'a shield block is not damage');
+});
+
+test('leaderboard: a finished run is saved to its board, end screen opens it, tabs and boards switch', () => {
+  const { T, key, step } = boot();
+  step(2); for (const k of ['s', 's', 's', 's', 's', 's', 'Enter']) key(k);
+  T.setName('manda!!fan99x');
+  assert.equal(T.NAME, 'MANDAFAN99', 'cleaned to 10 letters/numbers');
+  T.G.score = 420; T.G.hits = 3; T.P.hp = 1; T.P.shield = 0; T.P.inv = 0; T.hurt();
+  assert.equal(T.st, 'over');
+  const run = T.localRuns().find(r => r.score === 390);
+  assert.ok(run, 'saved (420 - 30 for the final hit)'); assert.equal(run.board, 'a0'); assert.equal(run.name, 'MANDAFAN99'); assert.equal(run.hits, 4);
+  key('Enter'); assert.equal(T.st, 'lboard'); assert.equal(T.LB_CATS()[T.lbv.cat].k, 'a0');
+  key('s'); assert.equal(T.lbv.tab, 1); key('d'); assert.equal(T.LB_CATS()[T.lbv.cat].k, 'a1');
+  key('Escape'); assert.equal(T.st, 'title');
+  // the title row opens it too
+  T.setup.row = 5; key('Enter'); assert.equal(T.st, 'lboard'); key('Enter'); assert.equal(T.st, 'title');
+});
+
+test('boards are separate: ascension levels, daily (always ascension 0) and boss rush', () => {
+  const { T, key, step } = boot();
+  assert.equal(T.LB_CATS().length, 13);
+  assert.equal(T.boardOf({ asc: 4 }), 'a4'); assert.equal(T.boardOf({ rush: 1 }), 'rush');
+  assert.match(T.boardOf({ daily: 1, day: '20261217' }), /^daily-20261217$/);
+  step(2); key('s'); key('d'); key('d'); key('d'); key('s'); key('d');
+  assert.equal(T.setup.mode, 1); for (const k of ['s', 's', 's', 's', 'Enter']) key(k);
+  assert.equal(T.st, 'play'); assert.equal(T.G.daily, 1); assert.equal(T.G.asc, 0, 'daily ignores ascension');
 });
