@@ -8,10 +8,10 @@ create table if not exists public.scores (
   id          bigint generated always as identity primary key,
   run_id      text not null unique check (char_length(run_id) between 4 and 40),
   name        text not null check (char_length(name) between 1 and 10 and name ~ '^[A-Z0-9 ]+$'),
-  board       text not null check (board ~ '^(a([0-9]|10)|rush|daily-[0-9]{8})$'),
-  score       integer not null check (score between 0 and 100000),
+  board       text not null check (board ~ '^(a([0-9]|10)|rush|endless|daily-[0-9]{8})$'),
+  score       integer not null check (score between 0 and 10000000),
   hits        integer not null check (hits between 0 and 10000),
-  stage       integer not null default 0 check (stage between 0 and 100),
+  stage       integer not null default 0 check (stage between 0 and 1000),
   win         boolean not null default false,
   created_at  timestamptz not null default now()
 );

@@ -28,6 +28,8 @@ Phone (held sideways): tap the top or bottom half to hop, drag sideways to move;
 
 The game uses Supabase if it finds `supabase-config.js` next to `index.html`; without that file, scores stay on each device.
 
+If you set up the table before endless runs existed, run `supabase/add-endless.sql` once in the Supabase SQL Editor so the ENDLESS board is accepted.
+
 1. In your Supabase project, open **SQL Editor → New query**, paste all of `supabase/setup.sql`, and click **Run**.
 2. Copy `supabase-config.example.js` to `supabase-config.js` and fill in your **Project URL** and **anon public** key (Project Settings → API). Never put the database password or the `service_role` key in it.
 3. Commit and push. Updated zips from Claude never include `supabase-config.js`, so yours is never overwritten.
