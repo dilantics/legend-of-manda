@@ -1786,3 +1786,9 @@ test('endless: every 5 stages past the ending, animals get 30% more food to feed
   assert.ok(t3.sp / t3n.sp > 1.15 && t3.sp / t3n.sp < 1.4, 'tier 3 faster: ' + (t3.sp / t3n.sp).toFixed(2));
   T.G.endless = 0; T.G.stage = 20; assert.equal(T.endlessTier(), 0, 'normal runs untouched');
 });
+
+test('endless: speed keeps climbing with no cap', () => {
+  const { T } = startRun();
+  T.G.endless = 1; T.G.stage = 26 + 5 * 14; // tier 15: 1.08^15 is about 3.2x
+  assert.ok(T.endlessSp() > 3, 'no 2x cap: ' + T.endlessSp().toFixed(2));
+});
