@@ -1776,14 +1776,14 @@ test('banners at the top stay 2 s; alpha howl only 1 s', () => {
   assert.match(html, /say\('ALPHA HOWL','EVERYONE GETS A BITE',C\.gold,1\)/);
 });
 
-test('endless: every 5 stages past the ending, animals get 30% more food to feed and 8% faster; normal runs unchanged', () => {
+test('endless: every 5 stages past the ending, animals get 50% more food to feed and 15% faster; normal runs unchanged', () => {
   const { T } = startRun();
   const avg = (st, endless) => { T.G.stage = st; T.G.endless = endless; T.en.length = 0; let hp = 0, sp = 0; for (let i = 0; i < 200; i++) { T.mk('bear', 2, 300); } for (const e of T.en) { hp += e.max; sp += e.sp } return { hp: hp / 200, sp: sp / 200 } };
   const normal = avg(26, 0), t1 = avg(26, 1), t3 = avg(36, 1), t3n = avg(36, 0);
   T.G.endless = 1; T.G.stage = 36; assert.equal(T.endlessTier(), 3, 'stage 36 is the third step');
-  assert.ok(t1.hp / normal.hp > 1.2 && t1.hp / normal.hp < 1.4, 'tier 1 hp x1.3: ' + (t1.hp / normal.hp).toFixed(2));
-  assert.ok(t3.hp / t3n.hp > 2 && t3.hp / t3n.hp < 2.4, 'tier 3 hp x2.2: ' + (t3.hp / t3n.hp).toFixed(2));
-  assert.ok(t3.sp / t3n.sp > 1.15 && t3.sp / t3n.sp < 1.4, 'tier 3 faster: ' + (t3.sp / t3n.sp).toFixed(2));
+  assert.ok(t1.hp / normal.hp > 1.4 && t1.hp / normal.hp < 1.6, 'tier 1 hp x1.5: ' + (t1.hp / normal.hp).toFixed(2));
+  assert.ok(t3.hp / t3n.hp > 3.1 && t3.hp / t3n.hp < 3.7, 'tier 3 hp x3.4: ' + (t3.hp / t3n.hp).toFixed(2));
+  assert.ok(t3.sp / t3n.sp > 1.35 && t3.sp / t3n.sp < 1.7, 'tier 3 faster x1.5: ' + (t3.sp / t3n.sp).toFixed(2));
   T.G.endless = 0; T.G.stage = 20; assert.equal(T.endlessTier(), 0, 'normal runs untouched');
 });
 

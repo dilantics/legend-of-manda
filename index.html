@@ -1071,8 +1071,8 @@ function startRun(){
 let spawnT=1.5;
 
 // ---------- hungry wild animals ----------
-// endless only: every 5 stages past the ending, animals need 30% more food and move 8% faster, both compounding with no cap
-const ENDLESS_HP=1.3,ENDLESS_SP=1.08;
+// endless only: every 5 stages past the ending, animals need 50% more food and move 15% faster, both compounding with no cap
+const ENDLESS_HP=1.5,ENDLESS_SP=1.15;
 const endlessTier=()=>G&&G.endless?Math.max(0,Math.floor((G.stage-26)/5)+1):0;
 const endlessHp=()=>Math.pow(ENDLESS_HP,endlessTier()),endlessSp=()=>Math.pow(ENDLESS_SP,endlessTier());
 function mk(type,lane,x){
