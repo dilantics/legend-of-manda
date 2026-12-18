@@ -2887,7 +2887,7 @@ const TC={mx:0,vy:0,armed:true,rep:0,stick:null,dpad:null,swipe:null,lastDir:0,l
 const touchPtrs=new Map();
 function resetTouch(){TC.mx=0;TC.vy=0;TC.stick=null;TC.dpad=null;TC.swipe=null;touchPtrs.clear()}
 const mxr=x=>OPT.lefty?W-x:x;
-function layout(){const s=OPT.size;return{stick:{x:mxr(50),y:H-48,r:22*s},dpad:{x:mxr(50),y:H-48,a:14*s},wb:{x:mxr(W-28),y:H-28,r:18*s},ab:{x:mxr(W-28-44*s),y:H-24,r:14*s}}}
+function layout(){const s=OPT.size;return{stick:{x:mxr(50),y:H-48,r:22*s},dpad:{x:mxr(50),y:H-48,a:14*s},wb:{x:mxr(W-28),y:H-28,r:18*s},hf:{x:mxr(W-28),y:H-28-18*s-12,r:8},ab:{x:mxr(W-28-44*s),y:H-24,r:14*s}}}
 const leftZone=gx=>OPT.lefty?gx>W*.55:gx<W*.45;
 const near=(gx,gy,o,r)=>Math.hypot(gx-o.x,gy-o.y)<r;
 // a quick double push left or right dashes, when the Rabbit's foot is held
@@ -2918,6 +2918,9 @@ function drawTouch(){
   disc(ww.x,ww.y,ww.r,C.panel);ring(ww.x,ww.y,ww.r,w.col,2);box(R(ww.x-ww.r*.45),R(ww.y-ww.r*.45),R(ww.r*.9),R(ww.r*.9),w.col);
   txt(w.name[0],ww.x,ww.y-4,C.dark,8,'center');
   if(finite(P.w)){box(R(ww.x-ww.r*.6),R(ww.y+ww.r*.6),R(ww.r*1.2),2,C.dark);box(R(ww.x-ww.r*.6),R(ww.y+ww.r*.6),R(ww.r*1.2*ammoFrac(P.w)),2,'#5fd35f')}
+  // hold fire: small button just above the animal button
+  const hf=o.hf;disc(hf.x,hf.y,hf.r,holdFire?C.hp:C.panel);ring(hf.x,hf.y,hf.r,holdFire?'#fff':C.dim,1);
+  if(holdFire)box(R(hf.x-3),R(hf.y-3),6,6,'#fff');else{box(R(hf.x-1),R(hf.y-1),3,3,w.col);box(R(hf.x+3),R(hf.y-1),2,3,w.col)}
   disc(ab.x,ab.y,ab.r,C.panel);
   if(P.act){const a=AD[P.act],k=Math.min(1,P.actC/a.charge);c.fillStyle=a.col;c.beginPath();c.moveTo(ab.x,ab.y);c.arc(ab.x,ab.y,ab.r-3,-Math.PI/2,-Math.PI/2+k*Math.PI*2);c.fill();ring(ab.x,ab.y,ab.r,k>=1?C.gold:C.dim,k>=1&&Math.floor(blink*3)%2?3:2);txt(a.name[0],ab.x,ab.y-4,'#fff',8,'center')}
   else{ring(ab.x,ab.y,ab.r,C.dim,2);txt('-',ab.x,ab.y-4,C.dim,8,'center')}
@@ -3318,6 +3321,7 @@ cv.addEventListener('pointerdown',e=>{
   if(gy<24){if(gx<100)togglePause();else if(gx<120)useActive();else if(gx<300)openWheel();return}
   if(touchUI()){
     const o=layout();
+    if(near(gx,gy,o.hf,o.hf.r+4)){toggleHoldFire();vib(10);return}
     if(near(gx,gy,o.wb,o.wb.r+5)){openWheel();vib(10);return}
     if(near(gx,gy,o.ab,o.ab.r+5)){useActive();vib(10);return}
     if(OPT.controls==='joystick'&&leftZone(gx)){TC.stick={bx:gx,by:gy,kx:0,ky:0};touchPtrs.set(e.pointerId,'stick');cap(e);return}
@@ -3369,7 +3373,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&st==='play
 
 newSetup();reset();
 // test hook: the automated tests (tests/game.test.mjs) set __MANDA_TEST__ to drive the game without a screen
-if(globalThis.__MANDA_TEST__)globalThis.__MANDA__={get P(){return P},get G(){return G},get st(){return st},set st(v){st=v},get en(){return en},get chest(){return chest},get slot(){return slot},get shop(){return shop},get setup(){return setup},
+if(globalThis.__MANDA_TEST__)globalThis.__MANDA__={get P(){return P},get OPT(){return OPT},get holdFire(){return holdFire},layout,get G(){return G},get st(){return st},set st(v){st=v},get en(){return en},get chest(){return chest},get slot(){return slot},get shop(){return shop},get setup(){return setup},
   MUS,SONG_IDS,WEAPONS,ITEMS,ACTIVES,addItem,addWeapon,applyRes,befriend,spawnBoss,get mroom(){return mroom},MUS_TABS,saveRun,loadRun,continueRun,setRaw:v=>localStorage.setItem('fl-run',v),get bul(){return bul},get pk(){return pk},get lbv(){return lbv},LB,lbRuns,localRuns,setName,get NAME(){return NAME},boardOf,openBoard,LB_CATS,ASC,AL,unlockAsc,ascOpen,rollItem,tapMenu,SHOP,setChest:c=>{chest=c},TIERS,RAR_POW,rollTier,rollWeapon,openShop,get cn(){return cn},get scents(){return scents},get lionW(){return lionW},get night(){return night},get coll(){return COLL},BOSS_ORDER,get dropped(){return dropped},hurt,equip,takePickup,finite,mk,feed,bearRage,BEAR_SPD,get snacks(){return snacks},CLOV,clovCard,openChest,chamTarget,finite,crownPals,shieldMax,ammoMax,clipEmpty,serpentBonus,dmgMul,goEndless,endBtns,get endSel(){return endSel},get SHIELD_MAX(){return shieldMax()},HEART_ROW,bossChest,get chestS(){return chest},beginStage,priceOf,shopMul,setChestRaw:c=>{chest=c},get slotS(){return slot}};
 document.fonts?.load('8px "Press Start 2P"');
 const hot=window.claude?.hot;

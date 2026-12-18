@@ -1524,3 +1524,14 @@ test('octopus: hugging tendrils grow from 1 to 8 for 8x food, home in on the clo
   T.mk('bear', 2, 90); T.en[0].max = T.en[0].hp = 1e6; T.en[0].sp = 0; step(3);
   assert.equal(T.G.oct.n, 1, 'letting go for a second resets to one');
 });
+
+test('hold fire: a small touch button sits just above the animal button and toggles holding fire', () => {
+  const { T, step, tap } = startRun();
+  T.OPT.touch = 'on'; step(2);
+  const o = T.layout();
+  assert.ok(o.hf.y < o.wb.y - o.wb.r && Math.abs(o.hf.x - o.wb.x) < 1, 'above the animal button');
+  assert.equal(T.holdFire, 0);
+  tap(o.hf.x, o.hf.y); assert.equal(T.holdFire, 1, 'tap holds fire'); assert.equal(T.st, 'play', 'does not open the wheel');
+  tap(o.hf.x, o.hf.y); assert.equal(T.holdFire, 0, 'tap again fires again');
+  tap(o.wb.x, o.wb.y); assert.equal(T.st, 'wheel', 'animal button still opens the wheel');
+});
