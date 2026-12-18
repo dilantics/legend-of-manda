@@ -30,12 +30,13 @@ function boot() {
   };
   new Function(...Object.keys(g), 'globalThis.__MANDA_TEST__=true;' + code)(...Object.values(g));
   const T = globalThis.__MANDA__;
+  const tap = (gx, gy) => canvasL.pointerdown({ clientX: gx * 2, clientY: gy * 2, pointerId: 1, preventDefault() {} });
   let shift = false;
   T.shiftKey = v => (shift = v);
   const key = (k, up) => (up ? winL.keyup : winL.keydown)({ key: k, shiftKey: shift, preventDefault() {}, repeat: false });
   const step = n => { for (let i = 0; i < n; i++) { const f = frames.shift(); now += 16.7; clock += 0.0167; f && f(now) } };
   const heal = () => { if (T.P) T.P.hp = T.P.max };
-  return { T, key, step, heal };
+  return { T, key, step, heal, tap };
 }
 const LANES = [56, 92, 128, 164, 200];
 
@@ -1399,4 +1400,11 @@ test('developer mode: only for DILANTICS, gives any animal or item, jumps to any
   // no leaderboard post for dev runs
   const before = T.localRuns().length; T.P.hp = 0; T.P.inv = 0; T.hurt(); for (let i = 0; i < 200 && T.st === 'play'; i++) step(1);
   assert.equal(T.localRuns().length, before);
+});
+
+test('the corner button pauses during play and resumes from the pause menu; the title keeps the settings gear', () => {
+  const { T, step, tap } = startRun();
+  step(2); tap(372, 11); assert.equal(T.st, 'pause');
+  tap(372, 11); assert.equal(T.st, 'play');
+  T.st = 'title'; tap(372, 11); assert.equal(T.st, 'menu');
 });

@@ -41,7 +41,7 @@ kbd{font:12px ui-monospace,monospace;color:var(--ink);background:var(--pad);bord
 </style>
 <main>
   <canvas id="g" width="384" height="216" tabindex="0" aria-label="Game screen. Press up or down to switch platforms."></canvas>
-  <p class="hint">Keyboard: <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or arrows to move (up and down switch platforms), <kbd>Q</kbd> / <kbd>E</kbd> or <kbd>1</kbd>–<kbd>5</kbd> to swap animal (you carry up to 5), <kbd>Tab</kbd> for the animal wheel (click to hold, drag to reorder), <kbd>Space</kbd> or <kbd>F</kbd> for your active item, <kbd>P</kbd> to pause and see items, <kbd>Esc</kbd> or the gear for settings, <kbd>M</kbd> to mute, <kbd>N</kbd> for music. Phone (held sideways): left thumb moves with a joystick, D-pad or swipes (pick one in settings); right thumb taps the corner button for the animal wheel and the button beside it for your active item.</p>
+  <p class="hint">Keyboard: <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or arrows to move (up and down switch platforms), <kbd>Q</kbd> / <kbd>E</kbd> or <kbd>1</kbd>–<kbd>5</kbd> to swap animal (you carry up to 5), <kbd>Tab</kbd> for the animal wheel (click to hold, drag to reorder), <kbd>Space</kbd> or <kbd>F</kbd> for your active item, <kbd>P</kbd> to pause and see items, <kbd>Esc</kbd> or the pause button in the corner (settings are in the pause menu), <kbd>M</kbd> to mute, <kbd>N</kbd> for music. Phone (held sideways): left thumb moves with a joystick, D-pad or swipes (pick one in settings); right thumb taps the corner button for the animal wheel and the button beside it for your active item.</p>
 </main>
 <div class="rot" role="alert"><svg viewBox="0 0 48 48"><rect x="14" y="4" width="20" height="40" rx="4"/><path d="M21 38h6"/></svg>Turn your phone sideways to play</div>
 
@@ -2396,7 +2396,7 @@ function drawHUD(){
   txt(G.endless?'ENDLESS '+G.stage+(G.asc?' AP'+G.asc:''):G.rush?'BOSS '+G.lap+'/5':G.rematch?'FINAL'+(G.asc?' AP'+G.asc:''):'STAGE '+G.stage+(G.asc?' AP'+G.asc:''),W-24,4,C.dim,8,'right');
   box(W-96,15,72,3,T.plat);
   box(W-96,15,R(72*Math.min(1,G.kills/G.quota)),3,C.gold);
-  drawGear();
+  drawPauseBtn();
   // owned passive items along the bottom
   P.list.forEach((id,i)=>box(3+i*8,208,6,6,RCOL[ID[id].rar]));
 }
@@ -2570,6 +2570,12 @@ function closeMenu(){st=menu.from;menu.drag=null;sfx('ui')}
 let menu={row:0,from:'title',drag:null};
 const ring=(x,y,r,col,w)=>{c.strokeStyle=col;c.lineWidth=w||2;c.beginPath();c.arc(x,y,r,0,7);c.stroke()};
 const disc=(x,y,r,col)=>{c.fillStyle=col;c.beginPath();c.arc(x,y,r,0,7);c.fill()};
+// gameplay: a pause button in the corner (settings live inside the pause menu); the gear stays on the title screen
+function drawPauseBtn(){
+  const gx=W-12,gy=11,col=st==='pause'?C.me:C.dim;
+  box(gx-6,gy-6,12,12,C.dark);box(gx-4,gy-4,3,8,col);box(gx+1,gy-4,3,8,col);
+  if(muted){box(W-28,7,1,1,C.hp);for(let i=0;i<5;i++){box(W-28+i,7+i,1,1,C.hp);box(W-24-i,7+i,1,1,C.hp)}}
+}
 function drawGear(){
   const gx=W-12,gy=11;
   for(let a=0;a<8;a++){const an=a*Math.PI/4;box(R(gx+Math.cos(an)*6)-1,R(gy+Math.sin(an)*6)-1,3,3,C.dim)}
@@ -3190,7 +3196,7 @@ cv.addEventListener('pointerdown',e=>{
   e.preventDefault();cv.focus({preventScroll:true});audioOn();
   const[gx,gy]=gpos(e);
   // gear: settings
-  if(gy<24&&gx>W-26){if(st==='menu')closeMenu();else openMenu();return}
+  if(gy<24&&gx>W-26){if(st==='menu')closeMenu();else if(st==='play'||st==='pause')togglePause();else openMenu();return}
   if(st==='menu'){
     const rows=MENU_ROWS(),i=Math.floor((gy-MY0+4)/MDY);
     if(gx<W/2-150||gx>W/2+150||gy<26||i<0||i>=rows.length){if(gy<26||gy>210||gx<W/2-150||gx>W/2+150)closeMenu();return}
