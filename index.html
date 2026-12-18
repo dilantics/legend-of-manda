@@ -129,10 +129,11 @@ let AC=null,master=null,noiseBuf=null,muted=false;
 const VOL={music:.7,sfx:.8};
 try{Object.assign(VOL,JSON.parse(localStorage.getItem('fl-vol')||'{}'))}catch(e){}
 const saveVol=()=>{try{localStorage.setItem('fl-vol',JSON.stringify(VOL))}catch(e){}};
-function applyVol(){if(master)master.gain.value=.72*VOL.sfx}
+const SFX_BASE=.97,MUS_BASE=.125; // base loudness before the sliders (raised about 35%)
+function applyVol(){if(master)master.gain.value=SFX_BASE*VOL.sfx}
 try{muted=localStorage.getItem('fl-mute')==='1'}catch(e){}
 function audioOn(){
-  if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)();master=AC.createGain();master.gain.value=.72*VOL.sfx;master.connect(AC.destination)}catch(e){AC=null;return}}
+  if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)();master=AC.createGain();master.gain.value=SFX_BASE*VOL.sfx;master.connect(AC.destination)}catch(e){AC=null;return}}
   if(AC.state==='suspended')AC.resume().catch(()=>{});
 }
 function toggleMute(){muted=!muted;try{localStorage.setItem('fl-mute',muted?'1':'0')}catch(e){}if(!muted)sfx('ui')}
@@ -424,7 +425,7 @@ function startSong(id){MUS.cur=id;MUS.sec='intro';MUS.pos=0;MUS.done=false;MUS.w
 function musicTick(){
   if(!AC)return;
   if(!MUS.gain){MUS.gain=AC.createGain();MUS.gain.connect(AC.destination)}
-  MUS.gain.gain.value=MUS.on&&!muted?.093*VOL.music:0;
+  MUS.gain.gain.value=MUS.on&&!muted?MUS_BASE*VOL.music:0;
   const now=AC.currentTime,w=wantSong();
   if(!MUS.on||muted){MUS.cur=null;return}
   if(!MUS.cur||MUS.done&&w!==MUS.cur){startSong(w);MUS.next=now+.08}
@@ -552,11 +553,10 @@ function drawOcto(){
     box(R(b.x+(t.x-b.x)*k),R(b.y+(t.y-b.y)*k+wob),2,2,i%3?'#ff8fb0':'#ffd0dc')}});
   txt('x'+o.n,R(P.x+4),R(P.y-30),'#ff8fb0',8,'center');
 }
-// ---------- chicken: lobs egg grenades that burst on landing; every 4th throw is a chick that runs down the platform and explodes ----------
-const EGG_CD=1,EGG_DMG=2.2,EGG_R=26,EGG_T=.5,CHICK_EVERY=4,CHICK_SP=110,CHICK_DMG=3,CHICK_R=26;
+// ---------- chicken: lobs egg grenades that burst on landing; 1 in 4 throws (random) is a chick that runs down the platform and explodes ----------
+const EGG_CD=1,EGG_DMG=2.2,EGG_R=26,EGG_T=.5,CHICK_P=.25,CHICK_SP=110,CHICK_DMG=3,CHICK_R=26;
 function chickenEgg(){
-  G.eggN=(G.eggN||0)+1;
-  if(G.eggN%CHICK_EVERY===0){mines.push({x:P.x+8,lane:P.lane,sc:S,t:6});return} // every 4th: a chick runs off down the platform instead
+  if(rng()<CHICK_P){mines.push({x:P.x+8,lane:P.lane,sc:S,t:6});return} // 1 in 4 throws: a chick runs off down the platform instead
   // aims at the nearest animal ahead on Manda's platform (leading it a little); empty platform: 100 px ahead
   const tg=en.filter(e=>solid(e)&&e.lane===P.lane&&e.x+e.w>P.x+16&&e.x<W).sort((a,b)=>a.x-b.x)[0];
   const tx=tg?clamp(tg.x+tg.w/2-(tg.d.boss?0:tg.sp*EGG_T),P.x+24,W-6):P.x+100;
@@ -611,7 +611,7 @@ const WEAPONS=[
   {id:'peacock',name:'PEACOCK',grp:'ranged',rar:2,col:'#3fc5d8',cd:.5,snd:'chirp',desc:'A SHOT ON EVERY LANE',fire(){for(let i=0;i<5;i++)shot({dmg:.25,y:L[i]-9,col:this.col})}},
   {id:'macpeng',name:'MAC-PENG',grp:'ranged',rar:1,col:'#9a9ab8',cd:.09,snd:'tick',desc:'NOODLE SPRAY - FAST, WILD',fire(){shot({dmg:.16,vx:330,vy:mr(-28,28),w:7,h:2,col:'#ffd23a',noodle:1})}},
   {id:'penguin',name:'PENGUIN',grp:'ranged',rar:1,col:'#e8eef8',cd:.5,snd:'swish',desc:'SLIDE - FREEZES',fire(){shot({dmg:.5,vx:200,y:P.y-4,freeze:1,w:6,h:3,col:this.col})}},
-  {id:'chicken',name:'CHICKEN',grp:'ranged',rar:2,col:'#fff4e0',cd:EGG_CD,snd:'cluck',desc:'EGG GRENADES - EVERY 4TH IS A KAMIKAZE CHICK',fire(){chickenEgg()}},
+  {id:'chicken',name:'CHICKEN',grp:'ranged',rar:2,col:'#fff4e0',cd:EGG_CD,snd:'cluck',desc:'EGG GRENADES - 1 IN 4 IS A KAMIKAZE CHICK',fire(){chickenEgg()}},
   {id:'seaturtle',name:'SEA TURTLE',grp:'ranged',rar:1,col:'#4fb38a',cd:.5,snd:'thud',desc:'BOUNCING SHELL',fire(){shot({dmg:.6,pierce:2,bounce:bounds(P.lane),vy:120,w:5,h:4,special:1,col:this.col})}},
   {id:'eel',name:'ELECTRIC EEL',grp:'ranged',rar:3,col:'#f6f06a',cd:.25,snd:'zap',desc:'ZAP CHAINS ACROSS LANES',fire(){zap()}},
   {id:'mrfreeze',name:'MR. FREEZE',look:'sausage',collar:'#9fe0ff',grp:'ranged',rar:2,col:'#9fe0ff',cd:.7,snd:'tink',desc:'HEAVY ICE - FREEZES 1 S',fire(){shot({dmg:1.6,vx:200,w:6,h:6,col:'#bfe8ff',top:'#ffffff',freeze:1})}},
@@ -3526,7 +3526,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&st==='play
 
 newSetup();reset();
 // test hook: the automated tests (tests/game.test.mjs) set __MANDA_TEST__ to drive the game without a screen
-if(globalThis.__MANDA_TEST__)globalThis.__MANDA__={get P(){return P},get mines(){return mines},get overTab(){return overTab},get overSel(){return overSel},OV_LIST_Y,OV_ROWH,hurt,overTap,OV_NEXT,OV_X,OV_W,OV_TAB_Y,get nameTap(){return nameTap},get nameOpen(){return nameOpen},get menu(){return menu},MENU_ROWS,get OPT(){return OPT},get holdFire(){return holdFire},layout,get G(){return G},get st(){return st},set st(v){st=v},get en(){return en},get chest(){return chest},get slot(){return slot},get shop(){return shop},get setup(){return setup},
+if(globalThis.__MANDA_TEST__)globalThis.__MANDA__={get P(){return P},SFX_BASE,MUS_BASE,get mines(){return mines},get overTab(){return overTab},get overSel(){return overSel},OV_LIST_Y,OV_ROWH,hurt,overTap,OV_NEXT,OV_X,OV_W,OV_TAB_Y,get nameTap(){return nameTap},get nameOpen(){return nameOpen},get menu(){return menu},MENU_ROWS,get OPT(){return OPT},get holdFire(){return holdFire},layout,get G(){return G},get st(){return st},set st(v){st=v},get en(){return en},get chest(){return chest},get slot(){return slot},get shop(){return shop},get setup(){return setup},
   MUS,SONG_IDS,WEAPONS,ITEMS,ACTIVES,addItem,addWeapon,applyRes,befriend,spawnBoss,get mroom(){return mroom},MUS_TABS,saveRun,loadRun,continueRun,setRaw:v=>localStorage.setItem('fl-run',v),get bul(){return bul},get pk(){return pk},get lbv(){return lbv},LB,lbRuns,localRuns,setName,get NAME(){return NAME},boardOf,openBoard,LB_CATS,ASC,AL,unlockAsc,ascOpen,rollItem,tapMenu,SHOP,setChest:c=>{chest=c},TIERS,RAR_POW,rollTier,rollWeapon,openShop,get cn(){return cn},get scents(){return scents},get lionW(){return lionW},get night(){return night},get coll(){return COLL},BOSS_ORDER,get dropped(){return dropped},hurt,equip,takePickup,finite,mk,feed,bearRage,BEAR_SPD,get snacks(){return snacks},CLOV,clovCard,openChest,chamTarget,finite,crownPals,shieldMax,ammoMax,clipEmpty,serpentBonus,dmgMul,goEndless,endBtns,get endSel(){return endSel},get SHIELD_MAX(){return shieldMax()},HEART_ROW,bossChest,get chestS(){return chest},beginStage,priceOf,devStage,neckOf,neckLane,NECK_MAX,spawn,FOES,get dev(){return dev},shopMul,setChestRaw:c=>{chest=c},get slotS(){return slot}};
 document.fonts?.load('8px "Press Start 2P"');
 const hot=window.claude?.hot;

@@ -1696,22 +1696,34 @@ test('giraffe: rare; its head bites on the top platform while the neck is up, bu
   assert.ok(n > 10 && n < 100, 'giraffes are rare: ' + n + ' of 3000');
 });
 
-test('chicken: lobs egg grenades that splash a group, and every 4th egg hatches a chick that runs ahead and explodes', () => {
+test('chicken: lobs egg grenades that splash a group, and 1 in 4 throws (random) is a chick that runs ahead and explodes', () => {
   const { T, step } = startRun();
   T.addWeapon('chicken', 'shop'); T.st = 'play'; T.G.quota = 1e9; T.equip('chicken');
-  T.P.lane = 2; T.P.y = 128; T.P.x = 40; T.en.length = 0; T.G.eggN = 0;
+  T.P.lane = 2; T.P.y = 128; T.P.x = 40; T.en.length = 0;
   T.mk('bear', 2, 130); T.mk('bear', 2, 145); T.mk('bear', 1, 135);
   for (const e of T.en) { e.max = e.hp = 1e6; e.sp = 0 }
   const [a, b, up] = T.en;
-  let g = 0; while (a.hp === 1e6 && g++ < 120) step(1);
+  let g = 0; while (a.hp === 1e6 && g++ < 600) step(1);
   assert.ok(a.hp < 1e6 && b.hp < 1e6, 'the egg splashes both animals near where it lands');
   assert.equal(up.hp, 1e6, 'only on its own platform');
   // the 4th egg hatches a chick that runs right and blows up on the next animal
-  T.en.length = 0; T.mines.length = 0; T.bul.length = 0; T.G.eggN = 3;
+  T.en.length = 0; T.mines.length = 0; T.bul.length = 0;
   T.mk('bear', 2, 300); const far = T.en[0]; far.max = far.hp = 1e6; far.sp = 0;
-  g = 0; while (!T.mines.length && g++ < 120) step(1);
-  assert.equal(T.mines.length, 1, 'every 4th throw is a chick'); const x0 = T.mines[0].x; step(10);
+  g = 0; while (!T.mines.length && g++ < 1200) step(1);
+  assert.equal(T.mines.length, 1, 'a chick comes out sooner or later'); const x0 = T.mines[0].x; step(10);
   assert.ok(T.mines.length && T.mines[0].x > x0, 'the chick runs ahead');
   const h0 = far.hp; g = 0; while (T.mines.length && g++ < 300) step(1);
   assert.ok(far.hp < h0, 'it explodes on the animal');
+});
+
+test('chicken: about 1 in 4 throws is a chick, at random', () => {
+  const { T } = startRun();
+  const w = T.WEAPONS.find(w => w.id === 'chicken'); T.st = 'play'; let chicks = 0, n = 2000;
+  for (let i = 0; i < n; i++) { const m0 = T.mines.length; w.fire(); if (T.mines.length > m0) chicks++ }
+  assert.ok(chicks > n * .2 && chicks < n * .3, 'chicks: ' + chicks + ' of ' + n);
+});
+
+test('sound: base music and effects volume are about 35% louder than before, under the sliders', () => {
+  const { T } = boot();
+  assert.ok(Math.abs(T.SFX_BASE / .72 - 1.35) < .02 && Math.abs(T.MUS_BASE / .093 - 1.35) < .02);
 });
