@@ -36,7 +36,8 @@ function boot() {
   const key = (k, up) => (up ? winL.keyup : winL.keydown)({ key: k, shiftKey: shift, preventDefault() {}, repeat: false });
   const step = n => { for (let i = 0; i < n; i++) { const f = frames.shift(); now += 16.7; clock += 0.0167; f && f(now) } };
   const heal = () => { if (T.P) T.P.hp = T.P.max };
-  return { T, key, step, heal, tap };
+  const click = () => canvasL.click && canvasL.click({});
+  return { T, key, step, heal, tap, click };
 }
 const LANES = [56, 92, 128, 164, 200];
 
@@ -1341,9 +1342,9 @@ test('squid ink jet nudges Manda back, not forward', () => {
 test('pause menu: resume, settings and quit buttons, plus the collection with a description bar', () => {
   const { T, key, step } = startRun();
   T.addWeapon('bat', 'shop'); T.st = 'play'; T.addItem('honey', true); T.st = 'play'; T.equip('piper');
-  key('p'); assert.equal(T.st, 'pause');
+  key('Escape'); assert.equal(T.st, 'pause');
   key('Enter'); assert.equal(T.st, 'play', 'RESUME is picked first');
-  key('p'); key('d'); key('Enter'); assert.equal(T.st, 'menu', 'SETTINGS opens the settings menu');
+  key('Escape'); key('d'); key('Enter'); assert.equal(T.st, 'menu', 'SETTINGS opens the settings menu');
   key('Escape'); assert.equal(T.st, 'pause', 'closing settings goes back to the pause menu');
   // down to the animals: picking one you are not holding holds it
   key('s'); key('d'); assert.equal(T.P.w, 'piper'); key('Enter'); assert.equal(T.P.w, 'bat'); assert.equal(T.st, 'pause');
@@ -1555,4 +1556,65 @@ test('laptop: the animal, hold fire and active item buttons show and click in th
   assert.ok(o.wb.x > 300 && o.wb.y > 150, 'bottom right');
   tap(o.hf.x, o.hf.y); assert.equal(T.holdFire, 1, 'click holds fire'); tap(o.hf.x, o.hf.y); assert.equal(T.holdFire, 0);
   tap(o.wb.x, o.wb.y); assert.equal(T.st, 'wheel', 'click opens the wheel');
+});
+
+test('settings: tapping the NAME row opens the name box on the click (so phones show the keyboard)', () => {
+  const { T, step, tap, click } = startRun();
+  T.st = 'title'; tap(372, 11); assert.equal(T.st, 'menu');
+  const rows = T.MENU_ROWS(), i = rows.findIndex(r => r.k === 'name');
+  assert.ok(rows[i].edit, 'name row is an edit button, not a < > picker');
+  tap(192, 48 + i * 14 + 3);
+  assert.equal(T.menu.row, i); assert.equal(T.nameTap, 1, 'tap arms the name box');
+  click(); assert.equal(T.nameTap, 0, 'the click opens it');
+  tap(192, 48 + (i - 1) * 14 + 3); click(); assert.equal(T.nameTap, 0, 'other rows do not open it');
+});
+
+test('goat: headbutt reaches a bit further (26 px)', () => {
+  const { T, step } = startRun();
+  T.addWeapon('goat', 'shop'); T.st = 'play'; T.G.quota = 1e9; T.equip('goat');
+  T.P.lane = 2; T.P.y = 128; T.P.x = 40; T.en.length = 0;
+  T.mk('bear', 2, T.P.x + 8 + 22); const e = T.en[0]; e.max = e.hp = 1e6; e.sp = 0;
+  for (let i = 0; i < 40; i++) step(1);
+  assert.ok(e.hp < 1e6, 'hits an animal 22 px ahead');
+});
+
+test('time for bed: dying shows who sent you home, animal and item tabs, and NEXT goes to the leaderboard', () => {
+  const { T, step, tap, key } = startRun();
+  T.en.length = 0; T.mk('bear', T.P.lane, T.P.x); const bear = T.en[0];
+  T.P.hp = 1; T.P.inv = 0; T.P.shield = 0; step(2);
+  assert.equal(T.st, 'over'); assert.equal(T.G.lastBy, bear.d.name, 'remembers who did it');
+  assert.equal(T.overTab, 0, 'starts on animals');
+  tap(T.OV_X + T.OV_W * 0.75, T.OV_TAB_Y + 3); assert.equal(T.overTab, 1, 'tap the ITEMS tab');
+  tap(T.OV_X + T.OV_W * 0.25, T.OV_TAB_Y + 3); assert.equal(T.overTab, 0, 'tap the ANIMALS tab');
+  key('e'); assert.equal(T.overTab, 1, 'keys switch tabs too');
+  tap(T.OV_NEXT.x + 10, T.OV_NEXT.y + 5); assert.equal(T.st, 'lboard', 'NEXT opens the leaderboard');
+});
+
+test('escape pauses and resumes; P no longer pauses', () => {
+  const { T, step, key } = startRun();
+  step(2); key('p'); assert.equal(T.st, 'play', 'P does nothing');
+  key('Escape'); assert.equal(T.st, 'pause'); key('Escape'); assert.equal(T.st, 'play');
+});
+
+test('time for bed: arrows move down the list and the bar says what the picked one does', () => {
+  const { T, step, tap, key } = startRun();
+  for (const w of ['goat', 'jellyfish']) T.addWeapon(w, 'shop'); T.st = 'play';
+  T.en.length = 0; T.mk('bear', T.P.lane, T.P.x); T.P.hp = 1; T.P.inv = 0; T.P.shield = 0; step(2);
+  assert.equal(T.st, 'over'); assert.equal(T.overSel, 0);
+  key('ArrowDown'); assert.equal(T.overSel, 1); key('s'); assert.equal(T.overSel, 2); key('ArrowUp'); assert.equal(T.overSel, 1);
+  assert.equal(T.overTab, 0, 'up and down stay on the tab');
+  tap(T.OV_X + 30, T.OV_LIST_Y + 2 * T.OV_ROWH + 2); assert.equal(T.overSel, 2, 'tap a row to pick it');
+  key('q'); assert.equal(T.overTab, 1); assert.equal(T.overSel, 0, 'switching tabs starts at the top');
+});
+
+test('boss fights drop a powerup at 70% food left, a brown ammo box at 50% and another powerup at 30%', () => {
+  for (const id of ['eagle', 'lion', 'coyote', 'gator', 'queenbee']) {
+    const { T, step } = startRun();
+    T.G.phase = 'fight'; T.spawnBoss(id); const b = T.en.find(e => e.d.boss); T.pk.length = 0;
+    step(5); assert.equal(T.pk.length, 0, id + ': nothing at full');
+    b.hp = b.max * .69; step(1); assert.deepEqual(T.pk.map(p => p.kind), ['rapid'], id + ' 70%');
+    b.hp = b.max * .49; step(1); assert.deepEqual(T.pk.map(p => p.kind), ['rapid', 'brown'], id + ' 50%');
+    b.hp = b.max * .29; step(1); assert.deepEqual(T.pk.map(p => p.kind), ['rapid', 'brown', 'rapid'], id + ' 30%');
+    step(5); assert.equal(T.pk.length, 3, id + ': each drops once');
+  }
 });
