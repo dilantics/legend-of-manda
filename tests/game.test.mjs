@@ -1792,3 +1792,16 @@ test('endless: speed keeps climbing with no cap', () => {
   T.G.endless = 1; T.G.stage = 26 + 5 * 14; // tier 15: 1.08^15 is about 3.2x
   assert.ok(T.endlessSp() > 3, 'no 2x cap: ' + T.endlessSp().toFixed(2));
 });
+
+test('elephant: twice the reach in his own lane, normal reach in the lanes beside', () => {
+  const { T } = startRun();
+  const el = T.WEAPONS.find(w => w.id === 'elephant');
+  const put = (lane, dx) => { T.mk('bear', lane, 300); const e = T.en[T.en.length - 1]; e.hp = e.max = 1e6; e.x = T.P.x + 8 + dx; e.y = [56, 92, 128, 164, 200][lane]; return e; };
+  T.en.length = 0; T.P.lane = 2; T.P.y = 128;
+  const far = put(2, 45), sideNear = put(1, 10), sideFar = put(3, 45);
+  el.fire();
+  assert.ok(far.hp < far.max, 'reaches 45 px out in his own lane');
+  assert.ok(sideNear.hp < sideNear.max, 'still sweeps the lane above');
+  assert.equal(sideFar.hp, sideFar.max, 'side lanes keep the normal 30 px reach');
+  assert.match(html, /id:'elephant'[^\n]*reach:60/);
+});

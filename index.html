@@ -646,7 +646,7 @@ const WEAPONS=[
   {id:'armadillo',name:'ARMADILLO',grp:'melee',rar:1,col:'#a89a8a',cd:1.4,snd:'roll',desc:'ROLL - NO BITES WHILE ROLLING',fire(){if(!P.roll)P.roll={t:0,dur:.5,base:P.x,hit:new Set(),dmg:3*S}}},
   {id:'gorilla',name:'GORILLA',grp:'melee',rar:2,col:'#6a6a7a',cd:.4,snd:'punch',desc:'PUNCH + LANDING POUND',fire(){melee({reach:16,h:12,dmg:1.5,style:'box'})}},
   {id:'swordfish',name:'SWORDFISH',grp:'melee',rar:2,col:'#7aa8d8',cd:.6,snd:'thwip',desc:'LONG STAB - PIERCES LINE',fire(){melee({reach:50,h:6,dmg:3,style:'stab'})}},
-  {id:'elephant',name:'ELEPHANT',grp:'melee',rar:3,col:'#9aa0b0',cd:.9,snd:'trumpet',desc:'TRUNK SWEEP - THREE LANES',fire(){melee({reach:30,h:14,dmg:3,lanes:[-1,0,1],style:'box'})}},
+  {id:'elephant',name:'ELEPHANT',grp:'melee',rar:3,col:'#9aa0b0',cd:.9,snd:'trumpet',desc:'TRUNK SWEEP - THREE LANES, LONG IN HIS OWN',fire(){melee({reach:60,h:14,dmg:3,style:'box'});melee({reach:30,h:14,dmg:3,lanes:[-1,1],style:'box'})}},
   {id:'hammerhead',name:'HAMMERHEAD',grp:'melee',rar:3,col:'#7a8a9a',cd:1.1,snd:'thud',desc:'HEAVY SMASH - STUNS',fire(){melee({reach:22,h:16,dmg:6,stun:.8,style:'box'});shake=Math.max(shake,.08)}},
   {id:'shrimp',name:'MANTIS SHRIMP',grp:'melee',rar:2,col:'#ff8a6a',cd:.5,snd:'punch',desc:'PUNCH + SHOCKWAVE',fire(){melee({reach:18,h:12,dmg:3.5,style:'box'});shot({dmg:.8,vx:300,life:.3,pierce:999,w:6,h:8,y:P.y-12,special:1,nomod:1,col:'#ffd0c0'})}},
   {id:'bearcub',name:'BEAR CUB',grp:'melee',rar:3,col:'#a0703a',cd:1.2,snd:'hug',desc:'BEAR HUG - FEEDS 8',fire(){
