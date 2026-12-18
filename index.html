@@ -833,6 +833,7 @@ function runEnd(){
   if(G.ended)return;G.ended=1;
   const r={id:Date.now().toString(36)+Math.floor(Math.random()*1e6).toString(36),score:G.score,hits:G.hits,board:boardOf(G),stage:G.stage,win:st==='ending',t:Date.now()};
   G.runId=r.id;G.board=r.board;
+  if(G.dev)return; // dev runs stay off the leaderboard
   if(NAME)submitRun(r);else askName(()=>submitRun(r),'');
 }
 // ---------- the name box: a real text field over the game, so phone keyboards work ----------
@@ -967,6 +968,7 @@ function startRun(){
     G.phase='reward';G.banner=0;G.bossT=3;G.rushGear={w:s,i:it.id};st='gear';sfx('ui');return;
   }
   const s=setup.starters[setup.si];P.own=[s];P.w=s;P.starter=s;seeColl('w',s);
+  G.dev=setup.mode===3&&devName()?1:0;
   G.daily=setup.mode===1?1:0;G.day=dayKey();G.asc=G.daily?0:Math.min(setup.asc||0,ascOpen()); // daily runs are always ascension 0
  if(asc(AL.hurt))P.hp=3; // start a little hurt
   st='play';sfx('ui');
@@ -1300,7 +1302,7 @@ function useActive(){
 let COLL={w:[],i:[],a:[]};
 try{Object.assign(COLL,JSON.parse(localStorage.getItem('fl-coll')||'{}'))}catch(e){}
 COLL.w=[...new Set(COLL.w.map(id=>({sparrow:'piper',otter:'dex'})[id]||id))];
-function seeColl(k,id){if(id&&!COLL[k].includes(id)){COLL[k].push(id);try{localStorage.setItem('fl-coll',JSON.stringify(COLL))}catch(e){}}}
+function seeColl(k,id){if(G&&G.dev)return;if(id&&!COLL[k].includes(id)){COLL[k].push(id);try{localStorage.setItem('fl-coll',JSON.stringify(COLL))}catch(e){}}}
 function addItem(id,quiet){
   seeColl('i',id);
   if(P.items.has(id))return;
@@ -2419,10 +2421,12 @@ function draw(){
     if(bs){box(W/2-100,26,200,6,C.dark);box(W/2-99,27,R(198*Math.min(1,(bs.max-bs.hp)/bs.max)),4,C.gold);txt(bs.d.name,W/2,34,C.hp,8,'center')}
     if(touchUI())drawTouch();
     if(G.msgs.length&&!dropped.length){const m=G.msgs[0];box(0,24,W,m.b?24:14,'rgba(14,12,24,.85)');txt(m.a,W/2,27,m.col,8,'center');if(m.b)txt(m.b,W/2,38,C.ink,8,'center')}
+    if(G.dev)drawDevBtns(); // on top of messages so they can always be tapped
     drawSynPop();
     return;
   }
   box(0,22,W,H-22,'rgba(14,12,24,.82)');
+  if(st==='dev'||st==='devboss'){drawDev();return}
   if(st==='pause')drawPause();
   else if(st==='ending')drawEnding(on);
   else if(st==='over'){
@@ -2443,10 +2447,11 @@ function drawTitle(){
   txt('LEGEND OF MANDA',W/2,10,C.me,16,'center');
   txt('FEED HUNGRY ANIMALS, MAKE FRIENDS',W/2,30,C.ink,8,'center');
   const s=setup,sv=loadRun(),sum=sv&&runSummary(sv);
+  if(s.mode===3&&!devName())s.mode=0; // developer mode is only offered to DILANTICS
   const rows=[
     ['STARTER',WD[s.starters[s.si]].name,WD[s.starters[s.si]].desc],
     ['APPETITE',s.asc?'LEVEL '+s.asc:'OFF',s.asc?(s.asc>1?'+ ':'')+ASC[s.asc]:'HARDER RUNS, ONE RULE AT A TIME'],
-    ['MODE',['NORMAL','DAILY','BOSS RUSH'][s.mode],['RANDOM RUN','SAME LOOT FOR EVERYONE TODAY','5 BOSSES, RANDOM GEAR'][s.mode]],
+    ['MODE',['NORMAL','DAILY','BOSS RUSH','DEVELOPER'][s.mode],['RANDOM RUN','SAME LOOT FOR EVERYONE TODAY','5 BOSSES, RANDOM GEAR','ANY ANIMAL OR ITEM, SKIP TO ANY BOSS'][s.mode]],
     ['MUSIC ROOM','',SONG_IDS.length+' THEMES - LISTEN AND TRANSITION'],
     ['COLLECTION','',collFound()+'/'+collTotal()+' FOUND - EVERY ANIMAL AND ITEM'],
     ['LEADERBOARD','',(NAME?NAME+' - ':'')+'TOP SCORES FOR EVERY MODE']
@@ -2911,6 +2916,94 @@ function pauseTap(gx,gy){
   if(gy>=PZ_IT_Y+PZ_IT_ROWS*PZ_ROWH-10&&gy<174&&pauseScroll+PZ_IT_ROWS<rows){pauseScroll++;sfx('rtick')}
 }
 
+// ---------- developer mode: only offered when your leaderboard name is DILANTICS (any case) ----------
+// a normal run plus two buttons under the top bar: DEV (give yourself any animal or item) and BOSS (jump straight
+// to any boss's stage). Dev runs never post to the leaderboard and don't fill in the collection.
+const devName=()=>NAME.toUpperCase()==='DILANTICS';
+const DEV_PER=16,DEV_BTN={give:{x:4,y:26,w:28,h:12},boss:{x:36,y:26,w:34,h:12}};
+let dev={tab:0,sel:0,boss:0,n:1};
+const devList=()=>dev.tab===0?WEAPONS.map(w=>({k:'w',id:w.id,name:w.name,rar:w.rar})):ITEMS.map(i=>({k:'i',id:i.id,name:i.name,rar:i.rar})).concat(ACTIVES.map(a=>({k:'a',id:a.id,name:a.name,rar:a.rar})));
+const devHas=o=>o.k==='w'?P.own.includes(o.id):o.k==='i'?P.items.has(o.id):P.act===o.id;
+function openDev(which){if(st!=='play'||!G.dev)return;st=which;keys.l=keys.r=0;resetTouch();if(which==='devboss'){dev.n=clamp(G.lap||1,1,5)}sfx('ui')}
+function closeDev(){st='play';sfx('ui')}
+// tapping an animal you have holds it; a new one joins (replacing the held one when you carry 5). items toggle on and off
+function devPick(o){
+  if(o.k==='w'){
+    if(P.own.includes(o.id)){equip(o.id);sfx('swap');return}
+    if(P.own.length>=MAXW){const i=P.own.indexOf(P.w),old=P.w;P.own[i]=o.id;delete P.ammo[old];if(P.starter===old)P.starter=o.id}else P.own.push(o.id);
+    giveAmmo(o.id);equip(o.id);checkSyn();sfx('buy');return}
+  if(o.k==='i'){if(P.items.has(o.id)){P.items.delete(o.id);P.list=P.list.filter(x=>x!==o.id);checkSyn();sfx('deny')}else{addItem(o.id,true);checkSyn();sfx('buy')}return}
+  if(P.act===o.id){P.act=null;sfx('deny')}else{setActive(o.id);P.actC=AD[o.id].charge;sfx('buy')}
+}
+// jump to boss number n (stage 5n) and fight the picked boss there
+function devBoss(){
+  const id=BOSS_POOL[dev.boss],n=dev.n;
+  for(const e of en)e.dead=1;en=[];eb=[];hz=[];slams=[];lionW=[];scents=[];combs=[];night=0;chest=null;slot=null;shop=null;swap=null;
+  G.lap=n;G.fought=BOSS_POOL.filter(b=>b!==id).slice(0,n-1);G.beaten=G.fought.slice();
+  G.stage=5*n-1;beginStage();G.forceBoss=id;G.bossT=1.2;
+  say('DEV: STAGE '+G.stage,FOES[id].name,C.gold);sfx('ui');
+}
+function drawDevBtns(){
+  for(const[k,label]of[['give','DEV'],['boss','BOSS']]){const b=DEV_BTN[k];box(b.x,b.y,b.w,b.h,'rgba(14,12,24,.8)');box(b.x,b.y+b.h-1,b.w,1,C.gold);txt(label,b.x+b.w/2,b.y+2,C.gold,8,'center')}
+}
+const devTabs=()=>[{x:12,w:120,label:'ANIMALS '+WEAPONS.length},{x:W-132,w:120,label:'ITEMS '+(ITEMS.length+ACTIVES.length)}];
+function drawDev(){
+  panel(8,8,W-16,H-16,C.gold);
+  if(st==='devboss'){
+    txt('DEV - JUMP TO A BOSS',W/2,14,C.gold,8,'center');
+    BOSS_POOL.forEach((id,i)=>{const y=32+i*18,sel=i===dev.boss;box(20,y-3,W-40,15,sel?C.sel:C.dark);box(26,y,6,6,FOES[id].col);txt(FOES[id].name,38,y,sel?C.gold:C.ink)});
+    const y=126;txt('BOSS NUMBER',20,y,C.dim);box(W-150,y-4,130,15,C.dark);txt('< '+dev.n+' - STAGE '+5*dev.n+' >',W-85,y,C.gold,8,'center');
+    txt('LATER BOSSES NEED MORE FOOD',20,y+12,C.dim);
+    box(W/2-112,170,104,16,C.sel);box(W/2-112,185,104,1,C.gold);txt('GO',W/2-60,174,C.gold,8,'center');
+    box(W/2+8,170,104,16,C.dark);txt('CLOSE',W/2+60,174,C.ink,8,'center');
+    txt('W/S BOSS  A/D NUMBER  ENTER GO  ESC CLOSE',W/2,194,C.dim,8,'center');
+    return;
+  }
+  const list=devList(),pages=Math.max(1,Math.ceil(list.length/DEV_PER)),pg=Math.floor(dev.sel/DEV_PER);
+  devTabs().forEach((t,i)=>{const on=i===dev.tab;box(t.x,13,t.w,13,on?C.sel:C.dark);if(on)box(t.x,25,t.w,1,C.gold);txt(t.label,t.x+t.w/2,16,on?C.gold:C.dim,8,'center')});
+  txt('DEV',W/2,16,C.gold,8,'center');
+  list.slice(pg*DEV_PER,pg*DEV_PER+DEV_PER).forEach((o,j)=>{
+    const i=pg*DEV_PER+j,x=14+(j%2)*180,y=32+Math.floor(j/2)*17,sel=i===dev.sel,own=devHas(o);
+    box(x,y-3,176,15,sel?C.sel:own?'#2f3a2a':C.dark);box(x+4,y,6,6,RCOL[o.rar]);
+    txt((o.k==='a'?'* ':'')+o.name.slice(0,17),x+14,y,own?'#9be36b':RCOL[o.rar]);
+    if(own)txt(o.k==='w'&&o.id===P.w?'HELD':'ON',x+172,y,'#9be36b',8,'right');
+  });
+  box(14,172,72,16,C.dark);txt('< PREV',50,176,pg>0?C.ink:C.dim,8,'center');
+  box(W-86,172,72,16,C.dark);txt('NEXT >',W-50,176,pg<pages-1?C.ink:C.dim,8,'center');
+  box(W/2-36,172,72,16,C.dark);txt('CLOSE',W/2,176,C.ink,8,'center');
+  txt((pg+1)+'/'+pages,(86+W/2-36)/2,176,C.dim,8,'center');txt(dev.tab?'* ACTIVE':'',(W/2+36+W-86)/2,176,C.dim,8,'center');
+  txt('Q/E TAB  WASD PICK  ENTER TOGGLE  ESC CLOSE',W/2,194,C.dim,8,'center');
+}
+function devMove(d){const n=devList().length;dev.sel=clamp(dev.sel+d,0,n-1);sfx('rtick')}
+function devPage(d){const n=devList().length,pg=Math.floor(dev.sel/DEV_PER)+d,max=Math.ceil(n/DEV_PER)-1;if(pg<0||pg>max)return;dev.sel=Math.min(n-1,pg*DEV_PER);sfx('rtick')}
+function devTab(t){if(t!==dev.tab){dev.tab=t;dev.sel=0;sfx('rtick')}}
+function devKey(k,lk){
+  if(k==='Escape'||(st==='dev'&&lk==='g')||(st==='devboss'&&lk==='b')){closeDev();return}
+  if(st==='devboss'){
+    if(k==='ArrowUp'||lk==='w'){dev.boss=(dev.boss+4)%5;sfx('rtick')}else if(k==='ArrowDown'||lk==='s'){dev.boss=(dev.boss+1)%5;sfx('rtick')}
+    else if(k==='ArrowLeft'||lk==='a'){dev.n=dev.n>1?dev.n-1:5;sfx('rtick')}else if(k==='ArrowRight'||lk==='d'){dev.n=dev.n<5?dev.n+1:1;sfx('rtick')}
+    else if(k==='Enter'||k===' ')devBoss();
+    return;
+  }
+  if(lk==='q')devTab(0);else if(lk==='e'||k==='Tab')devTab(dev.tab?0:1);
+  else if(k==='ArrowUp'||lk==='w')devMove(-2);else if(k==='ArrowDown'||lk==='s')devMove(2);
+  else if(k==='ArrowLeft'||lk==='a')devMove(-1);else if(k==='ArrowRight'||lk==='d')devMove(1);
+  else if(k==='PageUp')devPage(-1);else if(k==='PageDown')devPage(1);
+  else if(k==='Enter'||k===' ')devPick(devList()[dev.sel]);
+}
+function devTap(gx,gy){
+  if(st==='devboss'){
+    for(let i=0;i<5;i++){const y=32+i*18;if(gy>=y-3&&gy<y+12&&gx>=20&&gx<=W-20){if(dev.boss===i)devBoss();else{dev.boss=i;sfx('rtick')}return}}
+    if(gy>=118&&gy<=140&&gx>=W-150){dev.n=gx<W-85?(dev.n>1?dev.n-1:5):(dev.n<5?dev.n+1:1);sfx('rtick');return}
+    if(gy>=166&&gy<=190){if(gx>=W/2-112&&gx<W/2)devBoss();else if(gx>=W/2+8&&gx<=W/2+112)closeDev()}
+    return;
+  }
+  const t=devTabs();for(let i=0;i<2;i++)if(gy>=10&&gy<=28&&gx>=t[i].x&&gx<=t[i].x+t[i].w){devTab(i);return}
+  if(gy>=168&&gy<=192){if(gx<90)devPage(-1);else if(gx>W-90)devPage(1);else if(Math.abs(gx-W/2)<40)closeDev();return}
+  const list=devList(),pg=Math.floor(dev.sel/DEV_PER);
+  for(let j=0;j<DEV_PER;j++){const x=14+(j%2)*180,y=32+Math.floor(j/2)*17,i=pg*DEV_PER+j;if(i<list.length&&gx>=x&&gx<=x+176&&gy>=y-3&&gy<y+13){dev.sel=i;devPick(list[i]);return}}
+}
+
 function frame(ts){
   const dt=Math.min(.05,(ts-last)/1000||0);last=ts;blink+=dt;
   if(st==='play')upd(dt);
@@ -2937,7 +3030,7 @@ function menuX(d){
   if(st==='menu'){menuChange(d);return}
   if(st==='title'){
     const s=setup;
-    s.confirm=0;if(s.row===0)s.si=(s.si+d+3)%3;else if(s.row===1){const n=ascOpen()+1;s.asc=((s.asc||0)+d+n)%n}else if(s.row===2)s.mode=(s.mode+d+3)%3;
+    s.confirm=0;if(s.row===0)s.si=(s.si+d+3)%3;else if(s.row===1){const n=ascOpen()+1;s.asc=((s.asc||0)+d+n)%n}else if(s.row===2){const n=devName()?4:3;s.mode=(Math.min(s.mode,n-1)+d+n)%n}
     else if(s.row===6)s.col=loadRun()?1-s.col:1;
     sfx('rtick');
   }else if(st==='pause')pauseMove(d,0);
@@ -2968,6 +3061,8 @@ addEventListener('keydown',e=>{
   if(nameOpen)return; // the name box is typing
   const k=e.key,lk=k.toLowerCase();
   audioOn();
+  if(st==='dev'||st==='devboss'){e.preventDefault();if(!e.repeat)devKey(k,lk);return}
+  if(st==='play'&&G.dev&&!e.repeat&&(lk==='g'||lk==='b')){openDev(lk==='g'?'dev':'devboss');return}
   if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' ','Enter','Tab'].includes(k))e.preventDefault();
   if(!e.repeat&&lk==='m')toggleMute();
   if(!e.repeat&&lk==='n')toggleMusic();
@@ -3111,7 +3206,9 @@ cv.addEventListener('pointerdown',e=>{
     else if(Math.hypot(gx-WC.x,gy-WC.y)<36||Math.hypot(gx-WC.x,gy-WC.y)>WC.r+22)openWheel();
     return;
   }
+  if(st==='dev'||st==='devboss'){devTap(gx,gy);return}
   if(st!=='play'){tapMenu(gx,gy);return}
+  if(G.dev){const ib=b=>gx>=b.x-2&&gx<=b.x+b.w+2&&gy>=b.y-2&&gy<=b.y+b.h+2;if(ib(DEV_BTN.give)){openDev('dev');return}if(ib(DEV_BTN.boss)){openDev('devboss');return}}
   if(gy<24){if(gx<100)togglePause();else if(gx<120)useActive();else if(gx<300)openWheel();return}
   if(touchUI()){
     const o=layout();

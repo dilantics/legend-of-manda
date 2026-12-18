@@ -1372,3 +1372,31 @@ test('mountain lion scent pounce: marks one spot at a time, then crashes down th
   assert.ok(lowest > 190, 'falls all the way to the bottom platform');
   assert.ok(!b.atk, 'finishes and goes home'); assert.equal(T.scents.length, 0);
 });
+
+test('developer mode: only for DILANTICS, gives any animal or item, jumps to any boss stage, stays off the leaderboard', () => {
+  const { T, key, step } = boot();
+  step(3); key('x');
+  // not offered under another name
+  T.setName('ROGER'); for (const k of ['s', 's']) key(k); for (let i = 0; i < 4; i++) key('d');
+  assert.notEqual(T.setup.mode, 3);
+  T.setName('dilantics'); T.setup.mode = 0; for (let i = 0; i < 3; i++) key('d');
+  assert.equal(T.setup.mode, 3, 'any case works');
+  for (const k of ['s', 's', 's', 's', 'Enter']) key(k);
+  assert.equal(T.st, 'play'); assert.equal(T.G.dev, 1);
+  // give: animals tab, then items tab
+  key('g'); assert.equal(T.st, 'dev');
+  for (let i = 0; i < 5; i++) key('d'); key('Enter');
+  assert.equal(T.P.w, T.WEAPONS[5].id, 'picked animal is held');
+  key('e'); key('Enter'); assert.ok(T.P.items.has(T.ITEMS[0].id));
+  key('Enter'); assert.ok(!T.P.items.has(T.ITEMS[0].id), 'items toggle off');
+  key('Escape'); assert.equal(T.st, 'play');
+  // boss jump: lion as boss 3 -> stage 15
+  key('b'); assert.equal(T.st, 'devboss');
+  key('s'); key('d'); key('d'); key('Enter');
+  assert.equal(T.st, 'play'); assert.equal(T.G.stage, 15); assert.equal(T.G.lap, 3);
+  for (let i = 0; i < 120; i++) step(1);
+  const b = T.en.find(e => e.d.boss && !e.fed); assert.ok(b); assert.equal(b.type, 'lion');
+  // no leaderboard post for dev runs
+  const before = T.localRuns().length; T.P.hp = 0; T.P.inv = 0; T.hurt(); for (let i = 0; i < 200 && T.st === 'play'; i++) step(1);
+  assert.equal(T.localRuns().length, before);
+});
