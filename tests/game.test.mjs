@@ -277,7 +277,7 @@ test('three fixed starters: Frög, Dex, Piper; ranged starters are unlimited, eq
   step(60); assert.equal(T.P.own[0], 'dex'); assert.equal(T.P.ammo.dex, before);
 });
 
-test('the Mountain Lion runs pounce, stalk, scent marks and night hunt, and a clean night hunt dazes it', () => {
+test('the Mountain Lion runs pounce, stalk, scent pounce and night hunt, and a clean night hunt dazes it', () => {
   const { T, key, step } = boot();
   step(2); for (const k of ['s', 's', 's', 's', 's', 's', 'Enter']) key(k);
   T.G.phase = 'fight'; T.spawnBoss('lion');
@@ -292,7 +292,7 @@ test('the Mountain Lion runs pounce, stalk, scent marks and night hunt, and a cl
     if (seen.size === 4 && !b.atk && dazed) break;
   }
   assert.deepEqual([...seen].sort(), ['a1', 'a2', 'a3', 'r1']);
-  assert.ok(waves >= 2 && marks === 2 && dark > .9 && hidden > 0, 'pounce waves, two scent marks, darkness and hiding');
+  assert.ok(waves >= 2 && marks === 1 && dark > .9 && hidden > 0, 'pounce waves, one scent mark at a time, darkness and hiding');
   assert.ok(dazed > 0, 'dodging every night lunge dazes it');
 });
 
@@ -471,7 +471,7 @@ test('boss rush heals a heart and refills every animal after each fight', () => 
   T.P.hp = 1; T.P.max = 4;
   T.befriend(T.en.find(e => e.d.boss && !e.fed), true);
   assert.ok(T.P.hp >= 3, '+1 heart (more if the new item is a heart item)');
-  assert.equal(T.P.ammo[fin], T.WEAPONS.find(w => w.id === fin).ammo, 'ammo refilled');
+  assert.equal(T.P.ammo[fin], T.ammoMax(fin), 'ammo refilled');
 });
 
 test('continue run: checkpoints save the run, CONTINUE RUN restores it, a lost run clears it', () => {
@@ -707,7 +707,7 @@ test('shop on touch: a tap selects, a second tap or BUY buys, arrows move, LEAVE
 });
 
 
-test('ascension: 10 stacking levels picked on the title screen, each rule kicks in at its level', () => {
+test('appetite: 10 stacking levels picked on the title screen, each rule kicks in at its level', () => {
   const run = lvl => {
     const { T, key, step } = boot();
     step(2); key('s'); for (let i = 0; i < lvl; i++) key('d');
@@ -731,7 +731,7 @@ test('ascension: 10 stacking levels picked on the title screen, each rule kicks 
   const r = boot(); r.step(2); r.key('s'); r.key('a'); assert.equal(r.T.setup.asc, 10);
 });
 
-test('ascension 10: after the fifth boss, a rematch with the first boss, then the win', () => {
+test('appetite 10: after the fifth boss, a rematch with the first boss, then the win', () => {
   const { T, key, step } = boot();
   step(2); key('s'); key('a'); for (const k of ['s', 's', 's', 's', 's', 'Enter']) key(k);
   assert.equal(T.G.asc, 10);
@@ -775,24 +775,24 @@ test('leaderboard: a finished run is saved to its board, end screen opens it, ta
   T.setup.row = 5; key('Enter'); assert.equal(T.st, 'lboard'); key('Enter'); assert.equal(T.st, 'title');
 });
 
-test('boards are separate: ascension levels, daily (always ascension 0) and boss rush', () => {
+test('boards are separate: appetite levels, daily (always appetite 0) and boss rush', () => {
   const { T, key, step } = boot();
   assert.equal(T.LB_CATS().length, 14);
   assert.equal(T.boardOf({ asc: 4 }), 'a4'); assert.equal(T.boardOf({ rush: 1 }), 'rush');
   assert.match(T.boardOf({ daily: 1, day: '20261217' }), /^daily-20261217$/);
   step(2); key('s'); key('d'); key('d'); key('d'); key('s'); key('d');
   assert.equal(T.setup.mode, 1); for (const k of ['s', 's', 's', 's', 'Enter']) key(k);
-  assert.equal(T.st, 'play'); assert.equal(T.G.daily, 1); assert.equal(T.G.asc, 0, 'daily ignores ascension');
+  assert.equal(T.st, 'play'); assert.equal(T.G.daily, 1); assert.equal(T.G.asc, 0, 'daily ignores appetite');
 });
 
-test('title taps: the < arrow goes back and the > arrow goes forward on starter, ascension and mode', () => {
+test('title taps: the < arrow goes back and the > arrow goes forward on starter, appetite and mode', () => {
   const { T, key, step } = boot();
   step(2);
   const rowY = i => 44 + i * 19 + 4;
   T.tapMenu(330, rowY(2)); assert.equal(T.setup.mode, 1, '> moves forward');
   T.tapMenu(T.setup.arrX[2] + 2, rowY(2)); assert.equal(T.setup.mode, 0, '< moves back');
   T.tapMenu(T.setup.arrX[0] + 2, rowY(0)); assert.equal(T.setup.si, 1, '< goes back from Piper to Dex');
-  T.tapMenu(T.setup.arrX[1] + 2, rowY(1)); assert.equal(T.setup.asc, 10, '< wraps backwards on ascension');
+  T.tapMenu(T.setup.arrX[1] + 2, rowY(1)); assert.equal(T.setup.asc, 10, '< wraps backwards on appetite');
 });
 
 test('the bear gets faster for every 20% of its food eaten', () => {
@@ -834,17 +834,24 @@ test('snack bag waits at the end of every platform and feeds the next animal the
   assert.ok(!T.snacks.some(s => s.lane === 3), 'an animal walking down platform 4 ate its snack');
 });
 
-test('phoenix chick only grows while owned, and any hit (even a shield) resets it', () => {
+test('baby phoenix: grows a step after 50 + 50 x step food from its own shots, up to 7, keeps it between stages, any hit resets', () => {
   const { T, key, step } = boot();
   step(3); key('x');
   for (const k of ['s', 's', 's', 's', 's', 's', 'Enter']) key(k);
   step(3);
-  T.G.streak = 5; T.G.anyHit = 0;
+  const W = T.WEAPONS.find(w => w.id === 'phoenix'); assert.equal(W.name, 'BABY PHOENIX');
   T.addWeapon('phoenix', 'shop'); T.st = 'play';
-  assert.equal(T.G.phx || 0, 0, 'an old no-hit streak does not carry over');
-  T.G.phx = 4;
+  assert.equal(T.G.phx || 0, 0, 'starts at 0');
+  const feedN = (n, own = true) => { T.en.length = 0; T.mk('bear', 0, 300); const b = T.en[T.en.length - 1]; b.hp = b.max = 1e6; T.feed(b, n, own ? { k: 'shot', proj: { phx: 1 } } : { k: 'misc' }); };
+  feedN(500, false); assert.equal(T.G.phx || 0, 0, 'other food does not count');
+  feedN(49); assert.equal(T.G.phx || 0, 0);
+  feedN(1); assert.equal(T.G.phx, 1, '50 food: step 1');
+  feedN(100); assert.equal(T.G.phx, 2, '100 more: step 2');
+  T.beginStage(); assert.equal(T.G.phx, 2, 'kept between stages');
+  for (let i = 0; i < 20; i++) feedN(400);
+  assert.equal(T.G.phx, 7, 'caps at 7');
   T.P.shield = 1; T.P.inv = 0; T.hurt();
-  assert.equal(T.P.shield, 0); assert.equal(T.G.phx, 0, 'a shield-blocked hit resets it');
+  assert.equal(T.G.phx, 0, 'a shield-blocked hit resets it');
 });
 
 test('four-leaf clover pick: shows what the pick does, arrows switch, tap again or TAKE to take', () => {
@@ -1254,4 +1261,114 @@ test('kitten yubu: epic, one use, heals to full', () => {
   const A = T.ACTIVES.find(a => a.id === 'yubu'); assert.equal(A.rar, 3); assert.ok(A.once);
   T.applyRes({ type: 'active', id: 'yubu' }, 'play'); T.st = 'play';
   T.P.max = 14; T.P.hp = 1; key(' '); assert.equal(T.P.hp, 14); assert.equal(T.P.act, null);
+});
+
+test('mac-peng: uncommon noodle spray, fast and wide', () => {
+  const { T, step } = startRun();
+  const W = T.WEAPONS.find(w => w.id === 'macpeng'); assert.equal(W.rar, 1); assert.ok(W.cd < .1); assert.equal(W.ammo, 150);
+  T.addWeapon('macpeng', 'shop'); T.st = 'play'; T.equip('macpeng'); T.G.quota = 1e9;
+  T.en.length = 0; T.mk('bear', T.P.lane, 330); T.en[T.en.length - 1].hp = 1e5;
+  T.bul.length = 0; const a0 = T.P.ammo.macpeng; for (let i = 0; i < 60; i++) step(1);
+  const n = a0 - T.P.ammo.macpeng;
+  assert.ok(n >= 8, 'about 11 noodles a second: ' + n);
+  assert.ok(new Set(T.bul.filter(b => b.noodle).map(b => Math.round(b.vy))).size > 3, 'spread');
+});
+
+test('chameleon copies the animal to its left on the wheel, with its stats and magazine', () => {
+  const { T, step } = startRun();
+  T.addWeapon('owl', 'shop'); T.st = 'play'; T.addWeapon('chameleon', 'shop'); T.st = 'play';
+  assert.deepEqual(T.P.own, ['piper', 'owl', 'chameleon']);
+  assert.equal(T.chamTarget(), 'owl');
+  assert.equal(T.ammoMax('chameleon'), T.ammoMax('owl'), 'same magazine');
+  // first slot wraps to the last
+  T.P.own = ['chameleon', 'piper', 'owl']; assert.equal(T.chamTarget(), 'owl');
+  // left of it is the unlimited starter: unlimited too
+  T.P.own = ['piper', 'chameleon', 'owl']; assert.equal(T.chamTarget(), 'piper'); assert.ok(!T.finite('chameleon'));
+  // left of it is a melee animal with no ammo: unlimited; a melee animal with a magazine: that magazine
+  T.addWeapon('hammerhead', 'shop'); T.st = 'play'; T.P.own = ['piper', 'hammerhead', 'chameleon'];
+  assert.equal(T.ammoMax('chameleon'), T.ammoMax('hammerhead'));
+  // same food per shot as the owl it copies
+  T.P.own = ['piper', 'owl', 'chameleon']; T.G.quota = 1e9;
+  const shot = id => { T.equip(id); T.P.ammo[id] = T.ammoMax(id); T.en.length = 0; T.mk('bear', T.P.lane, 300); T.bul.length = 0; T.P.fire = 0; for (let i = 0; i < 30 && !T.bul.length; i++) step(1); return T.bul[0].dmg; };
+  assert.equal(shot('chameleon'), shot('owl'));
+});
+
+test('bat: every ring sweeps to the screen edge and feeds each animal it passes once, on all platforms', () => {
+  const { T, step, heal } = startRun();
+  T.addWeapon('bat', 'shop'); T.st = 'play'; T.G.quota = 1e9; T.equip('bat');
+  T.en.length = 0; T.mk('bear', 0, 200); T.mk('bear', 4, 340);
+  const [a, b] = T.en; a.sp = b.sp = 0; a.max = b.max = a.hp = b.hp = 1e6;
+  T.P.ammo.bat = T.ammoMax('bat');
+  for (let i = 0; i < 180; i++) { heal(); step(1) }
+  const fedA = 1e6 - a.hp, fedB = 1e6 - b.hp;
+  assert.ok(fedA > 0 && fedB > 0, 'both animals fed: ' + fedA + ' ' + fedB);
+  // about 0.7 s between rings for 3 s, each feeding once: well over the old hit rate of zero
+  assert.ok(fedA >= 4 * 0.6 && fedB >= 4 * 0.6, 'fed by most rings: ' + fedA + ' ' + fedB);
+});
+
+test('scorpion: a turtle in its shell takes neither the sting nor the poison', () => {
+  const { T, step } = startRun();
+  T.addWeapon('scorpion', 'shop'); T.st = 'play'; T.G.quota = 1e9; T.equip('scorpion');
+  T.en.length = 0; T.mk('turtle', T.P.lane, T.P.x + 20);
+  const t = T.en[0]; t.sp = 0; t.max = t.hp = 1e6;
+  t.t = 2.5; t.hide = 1; // in its shell
+  T.feed; const melee = () => { T.P.fire = 0; step(1) };
+  for (let i = 0; i < 40; i++) { t.t = 2.5; melee() }
+  assert.equal(t.dot.length, 0, 'no poison while shelled'); assert.equal(t.hp, 1e6);
+  t.t = 0; for (let i = 0; i < 40 && !t.dot.length; i++) { t.t = 0; melee() }
+  assert.ok(t.dot.length > 0, 'poison lands once the shell is open');
+});
+
+test('roller skates only build speed: running into an animal is a normal bite', () => {
+  const { T, step } = startRun();
+  T.addItem('skates'); T.G.quota = 1e9;
+  assert.ok(!/RAM/.test(T.ITEMS.find(i => i.id === 'skates').desc));
+  T.en.length = 0; T.mk('bear', T.P.lane, T.P.x + 3); const e = T.en[0]; e.sp = 0;
+  T.G.holdT = 2; T.P.vdir = 1; T.P.inv = 0; const hp = T.P.hp, x = e.x;
+  step(1);
+  assert.ok(T.P.hp < hp, 'Manda takes the bite'); assert.equal(e.x, x, 'no ram shove');
+});
+
+test('squid ink jet nudges Manda back, not forward', () => {
+  const { T, step } = startRun();
+  T.addWeapon('squid', 'shop'); T.st = 'play'; T.G.quota = 1e9; T.equip('squid');
+  T.en.length = 0; T.mk('bear', (T.P.lane + 2) % 5, 340); T.en[0].sp = 0; T.P.x = 100; T.P.fire = 0; const x = T.P.x;
+  for (let i = 0; i < 3; i++) step(1);
+  assert.ok(T.P.x < x, 'pushed back: ' + T.P.x);
+});
+
+test('pause menu: resume, settings and quit buttons, plus the collection with a description bar', () => {
+  const { T, key, step } = startRun();
+  T.addWeapon('bat', 'shop'); T.st = 'play'; T.addItem('honey', true); T.st = 'play'; T.equip('piper');
+  key('p'); assert.equal(T.st, 'pause');
+  key('Enter'); assert.equal(T.st, 'play', 'RESUME is picked first');
+  key('p'); key('d'); key('Enter'); assert.equal(T.st, 'menu', 'SETTINGS opens the settings menu');
+  key('Escape'); assert.equal(T.st, 'pause', 'closing settings goes back to the pause menu');
+  // down to the animals: picking one you are not holding holds it
+  key('s'); key('d'); assert.equal(T.P.w, 'piper'); key('Enter'); assert.equal(T.P.w, 'bat'); assert.equal(T.st, 'pause');
+  step(3);
+  // back up to the buttons and over to QUIT TO TITLE
+  key('w'); key('Enter'); assert.equal(T.st, 'title', 'up from the right column lands on QUIT TO TITLE');
+});
+
+test('mountain lion scent pounce: marks one spot at a time, then crashes down through every platform', () => {
+  const { T, step } = startRun();
+  T.G.phase = 'fight'; T.spawnBoss('lion'); const b = T.en.find(e => e.d.boss);
+  for (let i = 0; i < 400 && b.x > b.home; i++) step(1);
+  T.P.lane = 0; T.P.y = 56; T.P.x = 150;
+  b.atk = { id: 'a3', t: 0, pt: 0 }; step(1);
+  assert.equal(T.scents.length, 1, 'one mark'); assert.equal(T.scents[0].lane, 0);
+  const mx = T.scents[0].x + T.scents[0].w / 2;
+  // step off the mark's platform but stay in its column, on the bottom platform: the fall still hits
+  T.P.lane = 4; T.P.y = 200; T.P.jt = 1; T.P.x = mx - 4; T.P.inv = 0; T.P.hp = T.P.max;
+  let maxMarks = 1, lowest = 0, hit = false;
+  for (let i = 0; i < 60 * 8 && b.atk; i++) {
+    T.P.x = mx - 4; if (T.P.hp < T.P.max) hit = true; T.P.hp = T.P.max;
+    maxMarks = Math.max(maxMarks, T.scents.length); if (b.atk && b.atk.ph === 'fall') lowest = Math.max(lowest, b.y);
+    step(1);
+  }
+  assert.ok(hit, 'the fall hits Manda on the bottom platform');
+  assert.equal(maxMarks, 1, 'never more than one mark');
+  assert.ok(lowest > 190, 'falls all the way to the bottom platform');
+  assert.ok(!b.atk, 'finishes and goes home'); assert.equal(T.scents.length, 0);
 });
