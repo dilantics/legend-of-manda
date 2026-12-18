@@ -41,7 +41,7 @@ kbd{font:12px ui-monospace,monospace;color:var(--ink);background:var(--pad);bord
 </style>
 <main>
   <canvas id="g" width="384" height="216" tabindex="0" aria-label="Game screen. Press up or down to switch platforms."></canvas>
-  <p class="hint">Keyboard: <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or arrows to move (up and down switch platforms), <kbd>Q</kbd> / <kbd>E</kbd> or <kbd>1</kbd>–<kbd>5</kbd> to swap animal (you carry up to 5), <kbd>Tab</kbd> for the animal wheel (click to hold, drag to reorder), <kbd>Space</kbd> or <kbd>F</kbd> for your active item, <kbd>P</kbd> to pause and see items, <kbd>Esc</kbd> or the pause button in the corner (settings are in the pause menu), <kbd>M</kbd> to mute, <kbd>N</kbd> for music. Phone (held sideways): left thumb moves with a joystick, D-pad or swipes (pick one in settings); right thumb taps the corner button for the animal wheel and the button beside it for your active item.</p>
+  <p class="hint">Keyboard: <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or arrows to move (up and down switch platforms), <kbd>Q</kbd> / <kbd>E</kbd> or <kbd>1</kbd>–<kbd>5</kbd> to swap animal (you carry up to 5), <kbd>Tab</kbd> for the animal wheel, hold <kbd>R</kbd> to stop attacking (saves ammo) (click to hold, drag to reorder), <kbd>Space</kbd> or <kbd>F</kbd> for your active item, <kbd>P</kbd> to pause and see items, <kbd>Esc</kbd> or the pause button in the corner (settings are in the pause menu), <kbd>M</kbd> to mute, <kbd>N</kbd> for music. Phone (held sideways): left thumb moves with a joystick, D-pad or swipes (pick one in settings); right thumb taps the corner button for the animal wheel and the button beside it for your active item.</p>
 </main>
 <div class="rot" role="alert"><svg viewBox="0 0 48 48"><rect x="14" y="4" width="20" height="40" rx="4"/><path d="M21 38h6"/></svg>Turn your phone sideways to play</div>
 
@@ -449,6 +449,7 @@ let S=1; // damage scale while one animal borrows another's attack
 const has=id=>P.items.has(id);
 const owns=id=>P.own.includes(id);
 const CAT_COCOON=20,CAT_FLY=40;
+const INK_FEED=.75,INK_TICK=.25; // octopus ink: food per second (before ammo and rarity bonuses, about 1.6 in play) and how often it ticks
 const PHX_MAX=7; // baby phoenix: step k -> k+1 after 50+50k food from its own shots // friends made while holding the caterpillar
 const syn=id=>G.synOn.has(id);
 const cur=()=>P.w;
@@ -504,7 +505,7 @@ function chord(n){
 const WEAPONS=[
   // ranged
   // starters: weak on purpose, never run out. both ranged starters feed ~1.8 per second (frog ~8.9, archerfish ~2.7)
-  {id:'piper',name:'PIPER',look:'blackdog',grp:'ranged',rar:0,start:1,col:'#a8a8c4',cd:.5,snd:'tick',desc:'BLACK DOG - PIE TOSS, FASTER',fire(){shot({dmg:.95,vx:340,w:4,h:3,col:'#e8b878',top:'#d84a5a'})}},
+  {id:'piper',name:'PIPER',look:'blackdog',grp:'ranged',rar:0,start:1,col:'#a8a8c4',cd:.35,snd:'tick',desc:'BLACK DOG - QUICK PIE TOSS',fire(){shot({dmg:.625,vx:400,w:4,h:3,col:'#e8b878',top:'#d84a5a'})}},
   {id:'dex',name:'DEX',look:'sausage',grp:'ranged',rar:0,start:1,col:'#c08850',cd:.7,snd:'thud',desc:'SAUSAGE - SLOW DIRT BALLS',fire(){shot({dmg:1.25,vx:220,w:6,h:5,col:'#6a4a2a',top:'#8a6a48'})}},
   {id:'archerfish',name:'ARCHERFISH',grp:'ranged',rar:0,col:'#6fc3ff',cd:.22,snd:'bloop',desc:'WATER JET - LIGHT, SAFE',fire(){shot({dmg:.6,col:this.col})}},
   {id:'porcupine',name:'PORCUPINE',grp:'ranged',rar:0,col:'#c9a27a',cd:.36,snd:'tick',desc:'QUILL FAN - 3 WAY',fire(){for(const a of[-.28,0,.28])shot({dmg:.5,vy:a*300,col:this.col})}},
@@ -516,9 +517,12 @@ const WEAPONS=[
   {id:'pufferfish',name:'PUFFERFISH',grp:'ranged',rar:1,col:'#ffe07a',cd:.9,snd:'bloop',desc:'BUBBLE BURSTS INTO SPINES',fire(){shot({dmg:1,vx:120,w:6,h:6,life:1,puff:1,special:1,col:this.col})}},
   {id:'hive',name:'HONEYBEE HIVE',grp:'ranged',rar:2,col:'#ffd84a',cd:.3,snd:'buzz',desc:'HOMING BEES',fire(){shot({dmg:.4,vx:160,home:1,w:3,h:3,col:this.col,bee:1})}},
   {id:'hummingbird',name:'HUMMINGBIRD',grp:'ranged',rar:1,col:'#ff7fd0',cd:()=>.2-.14*Math.min(1,G.stay/3),snd:'chirp',desc:'FASTER THE LONGER YOU STAY',fire(){shot({dmg:.3,vx:400,w:3,h:1,col:this.col})}},
-  {id:'octopus',name:'OCTOPUS',grp:'ranged',rar:1,col:'#b06ad8',cd:.8,snd:'bloop',desc:'INK LOB - SLOWING PUDDLE',fire(){
+  {id:'octopus',name:'OCTOPUS',grp:'ranged',rar:1,col:'#b06ad8',cd:.8,snd:'bloop',desc:'HOMING INK LOB - PUDDLE FEEDS',fire(){
     G.octo=-(G.octo||1);let tl=P.lane+G.octo;if(tl<0||tl>4)tl=P.lane-G.octo;
-    bul.push({k:'lob',x0:P.x+10,y0:P.y-9,x:P.x+10,y:P.y-9,tx:P.x+90,lane:tl,T:.45,t:0,w:5,h:5,dmg:1*S,col:this.col,hit:new Set()})}},
+    // homing lob: aims where the nearest animal ahead on that platform will be when it lands; empty platform: 90 px ahead
+    const tg=en.filter(e=>solid(e)&&e.lane===tl&&e.x+e.w>P.x+16&&e.x<W).sort((a,b)=>a.x-b.x)[0],T=.45;
+    const tx=tg?clamp(tg.x+tg.w/2-(tg.d.boss?0:tg.sp*T*(tg.slow>0?.5:1)),P.x+20,W-6):P.x+90;
+    bul.push({k:'lob',x0:P.x+10,y0:P.y-9,x:P.x+10,y:P.y-9,tx,tg,lane:tl,T,t:0,w:5,h:5,dmg:1*S,ink:INK_FEED*S,col:this.col,hit:new Set()})}},
   {id:'cobra',name:'SPITTING COBRA',grp:'ranged',rar:1,col:'#8fd14f',cd:.35,snd:'spit',desc:'VENOM - FEEDS OVER TIME',fire(){shot({dmg:.3,dot:.4,col:this.col})}},
   {id:'peacock',name:'PEACOCK',grp:'ranged',rar:2,col:'#3fc5d8',cd:.5,snd:'chirp',desc:'A SHOT ON EVERY LANE',fire(){for(let i=0;i<5;i++)shot({dmg:.25,y:L[i]-9,col:this.col})}},
   {id:'macpeng',name:'MAC-PENG',grp:'ranged',rar:1,col:'#9a9ab8',cd:.09,snd:'tick',desc:'NOODLE SPRAY - FAST, WILD',fire(){shot({dmg:.16,vx:330,vy:mr(-28,28),w:7,h:2,col:'#ffd23a',noodle:1})}},
@@ -778,6 +782,7 @@ function reset(){
   G={stage:1,kills:0,quota:12,phase:'fight',st:0,time:0,banner:2.5,score:0,friends:0,seen:new Set(),msgs:[],rapidAt:Math.floor(12*rnd(.3,.7)),
      syn:new Set(),synOn:new Set(),synPop:[],cursed:0,asc:0,rematch:0,hits:0,daily:0,day:'',ended:0,runId:'',stay:0,owlC:0,crow:0,song:0,catN:0,duckF:0,streak:0,silverN:0,hitStage:0,lastType:null,hermit:'archerfish',glass:{bites:0,broken:0},
      acorn:0,metro:0,lastHop:-9,chime:new Set(),lands:[],sheetCd:0,songCd:0,still:0,holdT:0,dashCd:0,folT:0,dog:null,nextLane:2,shopT:0,bossT:0,nextT:0,endT:0,lap:1,coinsTotal:0,befriended:0,fought:[],rush:0,lastTap:{k:'',t:0}};
+  holdFire=0;keys.hold=0;
   bul=[];eb=[];en=[];pt=[];pk=[];hz=[];cn=[];mines=[];snacks=[];puddles=[];allies=[];fx=[];slams=[];lionW=[];scents=[];night=0;sleighs=[];combs=[];tracers=[];chest=null;slot=null;shop=null;swap=null;bag=null;spawnT=1.5;
 }
 // ---------- leaderboards: one per board (base game, each ascension, boss rush, each day's daily) ----------
@@ -1975,7 +1980,10 @@ function updShots(dt){
     if(b.k==='lob'){
       b.t+=dt;const k=Math.min(1,b.t/b.T),ty=L[b.lane]-6;
       b.x=b.x0+(b.tx-b.x0)*k;b.y=b.y0+(ty-b.y0)*k-Math.sin(Math.PI*k)*24;
-      if(k>=1){b.dead=1;for(const e of en)if(solid(e)&&e.lane===b.lane&&Math.abs(e.x+e.w/2-b.x)<16)feed(e,b.dmg,{k:'shot',col:b.col});puddles.push({x:b.x-12,lane:b.lane,t:2.5,w:24});burst(b.x,ty,b.col,6)}
+      if(k>=1){b.dead=1;
+        // the aimed-at animal is hit if it is still on that platform and close, plus anything else in the splash
+        for(const e of en)if(solid(e)&&e.lane===b.lane&&(Math.abs(e.x+e.w/2-b.x)<16||(e===b.tg&&Math.abs(e.x+e.w/2-b.x)<e.w/2+16)))feed(e,b.dmg,{k:'shot',col:b.col});
+        puddles.push({x:b.x-12,lane:b.lane,t:2.5,w:24,feed:b.ink||0,tk:INK_TICK});burst(b.x,ty,b.col,6)}
       continue;
     }
     const sx=b.vx*dt;b.x+=sx;b.trav+=Math.abs(sx);b.life-=dt;
@@ -2023,7 +2031,9 @@ function puffBurst(b){
   const sp=syn('spiky');
   for(let i=0;i<8;i++){const a=i*Math.PI/4;bul.push({x:b.x,y:b.y,vx:Math.cos(a)*200,vy:Math.sin(a)*200,dmg:.3*(sp?1.5:1),col:b.col,w:2,h:2,pierce:0,life:.6,trav:0,hit:new Set(),k:'shot',seed:1,special:1,bounce:sp?bounds(laneShot(b.y)):null})}
 }
-const keys={l:0,r:0};
+const keys={l:0,r:0,hold:0};
+// hold fire: the wheel's button toggles it, holding R does it while held. Saves ammo: no attacks at all
+let holdFire=0;const ceaseFire=()=>!!(holdFire||keys.hold);
 function upd(dt){
   G.st+=dt;G.time+=dt;G.banner=Math.max(0,G.banner-dt);
   G.sheetCd-=dt;G.songCd-=dt;G.dashCd-=dt;
@@ -2065,7 +2075,7 @@ function upd(dt){
   giveAmmo(P.w);
   // hold fire when there's nothing to feed (between stages, chests, before a wave, a boss hiding) so no ammo is wasted
   const prey=en.some(e=>solid(e)&&e.x<W+10);
-  if(!prey)P.fire=Math.max(P.fire,0);
+  if(!prey||ceaseFire())P.fire=Math.max(P.fire,0);
   else if(P.fire<=0&&!P.hug&&!hasShots(P.w)){
     // out of ammo: click, then switch to the next animal that can still attack
     P.fire=.4;sfx('click');
@@ -2111,7 +2121,9 @@ function upd(dt){
   for(const h of hz){h.x-=spd*dt;h.t-=dt}
   for(const p of pk)p.x-=spd*dt;
   for(const s of snacks){if(s.drop>0)s.drop=Math.max(0,s.drop-dt);if(!s.fixed)s.x-=spd*dt}
-  for(const p of puddles){p.x-=spd*dt;p.t-=dt}
+  for(const p of puddles){p.x-=spd*dt;p.t-=dt;
+    // octopus ink feeds whatever stands in it, a little every quarter second
+    if(p.feed&&(p.tk-=dt)<=0){p.tk+=INK_TICK;for(const e of en)if(solid(e)&&e.lane===p.lane&&e.x<p.x+p.w&&e.x+e.w>p.x)feed(e,p.feed*INK_TICK,{k:'misc',col:'#b06ad8'})}}
   for(const k of cn){
     k.t+=dt;
     if(k.vy!=null){k.y+=k.vy*dt;k.vy+=200*dt;const fl=L[laneAt(k.y+10)]-10;if(k.vy>0&&k.y>=fl){k.y=fl;k.vy=null}}
@@ -2421,6 +2433,7 @@ function draw(){
     if(bs){box(W/2-100,26,200,6,C.dark);box(W/2-99,27,R(198*Math.min(1,(bs.max-bs.hp)/bs.max)),4,C.gold);txt(bs.d.name,W/2,34,C.hp,8,'center')}
     if(touchUI())drawTouch();
     if(G.msgs.length&&!dropped.length){const m=G.msgs[0];box(0,24,W,m.b?24:14,'rgba(14,12,24,.85)');txt(m.a,W/2,27,m.col,8,'center');if(m.b)txt(m.b,W/2,38,C.ink,8,'center')}
+    if(ceaseFire()&&Math.floor(blink*3)%2)txt('HOLD',R(P.x+4),R(P.y-30),C.hp,8,'center');
     if(G.dev)drawDevBtns(); // on top of messages so they can always be tapped
     drawSynPop();
     return;
@@ -2774,6 +2787,8 @@ function drawSlotTok(x,y,id,i,sel){
   if(id===P.w)box(x-12,y+13,24,2,'#fff');
   if(finite(id)){box(x-10,y+16,20,2,C.dark);box(x-10,y+16,R(20*ammoFrac(id)),2,ammoFrac(id)>.25?'#5fd35f':C.hp)}
 }
+const HF_BTN={x:W/2-64,y:20,w:128,h:15};
+function toggleHoldFire(){holdFire^=1;sfx(holdFire?'deny':'ui');if(G)say(holdFire?'HOLDING FIRE':'FIRING AGAIN',holdFire?'NO ATTACKS - SAVES AMMO':'',holdFire?C.hp:C.me)}
 function drawWheel(){
   const n=P.own.length;
   c.globalAlpha=.92;disc(WC.x,WC.y,WC.r+22,C.panel);c.globalAlpha=1;ring(WC.x,WC.y,WC.r+22,C.me,2);
@@ -2783,8 +2798,11 @@ function drawWheel(){
   txt(w.name.length>12?w.name.slice(0,12):w.name,WC.x,WC.y-14,w.col,8,'center');
   txt(finite(w.id)?'AMMO '+P.ammo[w.id]:'UNLIMITED',WC.x,WC.y-2,C.dim,8,'center');
   txt(RNAME[w.rar],WC.x,WC.y+10,RCOL[w.rar],8,'center');
-  txt(w.desc,W/2,27,C.ink,8,'center');
-  txt('TAP TO HOLD - DRAG TO REORDER',W/2,205,C.dim,8,'center');
+  box(0,195,W,21,'rgba(14,12,24,.85)');txt(w.desc,W/2,197,C.ink,8,'center');
+  txt('TAP TO HOLD - DRAG TO REORDER - R: HOLD FIRE',W/2,207,C.dim,8,'center');
+  // hold fire button, on top of the wheel
+  const b=HF_BTN;box(b.x,b.y,b.w,b.h,holdFire?C.hp:C.dark);box(b.x,b.y+b.h-1,b.w,1,holdFire?'#fff':C.gold);
+  txt(holdFire?'HOLD FIRE: ON':'HOLD FIRE: OFF',b.x+b.w/2,b.y+3,holdFire?'#fff':C.gold,8,'center');
 }
 // ---------- touch controls: left thumb moves (joystick, d-pad or swipe), right thumb uses buttons ----------
 const TC={mx:0,vy:0,armed:true,rep:0,stick:null,dpad:null,swipe:null,lastDir:0,lastT:0};
@@ -3076,6 +3094,7 @@ addEventListener('keydown',e=>{
   if(st==='play'){
     if(k==='ArrowLeft'||lk==='a')keys.l=1;
     if(k==='ArrowRight'||lk==='d')keys.r=1;
+    if(lk==='r')keys.hold=1; // hold R: don't attack
     if(e.repeat)return;
     if((k==='ArrowLeft'||lk==='a'||k==='ArrowRight'||lk==='d')&&has('rabbit')){
       const id=k==='ArrowLeft'||lk==='a'?'l':'r',now=performance.now();
@@ -3097,6 +3116,7 @@ addEventListener('keydown',e=>{
     // arrows or A/D pick, Shift + arrows move the picked animal, 1-0 hold directly
     const left=k==='ArrowLeft'||lk==='a'||k==='ArrowUp'||lk==='w',right=k==='ArrowRight'||lk==='d'||k==='ArrowDown'||lk==='s';
     if(k==='Tab'||k==='Escape')openWheel();
+    else if(lk==='r')toggleHoldFire();
     else if(k>='0'&&k<='9')wheelPick(k==='0'?9:+k-1);
     else if(e.shiftKey&&(left||right))wheelMove(wheel.cur,wheel.cur+(left?-1:1));
     else if(left||right)menuNav(left?-1:1);
@@ -3137,6 +3157,7 @@ addEventListener('keyup',e=>{
   const k=e.key,lk=k.toLowerCase();
   if(k==='ArrowLeft'||lk==='a')keys.l=0;
   if(k==='ArrowRight'||lk==='d')keys.r=0;
+  if(lk==='r')keys.hold=0;
 });
 // touch / mouse
 const ptrs=new Map();
@@ -3207,6 +3228,7 @@ cv.addEventListener('pointerdown',e=>{
     return;
   }
   if(st==='wheel'){
+    if(gx>=HF_BTN.x-2&&gx<=HF_BTN.x+HF_BTN.w+2&&gy>=HF_BTN.y-3&&gy<=HF_BTN.y+HF_BTN.h+2){toggleHoldFire();return}
     const i=wheelHit(gx,gy);
     if(i>=0){wheel.cur=i;wheel.drag={i,sx:gx,sy:gy,x:gx,y:gy,moved:false};cap(e)}
     else if(Math.hypot(gx-WC.x,gy-WC.y)<36||Math.hypot(gx-WC.x,gy-WC.y)>WC.r+22)openWheel();
@@ -3264,7 +3286,7 @@ cv.addEventListener('pointerup',endPtr);cv.addEventListener('pointercancel',endP
 cv.addEventListener('contextmenu',e=>e.preventDefault());
 const upright=matchMedia('(pointer:coarse) and (orientation:portrait)');
 upright.addEventListener?.('change',()=>{if(upright.matches&&st==='play'){st='pause';pausePage=0}});
-addEventListener('blur',()=>{keys.l=keys.r=0;resetTouch();if(st==='play'){st='pause';pausePage=0}});
+addEventListener('blur',()=>{keys.l=keys.r=keys.hold=0;resetTouch();if(st==='play'){st='pause';pausePage=0}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&st==='play'){st='pause';pausePage=0}});
 
 newSetup();reset();

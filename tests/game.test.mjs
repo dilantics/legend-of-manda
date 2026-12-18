@@ -1408,3 +1408,48 @@ test('the corner button pauses during play and resumes from the pause menu; the 
   tap(372, 11); assert.equal(T.st, 'play');
   T.st = 'title'; tap(372, 11); assert.equal(T.st, 'menu');
 });
+
+test('hold fire: holding R or the wheel button stops all attacks, so no ammo is spent', () => {
+  const { T, key, step, tap } = startRun();
+  T.addWeapon('archerfish', 'shop'); T.st = 'play'; T.G.quota = 1e9; T.equip('archerfish');
+  T.en.length = 0; T.mk('bear', T.P.lane, 330); T.en[0].sp = 0; T.en[0].max = T.en[0].hp = 1e6;
+  const a0 = T.P.ammo.archerfish; T.bul.length = 0;
+  key('r'); for (let i = 0; i < 60; i++) step(1);
+  assert.equal(T.P.ammo.archerfish, a0, 'holding R: no ammo spent'); assert.equal(T.bul.length, 0);
+  key('r', true); for (let i = 0; i < 30; i++) step(1);
+  assert.ok(T.P.ammo.archerfish < a0, 'letting go of R fires again');
+  // the wheel's button toggles it
+  key('Tab'); assert.equal(T.st, 'wheel'); tap(192, 27); key('Tab');
+  const a1 = T.P.ammo.archerfish; for (let i = 0; i < 60; i++) step(1);
+  assert.equal(T.P.ammo.archerfish, a1, 'wheel button holds fire');
+  key('Tab'); tap(192, 27); key('Tab'); for (let i = 0; i < 30; i++) step(1);
+  assert.ok(T.P.ammo.archerfish < a1, 'pressing it again fires again');
+});
+
+test('piper and dex feed about the same per second; piper throws faster, lighter pies', () => {
+  const { T, step } = startRun();
+  const W = Object.fromEntries(T.WEAPONS.map(w => [w.id, w]));
+  const shotDmg = id => { if (!T.P.own.includes(id)) T.P.own.push(id); T.equip(id); T.en.length = 0; T.mk('bear', T.P.lane, 330); T.bul.length = 0; T.P.fire = 0; for (let i = 0; i < 30 && !T.bul.length; i++) step(1); return T.bul[0]; };
+  const p = shotDmg('piper'), d = shotDmg('dex');
+  assert.ok(W.piper.cd < W.dex.cd && p.vx > d.vx, 'piper attacks faster with faster pies');
+  assert.ok(Math.abs(p.dmg / W.piper.cd - d.dmg / W.dex.cd) < 0.1, 'same food per second: ' + p.dmg / W.piper.cd + ' vs ' + d.dmg / W.dex.cd);
+});
+
+test('octopus: lobs home in on an animal on the platform above or below, and the ink puddle keeps feeding', () => {
+  const { T, step } = startRun();
+  T.addWeapon('octopus', 'shop'); T.st = 'play'; T.G.quota = 1e9; T.equip('octopus');
+  T.P.lane = 2; T.P.y = 128; T.P.x = 40;
+  T.en.length = 0;
+  // one animal on each neighbouring platform, at distances the old fixed spot (90 px ahead) always missed
+  T.mk('bear', 1, 250); T.mk('bear', 3, 300);
+  for (const e of T.en) { e.sp = 0; e.max = e.hp = 1e6 }
+  for (let i = 0; i < 60 * 4; i++) step(1);
+  const [up, down] = T.en, fedUp = 1e6 - up.hp, fedDown = 1e6 - down.hp;
+  assert.ok(fedUp > 4 && fedDown > 4, 'both platforms fed: ' + fedUp.toFixed(1) + ' / ' + fedDown.toFixed(1));
+  // one lob at a walking animal: after it lands, the puddle keeps feeding while the animal walks through it
+  T.en.length = 0; T.bul.length = 0; T.G.octo = 1; T.mk('bear', 1, 220); const t = T.en[0]; t.max = t.hp = 1e6; t.sp = 30;
+  T.P.fire = 0; let g = 0; while (!T.bul.some(b => b.k === 'lob') && g++ < 60) step(1);
+  while (T.bul.some(b => b.k === 'lob') && g++ < 200) { T.P.fire = 99; step(1) }
+  const h0 = t.hp; for (let i = 0; i < 40; i++) { T.P.fire = 99; step(1) }
+  assert.ok(t.hp < h0, 'ink keeps feeding: ' + (h0 - t.hp).toFixed(2));
+});
