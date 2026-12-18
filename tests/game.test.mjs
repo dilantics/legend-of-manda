@@ -1618,3 +1618,100 @@ test('boss fights drop a powerup at 70% food left, a brown ammo box at 50% and a
     step(5); assert.equal(T.pk.length, 3, id + ': each drops once');
   }
 });
+
+test('developer mode: the STAGE button jumps to any stage number, typed or stepped, with earlier bosses counted as fought', () => {
+  const { T, key, step, tap } = boot();
+  step(3); key('x');
+  T.setName('dilantics'); for (const k of ['s', 's']) key(k); for (let i = 0; i < 3; i++) key('d');
+  for (const k of ['s', 's', 's', 's', 'Enter']) key(k);
+  assert.equal(T.st, 'play'); assert.equal(T.G.dev, 1);
+  // T opens it; typing 1 then 6 picks stage 16 (after boss 3)
+  key('t'); assert.equal(T.st, 'devstage');
+  key('1'); key('6'); assert.equal(T.dev.stage, 16);
+  key('Enter');
+  assert.equal(T.st, 'play'); assert.equal(T.G.stage, 16); assert.equal(T.G.lap, 4); assert.equal(T.G.fought.length, 3);
+  assert.equal(new Set(T.G.fought).size, 3, 'three different bosses count as fought');
+  // the on-screen STAGE button opens it too; +10 / -1 buttons step, numbers stay within 1-99
+  tap(96, 32); assert.equal(T.st, 'devstage'); assert.equal(T.dev.stage, 16, 'starts on the current stage');
+  tap(W2(+10), 100); tap(W2(-1), 100); assert.equal(T.dev.stage, 25);
+  key('Backspace'); assert.equal(T.dev.stage, 2);
+  key('a'); key('a'); key('a'); assert.equal(T.dev.stage, 1, 'never below 1');
+  key('9'); key('9'); key('9'); assert.ok(T.dev.stage >= 1 && T.dev.stage <= 99);
+  // a boss stage starts its boss
+  T.dev.stage = 10; key('Enter'); assert.equal(T.G.stage, 10); assert.equal(T.G.lap, 2);
+  for (let i = 0; i < 200; i++) { T.P.hp = T.P.max; step(1) }
+  assert.ok(T.en.some(e => e.d.boss && !e.fed), 'stage 10 is the second boss fight');
+  // past 25 is endless
+  key('t'); key('3'); key('0'); key('Enter'); assert.equal(T.G.stage, 30); assert.equal(T.G.endless, 1);
+  key('t'); assert.equal(T.st, 'devstage'); key('t'); assert.equal(T.st, 'play', 'T closes it');
+  function W2(d) { return 384 / 2 - 118 + [-10, -1, 1, 10].indexOf(d) * 60 + 28 }
+});
+
+test('giraffe: from stage 16 only, always on the bottom platform, one at a time, its neck reaches the top platform and back', () => {
+  const { T, step } = startRun();
+  T.st = 'play'; T.G.quota = 1e9;
+  // not in the spawn pool before stage 16
+  T.G.stage = 15; T.en.length = 0; for (let i = 0; i < 400; i++) T.spawn();
+  assert.ok(!T.en.some(e => e.type === 'giraffe'), 'no giraffes before stage 16');
+  T.G.stage = 16; T.en.length = 0; for (let i = 0; i < 600; i++) T.spawn();
+  const gs = T.en.filter(e => e.type === 'giraffe');
+  assert.equal(gs.length, 1, 'only one giraffe at a time');
+  assert.equal(gs[0].lane, 4, 'spawns on the bottom platform');
+  // the neck runs from 0 (resting) up to the full 4 platforms and back
+  const ns = []; for (let t = 0; t < 4.2; t += .05) ns.push(T.neckOf(t));
+  assert.equal(Math.min(...ns), 0); assert.equal(Math.max(...ns), T.NECK_MAX); assert.equal(T.NECK_MAX, 4 * 36);
+  assert.equal(T.neckOf(1.8), T.NECK_MAX, 'head held at the top'); assert.equal(T.neckOf(4), 0, 'rests at the bottom');
+  // in play: it stays on the bottom platform while the neck grows and shrinks
+  T.en.length = 0; T.mk('giraffe', 4, 300); const g = T.en[0]; g.t = 0; g.sp = 0; g.max = g.hp = 1e6;
+  let top = 0, low = 1e9;
+  for (let i = 0; i < 260; i++) { T.P.hp = T.P.max; T.P.inv = 1; step(1); top = Math.max(top, g.neck); low = Math.min(low, g.neck); assert.equal(g.lane, 4); assert.equal(g.y, LANES[4]) }
+  assert.ok(top > T.NECK_MAX - 1 && low < 1, 'neck went all the way up and down');
+  assert.equal(g.h, g.d.h, 'only the body takes food, however tall the neck');
+});
+
+test('giraffe: rare; its head bites on the top platform while the neck is up, but only shots on the bottom platform feed it', () => {
+  const { T, step } = startRun();
+  T.st = 'play'; T.G.quota = 1e9; T.G.stage = 16;
+  const place = () => { T.P.lane = T.P.from = T.P.to = 0; T.P.y = LANES[0]; T.P.x = 150 };
+  // neck down: Manda on the top platform, right above it, is safe
+  T.en.length = 0; T.mk('giraffe', 4, 148); let g = T.en[0]; g.sp = 0; g.t = 3.7; g.max = g.hp = 1e6;
+  place(); T.P.hp = T.P.max; T.P.inv = 0; const hp0 = T.P.hp;
+  step(1); place(); step(1);
+  assert.ok(g.neck < 36); assert.equal(T.P.hp, hp0, 'no bite while the head is low');
+  // neck up: same spot, it bites
+  g.t = 1.7; T.P.inv = 0; place(); step(1); place(); step(1);
+  assert.ok(g.neck > 130); assert.ok(T.P.hp < hp0, 'the head bites on the top platform');
+  // shots along the top platform don't feed it, even with its head up there
+  T.P.hp = T.P.max; T.addWeapon('archerfish', 'shop'); T.st = 'play'; T.equip('archerfish');
+  T.en.length = 0; T.mk('giraffe', 4, 300); g = T.en[0]; g.sp = 0; g.t = 1.7; g.max = g.hp = 1e6; T.bul.length = 0;
+  for (let i = 0; i < 120; i++) { T.P.inv = 1; T.P.hp = T.P.max; place(); g.t = 1.7; step(1) }
+  assert.equal(g.hp, g.max, 'not fed from the top platform');
+  // shots along the bottom platform do
+  const low = () => { T.P.lane = T.P.from = T.P.to = 4; T.P.y = LANES[4]; T.P.x = 150 };
+  for (let i = 0; i < 120; i++) { T.P.inv = 1; T.P.hp = T.P.max; low(); step(1) }
+  assert.ok(g.hp < g.max, 'fed from the bottom platform');
+  // rare: about 1 in 70 spawns at stage 16
+  T.G.stage = 16; let n = 0;
+  for (let i = 0; i < 3000; i++) { T.en.length = 0; T.spawn(); if (T.en.some(e => e.type === 'giraffe')) n++ }
+  assert.ok(n > 10 && n < 100, 'giraffes are rare: ' + n + ' of 3000');
+});
+
+test('chicken: lobs egg grenades that splash a group, and every 4th egg hatches a chick that runs ahead and explodes', () => {
+  const { T, step } = startRun();
+  T.addWeapon('chicken', 'shop'); T.st = 'play'; T.G.quota = 1e9; T.equip('chicken');
+  T.P.lane = 2; T.P.y = 128; T.P.x = 40; T.en.length = 0; T.G.eggN = 0;
+  T.mk('bear', 2, 130); T.mk('bear', 2, 145); T.mk('bear', 1, 135);
+  for (const e of T.en) { e.max = e.hp = 1e6; e.sp = 0 }
+  const [a, b, up] = T.en;
+  let g = 0; while (a.hp === 1e6 && g++ < 120) step(1);
+  assert.ok(a.hp < 1e6 && b.hp < 1e6, 'the egg splashes both animals near where it lands');
+  assert.equal(up.hp, 1e6, 'only on its own platform');
+  // the 4th egg hatches a chick that runs right and blows up on the next animal
+  T.en.length = 0; T.mines.length = 0; T.bul.length = 0; T.G.eggN = 3;
+  T.mk('bear', 2, 300); const far = T.en[0]; far.max = far.hp = 1e6; far.sp = 0;
+  g = 0; while (!T.mines.length && g++ < 120) step(1);
+  assert.equal(T.mines.length, 1, 'every 4th throw is a chick'); const x0 = T.mines[0].x; step(10);
+  assert.ok(T.mines.length && T.mines[0].x > x0, 'the chick runs ahead');
+  const h0 = far.hp; g = 0; while (T.mines.length && g++ < 300) step(1);
+  assert.ok(far.hp < h0, 'it explodes on the animal');
+});
