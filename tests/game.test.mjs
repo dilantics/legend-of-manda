@@ -1435,9 +1435,9 @@ test('piper and dex feed about the same per second; piper throws faster, lighter
   assert.ok(Math.abs(p.dmg / W.piper.cd - d.dmg / W.dex.cd) < 0.1, 'same food per second: ' + p.dmg / W.piper.cd + ' vs ' + d.dmg / W.dex.cd);
 });
 
-test('octopus: lobs home in on an animal on the platform above or below, and the ink puddle keeps feeding', () => {
+test('dung beetle: dung balls home in on an animal on the platform above or below, and the ink puddle keeps feeding', () => {
   const { T, step } = startRun();
-  T.addWeapon('octopus', 'shop'); T.st = 'play'; T.G.quota = 1e9; T.equip('octopus');
+  T.addWeapon('dungbeetle', 'shop'); T.st = 'play'; T.G.quota = 1e9; T.equip('dungbeetle');
   T.P.lane = 2; T.P.y = 128; T.P.x = 40;
   T.en.length = 0;
   // one animal on each neighbouring platform, at distances the old fixed spot (90 px ahead) always missed
@@ -1451,5 +1451,76 @@ test('octopus: lobs home in on an animal on the platform above or below, and the
   T.P.fire = 0; let g = 0; while (!T.bul.some(b => b.k === 'lob') && g++ < 60) step(1);
   while (T.bul.some(b => b.k === 'lob') && g++ < 200) { T.P.fire = 99; step(1) }
   const h0 = t.hp; for (let i = 0; i < 40; i++) { T.P.fire = 99; step(1) }
-  assert.ok(t.hp < h0, 'ink keeps feeding: ' + (h0 - t.hp).toFixed(2));
+  assert.ok(t.hp < h0, 'sticky patch keeps feeding: ' + (h0 - t.hp).toFixed(2));
+});
+
+test('anglerfish: a beam cone 3 platforms wide and a quarter screen long that slows by half and burns hotter over time', () => {
+  const { T, step } = startRun();
+  T.addWeapon('anglerfish', 'shop'); T.st = 'play'; T.G.quota = 1e9; T.equip('anglerfish');
+  T.P.lane = 2; T.P.y = 128; T.P.x = 40;
+  T.en.length = 0;
+  T.mk('bear', 2, 90); T.mk('bear', 1, 110); T.mk('bear', 3, 110); T.mk('bear', 0, 90); T.mk('bear', 2, 250);
+  for (const e of T.en) { e.max = e.hp = 1e6; e.sp = 0 }
+  const [mid, up, down, far2, beyond] = T.en;
+  step(10); const early = 1e6 - mid.hp;
+  for (let i = 0; i < 60 * 3; i++) step(1);
+  assert.ok(mid.hp < 1e6 && up.hp < 1e6 && down.hp < 1e6, 'own platform and the ones above and below are lit');
+  assert.equal(far2.hp, 1e6, 'two platforms up is outside the cone'); assert.equal(beyond.hp, 1e6, 'past a quarter screen is outside');
+  // damage per second ramps while lit
+  const a = mid.hp; step(30); const late = a - mid.hp;
+  assert.ok(late > early * 2, 'burns hotter: ' + early.toFixed(2) + ' -> ' + late.toFixed(2));
+  // half speed in the light
+  const walker = T.en[0]; walker.sp = 40; const x0 = walker.x; step(30); const litMove = x0 - walker.x;
+  T.P.lane = 4; T.P.y = 200; step(20); const x1 = walker.x; step(30); const darkMove = x1 - walker.x;
+  assert.ok(litMove < darkMove * 0.7, 'slower in the light: ' + litMove.toFixed(1) + ' vs ' + darkMove.toFixed(1));
+  assert.equal(walker.lit, 0, 'leaving the light resets the burn');
+});
+
+test('jellyfish: tethers up to 3 nearby animals, stings them steadily and slows them by 75%', () => {
+  const { T, step } = startRun();
+  T.addWeapon('jellyfish', 'shop'); T.st = 'play'; T.G.quota = 1e9; T.equip('jellyfish');
+  T.P.lane = 2; T.P.y = 128; T.P.x = 40;
+  T.en.length = 0;
+  T.mk('bear', 2, 70); T.mk('bear', 1, 80); T.mk('bear', 3, 80); T.mk('bear', 2, 95); T.mk('bear', 0, 60); T.mk('bear', 2, 250);
+  for (const e of T.en) { e.max = e.hp = 1e6; e.sp = 0 }
+  const [a, b, c, d, twoUp, far] = T.en;
+  for (let i = 0; i < 60 * 2; i++) step(1);
+  const hit = T.en.filter(e => e.hp < 1e6);
+  assert.equal(hit.length, 3, 'only 3 tethers at once');
+  assert.ok(a.hp < 1e6 && b.hp < 1e6 && c.hp < 1e6, 'closest three get tethered');
+  assert.equal(d.hp, 1e6, 'fourth waits for a free tentacle');
+  assert.equal(twoUp.hp, 1e6); assert.equal(far.hp, 1e6, 'out of reach stays untouched');
+  // steady damage: same food per second over time
+  const h0 = a.hp; step(60); const s1 = h0 - a.hp; const h1 = a.hp; step(60); const s2 = h1 - a.hp;
+  assert.ok(s1 > 0 && Math.abs(s1 - s2) / s1 < 0.25, 'steady: ' + s1.toFixed(2) + ' vs ' + s2.toFixed(2));
+  // when one goes away the free tentacle grabs the next
+  T.en.splice(T.en.indexOf(b), 1); step(30);
+  assert.ok(d.hp < 1e6, 'fourth gets the freed tentacle');
+  // 75% slow while tethered
+  a.sp = 40; const x0 = a.x; step(30); const stung = x0 - a.x;
+  T.P.lane = 4; T.P.y = 200; T.P.x = 300; step(30); const x1 = a.x; step(30); const free = x1 - a.x;
+  assert.ok(stung < free * 0.4, 'quarter speed when stung: ' + stung.toFixed(1) + ' vs ' + free.toFixed(1));
+});
+
+test('octopus: hugging tendrils grow from 1 to 8 for 8x food, home in on the closest animal and move to the next', () => {
+  const { T, step } = startRun();
+  T.addWeapon('octopus', 'shop'); T.st = 'play'; T.G.quota = 1e9; T.equip('octopus');
+  T.P.lane = 2; T.P.y = 128; T.P.x = 40;
+  T.en.length = 0;
+  T.mk('bear', 2, 90); T.mk('bear', 1, 120); T.mk('bear', 2, 330);
+  for (const e of T.en) { e.max = e.hp = 1e6; e.sp = 0 }
+  const [near, next, far] = T.en;
+  step(20); assert.equal(T.G.oct.n, 1, 'starts with one tendril');
+  const h0 = near.hp; step(6); const early = h0 - near.hp;
+  for (let i = 0; i < 60 * 5; i++) step(1);
+  assert.equal(T.G.oct.n, 8, 'grows to 8 tendrils');
+  const h1 = near.hp; step(6); const late = h1 - near.hp;
+  assert.ok(late > early * 6, '8 tendrils feed about 8x: ' + early.toFixed(3) + ' -> ' + late.toFixed(3));
+  assert.equal(next.hp, 1e6, 'all tendrils hug the closest one'); assert.equal(far.hp, 1e6, 'out of reach');
+  T.en.splice(T.en.indexOf(near), 1); step(20);
+  assert.ok(next.hp < 1e6, 'moves on to the next closest');
+  assert.equal(T.G.oct.n, 8, 'keeps its tendrils when it switches');
+  T.en.length = 0; for (let i = 0; i < 90; i++) step(1);
+  T.mk('bear', 2, 90); T.en[0].max = T.en[0].hp = 1e6; T.en[0].sp = 0; step(3);
+  assert.equal(T.G.oct.n, 1, 'letting go for a second resets to one');
 });

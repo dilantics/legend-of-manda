@@ -165,6 +165,7 @@ const SFX={
   zap:()=>{noise(.06,{vol:.08,f:6000,q:.5,type:'highpass'});tone(900,.05,{type:'square',vol:.04,to:300})},
   hoot:()=>{tone(420,.12,{type:'sine',vol:.12});tone(350,.2,{type:'sine',vol:.12,at:.12})},
   ping:()=>tone(2200,.15,{type:'sine',vol:.06,to:1400}),
+  hum:()=>tone(190,.12,{type:'sine',vol:.025,to:210}),
   cluck:()=>tone(600,.05,{type:'square',vol:.05,to:400}),
   roll:()=>noise(.4,{vol:.08,f:300,to:900,type:'lowpass'}),
   hug:()=>arp([392,523,659],.06,.15,'triangle',.08),
@@ -449,7 +450,7 @@ let S=1; // damage scale while one animal borrows another's attack
 const has=id=>P.items.has(id);
 const owns=id=>P.own.includes(id);
 const CAT_COCOON=20,CAT_FLY=40;
-const INK_FEED=.75,INK_TICK=.25; // octopus ink: food per second (before ammo and rarity bonuses, about 1.6 in play) and how often it ticks
+const INK_FEED=.75,INK_TICK=.25; // dung beetle patch: food per second (before ammo and rarity bonuses, about 1.6 in play) and how often it ticks
 const PHX_MAX=7; // baby phoenix: step k -> k+1 after 50+50k food from its own shots // friends made while holding the caterpillar
 const syn=id=>G.synOn.has(id);
 const cur=()=>P.w;
@@ -500,6 +501,72 @@ function chord(n){
   for(const e of en)if(solid(e))feed(e,n,{k:'misc'});
 }
 
+// ---------- anglerfish: a continuous beam of light in a cone 3 platforms wide and a quarter of the screen long ----------
+// animals in the light move 50% slower and take more food every second they stay in it (up to 6x after 5 s). leaving resets it
+const BEAM_TICK=.1,BEAM_LEN=W/4,BEAM_FOOD=.6,BEAM_RAMP=5;
+// the cone: full length on your platform, starting a little further out on the platforms above and below
+const beamSpan=r=>({x0:P.x+10+(r?BEAM_LEN*.3:0),x1:P.x+10+BEAM_LEN});
+function beam(){
+  P.beamT=.2;
+  for(const e of en){
+    if(!solid(e))continue;const r=e.lane-P.lane;if(Math.abs(r)>1)continue;
+    const sp=beamSpan(r);if(e.x>sp.x1||e.x+e.w<sp.x0)continue;
+    e.beamT=.25;e.lit=Math.min(BEAM_RAMP,(e.lit||0)+BEAM_TICK);
+    feed(e,BEAM_FOOD*(1+e.lit)*BEAM_TICK*S,{k:'shot',col:'#ffe89a'});
+  }
+}
+function drawBeam(){
+  if(!(P.beamT>0)||real(P.w).id!=='anglerfish')return;
+  const fl=.16+.05*Math.sin(blink*30);
+  for(const r of[-1,0,1]){const ln=P.lane+r;if(ln<0||ln>4)continue;const sp=beamSpan(r),y=(r?L[ln]:P.y)-18;
+    c.globalAlpha=r?fl*.8:fl;box(R(sp.x0),y,R(sp.x1-sp.x0),18,'#ffe89a');c.globalAlpha=1;box(R(sp.x0),y+17,R(sp.x1-sp.x0),1,'#fff4c8')}
+  box(R(P.x+10),R(P.y-14),3,3,'#fff8d0'); // the lure
+}
+// ---------- octopus: hugging tendrils. starts with 1, grows one every .5 s spent hugging, up to 8 (8x food) ----------
+// every tendril homes in on the closest animal in reach and slides over to the next one when it is fed or gets away
+const OCTO_TICK=.1,OCTO_MAX=8,OCTO_GROW=.5,OCTO_R=120,OCTO_FOOD=.45,OCTO_TIP=420;
+const octoReach=e=>Math.abs(e.lane-P.lane)<=1&&e.x+e.w>P.x-8&&Math.hypot(e.x+e.w/2-(P.x+4),(e.y-e.h/2)-(P.y-9))<=OCTO_R;
+const octoBase=()=>({x:P.x+6,y:P.y-9});
+function octoTarget(){return en.filter(e=>solid(e)&&octoReach(e)).sort((a,b)=>Math.hypot(a.x+a.w/2-P.x,a.y-P.y)-Math.hypot(b.x+b.w/2-P.x,b.y-P.y))[0]}
+function octo(){
+  const o=G.oct||(G.oct={n:1,grow:0,idle:0,tips:[]});P.octoT=.25;
+  const tg=octoTarget(),b=octoBase();
+  while(o.tips.length<o.n)o.tips.push({x:b.x,y:b.y,e:null});
+  let hugging=0;
+  for(const t of o.tips){
+    if(!t.e||!en.includes(t.e)||!solid(t.e)||!octoReach(t.e)||t.e!==tg)t.e=tg||null;
+    const gx=t.e?t.e.x+t.e.w/2:b.x+10,gy=t.e?t.e.y-t.e.h/2:b.y,dx=gx-t.x,dy=gy-t.y,d=Math.hypot(dx,dy),mv=OCTO_TIP*OCTO_TICK;
+    if(d<=mv){t.x=gx;t.y=gy}else{t.x+=dx/d*mv;t.y+=dy/d*mv}
+    if(t.e&&d<=mv+4){hugging++;feed(t.e,OCTO_FOOD*OCTO_TICK*S,{k:'shot',col:'#ff8fb0'})}
+  }
+  if(hugging){o.idle=0;o.grow+=OCTO_TICK;while(o.grow>=OCTO_GROW&&o.n<OCTO_MAX){o.grow-=OCTO_GROW;o.n++}}
+  else if((o.idle+=OCTO_TICK)>=1){o.n=1;o.grow=0;o.tips.length=1} // let go for a second and the hug starts over
+}
+function drawOcto(){
+  const o=G.oct;if(!(P.octoT>0)||real(P.w).id!=='octopus'||!o)return;
+  const b=octoBase();
+  o.tips.forEach((t,j)=>{for(let i=0;i<=10;i++){const k=i/10,wob=Math.sin(blink*10+i*1.1+j*1.7)*(2+j*.6)*(1-Math.abs(k-.5)*2);
+    box(R(b.x+(t.x-b.x)*k),R(b.y+(t.y-b.y)*k+wob),2,2,i%3?'#ff8fb0':'#ffd0dc')}});
+  txt('x'+o.n,R(P.x+4),R(P.y-30),'#ff8fb0',8,'center');
+}
+// ---------- jellyfish: trailing tentacles latch onto up to 3 animals near Manda and sting them steadily ----------
+// a latched animal moves at a quarter speed (75% slower) and takes food over time until it gets out of reach
+const JELLY_TICK=.2,JELLY_N=3,JELLY_R=80,JELLY_FOOD=1;
+const jellyReach=e=>Math.abs(e.lane-P.lane)<=1&&Math.hypot(e.x+e.w/2-(P.x+4),(e.y-e.h/2)-(P.y-9))<=JELLY_R;
+function jelly(){
+  P.jellyT=.3;
+  G.jel=(G.jel||[]).filter(e=>en.includes(e)&&solid(e)&&jellyReach(e));
+  const free=en.filter(e=>solid(e)&&!G.jel.includes(e)&&jellyReach(e)).sort((a,b)=>Math.abs(a.x-P.x)-Math.abs(b.x-P.x));
+  while(G.jel.length<JELLY_N&&free.length)G.jel.push(free.shift());
+  for(const e of G.jel){e.sting=.3;feed(e,JELLY_FOOD*JELLY_TICK*S,{k:'shot',col:'#d8a8ff'})}
+}
+function drawJelly(){
+  if(!(P.jellyT>0)||real(P.w).id!=='jellyfish'||!G.jel)return;
+  const x0=P.x+6,y0=P.y-10;
+  for(const e of G.jel){if(!solid(e))continue;const x1=e.x+e.w/2,y1=e.y-e.h/2;
+    for(let i=0;i<=12;i++){const k=i/12,wob=Math.sin(blink*12+i*1.3)*3*(1-Math.abs(k-.5)*2);box(R(x0+(x1-x0)*k),R(y0+(y1-y0)*k+wob),2,2,i%2?'#d8a8ff':'#f4e0ff')}}
+  c.globalAlpha=.1;disc(R(P.x+4),R(P.y-9),JELLY_R,'#d8a8ff');c.globalAlpha=1;
+}
 // ---------- animal weapons ----------
 // grp: ranged / melee / odd. rar: 0 common, 1 uncommon, 2 rare, 3 epic, 4 legendary. cd: seconds between automatic attacks
 const WEAPONS=[
@@ -517,7 +584,7 @@ const WEAPONS=[
   {id:'pufferfish',name:'PUFFERFISH',grp:'ranged',rar:1,col:'#ffe07a',cd:.9,snd:'bloop',desc:'BUBBLE BURSTS INTO SPINES',fire(){shot({dmg:1,vx:120,w:6,h:6,life:1,puff:1,special:1,col:this.col})}},
   {id:'hive',name:'HONEYBEE HIVE',grp:'ranged',rar:2,col:'#ffd84a',cd:.3,snd:'buzz',desc:'HOMING BEES',fire(){shot({dmg:.4,vx:160,home:1,w:3,h:3,col:this.col,bee:1})}},
   {id:'hummingbird',name:'HUMMINGBIRD',grp:'ranged',rar:1,col:'#ff7fd0',cd:()=>.2-.14*Math.min(1,G.stay/3),snd:'chirp',desc:'FASTER THE LONGER YOU STAY',fire(){shot({dmg:.3,vx:400,w:3,h:1,col:this.col})}},
-  {id:'octopus',name:'OCTOPUS',grp:'ranged',rar:1,col:'#b06ad8',cd:.8,snd:'bloop',desc:'HOMING INK LOB - PUDDLE FEEDS',fire(){
+  {id:'dungbeetle',name:'DUNG BEETLE',grp:'ranged',rar:1,col:'#a0703a',cd:.8,snd:'bloop',desc:'HOMING DUNG BALL - STICKY PATCH FEEDS',fire(){
     G.octo=-(G.octo||1);let tl=P.lane+G.octo;if(tl<0||tl>4)tl=P.lane-G.octo;
     // homing lob: aims where the nearest animal ahead on that platform will be when it lands; empty platform: 90 px ahead
     const tg=en.filter(e=>solid(e)&&e.lane===tl&&e.x+e.w>P.x+16&&e.x<W).sort((a,b)=>a.x-b.x)[0],T=.45;
@@ -540,6 +607,9 @@ const WEAPONS=[
   {id:'bat',name:'BAT',grp:'ranged',rar:3,col:'#8a7aa8',cd:.7,snd:'ping',desc:'RING HITS ALL 5 LANES',fire(){
     // sonar: the ring sweeps forward from Manda to the edge of the screen, feeding every animal it passes on all 5 platforms, once each
     fx.push({k:'ring',x:P.x+10,tx:W+10,t:.45,dur:.45,hit:new Set(),dmg:.6*S})}},
+  {id:'octopus',name:'OCTOPUS',grp:'ranged',rar:2,col:'#ff8fb0',cd:OCTO_TICK,snd:'hum',desc:'LOVES HUGS',fire(){octo()}},
+  {id:'anglerfish',name:'ANGLERFISH',grp:'ranged',rar:3,col:'#ffe89a',cd:BEAM_TICK,snd:'hum',desc:'LIGHT BEAM - SLOWS, BURNS HOTTER',fire(){beam()}},
+  {id:'jellyfish',name:'JELLYFISH',grp:'ranged',rar:2,col:'#d8a8ff',cd:JELLY_TICK,snd:'zap',desc:'STINGING TETHERS - 3 AT ONCE, SLOW 75%',fire(){jelly()}},
   {id:'pelican',name:'PELICAN',grp:'ranged',rar:2,col:'#f0e0c0',cd:.3,snd:'bloop',desc:'SWALLOWS SPIT, SPITS BACK',fire(){shot({dmg:.5,col:this.col})},
     tick(){for(const b of eb)if(!b.dead&&Math.abs(b.x-P.x)<40&&Math.abs(b.y-(P.y-9))<20){b.dead=1;shot({dmg:1.5,col:C.spit,w:5,h:3});sfx('bloop')}}},
   // melee
@@ -914,7 +984,7 @@ function boardTap(gx,gy){
 // version-safe: anything a later update removed is dropped on load; if the run can't be rebuilt, the save is cleared.
 const SAVE_V=1;
 const P_SAVE=['hp','max','shield','w','starter','own','items','list','act','actC','ammo','coins','rapidMax','prevW','fol'];
-const G_SKIP=new Set(['msgs','synPop','synOn','dog','lands','lastTap','banner','bossT','nextT','shopT','endT','phase','st','kills','metro','lastHop','holdT','still','stay','glass','acorn','hitStage','sheetCd','songCd','dashCd','folT','forceBoss','quota','rapidAt']);
+const G_SKIP=new Set(['msgs','synPop','synOn','dog','lands','lastTap','banner','bossT','nextT','shopT','endT','phase','st','kills','metro','lastHop','holdT','still','stay','glass','acorn','hitStage','sheetCd','songCd','dashCd','folT','forceBoss','quota','rapidAt','jel','oct']);
 const enc=v=>v instanceof Set?{__set:[...v]}:v;
 const dec=v=>v&&typeof v==='object'&&Array.isArray(v.__set)?new Set(v.__set):v;
 let titleNote='',titleNoteT=0;
@@ -1128,6 +1198,8 @@ function updFoe(e,dt){
   }
   for(const p of puddles)if(p.lane===e.lane&&e.x<p.x+p.w&&e.x+e.w>p.x)e.slow=Math.max(e.slow,.1);
   if(e.slow>0)e.slow-=dt;
+  if(e.beamT>0){e.beamT-=dt;if(e.beamT<=0)e.lit=0}
+  if(e.sting>0)e.sting-=dt; // latched by the jellyfish // out of the anglerfish light: the burn starts over
   if(e.d.boss){e.stun=0;e.sleep=0;e.frozen=0} // bosses shrug off stuns, freezes and sleep
   if(e.sleep>0)e.sleep-=dt;
   if(e.stun>0){e.stun-=dt;if(e.stun<=0)e.frozen=0;return}
@@ -1223,7 +1295,9 @@ function updFoe(e,dt){
       if(e.hp<e.max/2){e.stop-=dt;if(e.stop<=0){e.stop=3;slams.push({lane:Math.floor(rng()*5),t:1,on:0,col:'#ff6a3a'})}}
       break;
   }
-  if(e.slow>0&&e.x<x0)e.x=x0+(e.x-x0)*.6;
+  if(e.sting>0&&!e.d.boss&&e.x<x0)e.x=x0+(e.x-x0)*.25; // jellyfish sting: quarter speed
+  else if(e.beamT>0&&!e.d.boss&&e.x<x0)e.x=x0+(e.x-x0)*.5; // in the anglerfish light: half speed
+  else if(e.slow>0&&e.x<x0)e.x=x0+(e.x-x0)*.6;
 }
 
 // ---------- player ----------
@@ -2097,8 +2171,12 @@ function upd(dt){
     S=k0;
     if(finite(P.w)&&P.ammo[P.w]<=0)clipEmpty(P.w);
     if(payCoin)P.coins=Math.max(0,P.coins-1); // the golden eagle pistol spends a coin per shot
-    if(has('extra')&&real(P.w).grp!=='melee'&&!['bat','eel','chicken','octopus'].includes(real(P.w).id))shot({dmg:.5,col:real(P.w).col});
+    if(has('extra')&&real(P.w).grp!=='melee'&&!['bat','eel','chicken','dungbeetle','octopus','anglerfish','jellyfish'].includes(real(P.w).id))shot({dmg:.5,col:real(P.w).col});
   }
+  if(P.beamT>0)P.beamT-=dt;
+  if(P.jellyT>0)P.jellyT-=dt;
+  if(P.octoT>0)P.octoT-=dt;
+  else if(G.oct&&(G.oct.idle+=dt)>=1){G.oct.n=1;G.oct.grow=0;G.oct.tips.length=1} // not hugging for a second (nothing to hug, holding fire or another animal out): start over
   for(const m of P.mfx)m.t-=dt;P.mfx=P.mfx.filter(m=>m.t>0);
   for(const t of tracers)t.t-=dt;tracers=tracers.filter(t=>t.t>0);
   // followers from the herding whistle
@@ -2122,8 +2200,8 @@ function upd(dt){
   for(const p of pk)p.x-=spd*dt;
   for(const s of snacks){if(s.drop>0)s.drop=Math.max(0,s.drop-dt);if(!s.fixed)s.x-=spd*dt}
   for(const p of puddles){p.x-=spd*dt;p.t-=dt;
-    // octopus ink feeds whatever stands in it, a little every quarter second
-    if(p.feed&&(p.tk-=dt)<=0){p.tk+=INK_TICK;for(const e of en)if(solid(e)&&e.lane===p.lane&&e.x<p.x+p.w&&e.x+e.w>p.x)feed(e,p.feed*INK_TICK,{k:'misc',col:'#b06ad8'})}}
+    // dung beetle patches feed whatever stands in them, a little every quarter second
+    if(p.feed&&(p.tk-=dt)<=0){p.tk+=INK_TICK;for(const e of en)if(solid(e)&&e.lane===p.lane&&e.x<p.x+p.w&&e.x+e.w>p.x)feed(e,p.feed*INK_TICK,{k:'misc',col:'#a0703a'})}}
   for(const k of cn){
     k.t+=dt;
     if(k.vy!=null){k.y+=k.vy*dt;k.vy+=200*dt;const fl=L[laneAt(k.y+10)]-10;if(k.vy>0&&k.y>=fl){k.y=fl;k.vy=null}}
@@ -2326,7 +2404,7 @@ function drawWorld(){
     box(0,y+4,W,2,T.shadow);
   }
   box(0,L[4]+4,W,H-L[4],T.shadow);
-  for(const p of puddles){c.globalAlpha=.6*Math.min(1,p.t);box(R(p.x),L[p.lane]-2,p.w,2,'#5a2a8a');c.globalAlpha=1}
+  for(const p of puddles){c.globalAlpha=.6*Math.min(1,p.t);box(R(p.x),L[p.lane]-2,p.w,2,'#5a3a1a');c.globalAlpha=1}
   for(const h of hz){c.globalAlpha=.45*Math.min(1,h.t);box(R(h.x),h.y-10,14,9,C.stink);box(R(h.x)+3,h.y-13,8,3,C.stink);c.globalAlpha=1}
   for(const s of snacks){const y=L[s.lane]-R((s.drop||0)/.35*30);box(R(s.x),y-5,5,4,'#e8a860');box(R(s.x)+1,y-6,3,1,'#f0d090')}
   for(const m of mines){const y=L[m.lane]-6;box(R(m.x),y,5,6,'#fff4e0');if(m.t<1&&Math.floor(blink*8)%2)box(R(m.x)+2,y+1,1,3,'#c8a060')}
@@ -2372,7 +2450,7 @@ function drawWorld(){
   crownPals().forEach((b,i)=>{const x=R(P.x-2+i*8),y=R(P.y-36-(i%2)*3);box(x,y,6,5,CROWN[b].col);box(x+1,y+1,1,1,C.dark);box(x,y-2,1,2,C.gold);box(x+2,y-3,2,3,C.gold);box(x+5,y-2,1,2,C.gold)});
   if(has('bodyguard')){const x=R(P.x+15),y=R(P.y);box(x,y-7,7,5,'#4f9a5a');box(x+6,y-6,2,2,'#b6d77a')}
   if(show)drawGirl(R(P.x),R(P.y));
-  drawMelee(R(P.x),R(P.y));
+  drawBeam();drawJelly();drawOcto();drawMelee(R(P.x),R(P.y));
   for(const p of pt)box(R(p.x),R(p.y),2,2,p.col);
   // owl scout: mark the next animal's platform
   if(has('owlscout')&&G.phase==='fight'&&spawnT<.8&&Math.floor(blink*6)%2){const y=L[G.nextLane]-10;box(W-6,y,4,6,C.gold);box(W-8,y+2,2,2,C.gold)}
