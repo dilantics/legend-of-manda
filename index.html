@@ -523,9 +523,9 @@ function drawBeam(){
   box(R(P.x+10),R(P.y-14),3,3,'#fff8d0'); // the lure
 }
 // ---------- octopus: hugging tendrils. starts with 1, grows one every .5 s spent hugging, up to 8 (8x food) ----------
-// every tendril homes in on the closest animal in reach and slides over to the next one when it is fed or gets away
+// every tendril homes in on the closest animal on screen and slides over to the next one when it is fed or gets away
 const OCTO_TICK=.1,OCTO_MAX=8,OCTO_GROW=.5,OCTO_R=120,OCTO_FOOD=.45,OCTO_TIP=420;
-const octoReach=e=>Math.abs(e.lane-P.lane)<=1&&e.x+e.w>P.x-8&&Math.hypot(e.x+e.w/2-(P.x+4),(e.y-e.h/2)-(P.y-9))<=OCTO_R;
+const octoReach=e=>e.x<W&&e.x+e.w>0; // infinite range: anything on screen, any platform
 const octoBase=()=>({x:P.x+6,y:P.y-9});
 function octoTarget(){return en.filter(e=>solid(e)&&octoReach(e)).sort((a,b)=>Math.hypot(a.x+a.w/2-P.x,a.y-P.y)-Math.hypot(b.x+b.w/2-P.x,b.y-P.y))[0]}
 function octo(){
@@ -613,7 +613,7 @@ const WEAPONS=[
   {id:'pelican',name:'PELICAN',grp:'ranged',rar:2,col:'#f0e0c0',cd:.3,snd:'bloop',desc:'SWALLOWS SPIT, SPITS BACK',fire(){shot({dmg:.5,col:this.col})},
     tick(){for(const b of eb)if(!b.dead&&Math.abs(b.x-P.x)<40&&Math.abs(b.y-(P.y-9))<20){b.dead=1;shot({dmg:1.5,col:C.spit,w:5,h:3});sfx('bloop')}}},
   // melee
-  {id:'frog',name:'FRÖG',grp:'melee',rar:0,col:'#7ee05a',cd:.45,snd:'thwip',desc:'TONGUE LASH - STRONG, LONG',fire(){melee({reach:36,h:6,dmg:4,style:'stab',fx:'#ff7fa8',dx:13})}},
+  {id:'frog',name:'FRÖG',grp:'melee',rar:0,start:1,col:'#7ee05a',cd:.45,snd:'thwip',desc:'TONGUE LASH - STRONG, LONG',fire(){melee({reach:36,h:6,dmg:4,style:'stab',fx:'#ff7fa8',dx:13})}},
   {id:'crab',name:'CRAB',grp:'melee',rar:0,col:'#ff6a4a',cd:.35,snd:'snip',desc:'PINCERS - TWO LANES',fire(){G.crab=-(G.crab||1);melee({reach:18,h:12,dmg:2.5,lanes:[0,G.crab],style:'swipe'})}},
   {id:'goose',name:'GOOSE',grp:'melee',rar:1,col:'#f4f4f4',cd:.8,snd:'honk',desc:'HONK - STUNS',fire(){melee({reach:40,h:20,dmg:1,stun:1.2,style:'cone'})}},
   {id:'rhino',name:'RHINO BEETLE',grp:'melee',rar:1,col:'#4a5a8a',cd:.45,snd:'thud',desc:'HORN TOSS - KNOCKBACK',fire(){
@@ -2032,7 +2032,8 @@ function shopBuy(i){
 function beginStage(){
   G.stage++;G.kills=0;G.quota=12+6*(G.stage-1);G.phase='fight';G.st=0;G.banner=2.5;G.bossT=0;G.nextT=0;G.rapidAt=Math.floor(G.quota*rnd(.3,.7));
   G.acorn=0;G.hitStage=0;G.anyHit=0;G.stageFood=0;G.bclip=0;G.howls=0;
-  if(has('max30102'))P.shield++; // a shield every stageG.glass={bites:0,broken:0};G.hermit=pick(WEAPONS.filter(w=>w.grp!=='odd'&&!w.start)).id;
+  if(has('max30102'))P.shield++; // a shield every stage
+  G.glass={bites:0,broken:0};G.hermit=pick(WEAPONS.filter(w=>w.grp!=='odd'&&!w.start)).id;
   chest=null;slot=null;shop=null;swap=null;spawnT=1.5;pk=[];cn=[];mines=[];snacks=[];puddles=[];allies=[];P.inv=1;P.hug=null;st='play';
   P.fol=[]; // whistle followers leave at the end of each stage
   if(owns('hermit'))say('HERMIT CRAB','NEW SHELL: '+WD[G.hermit].name,WD.hermit.col);
@@ -2509,7 +2510,7 @@ function draw(){
     else if(G.phase==='reward'&&on)txt(G.bossT>0?(G.rush?'BOSS INCOMING!':G.bossStage?'STAGE '+G.stage+' - BOSS INCOMING':'STAGE CLEAR! BOSS INCOMING'):G.nextT>0?'BOSS BEFRIENDED!':chest?(chest.boss?'BOSS BEFRIENDED! GRAB THE CHEST':'STAGE CLEAR! GRAB THE CHEST'):'STAGE CLEAR! SHOP AHEAD',W/2,62,chest||G.nextT>0?C.gold:C.hp,8,'center');
     const bs=en.find(e=>e.d.boss&&!e.fed);
     if(bs){box(W/2-100,26,200,6,C.dark);box(W/2-99,27,R(198*Math.min(1,(bs.max-bs.hp)/bs.max)),4,C.gold);txt(bs.d.name,W/2,34,C.hp,8,'center')}
-    if(touchUI())drawTouch();
+    if(touchUI())drawTouch();else drawButtons(1);
     if(G.msgs.length&&!dropped.length){const m=G.msgs[0];box(0,24,W,m.b?24:14,'rgba(14,12,24,.85)');txt(m.a,W/2,27,m.col,8,'center');if(m.b)txt(m.b,W/2,38,C.ink,8,'center')}
     if(ceaseFire()&&Math.floor(blink*3)%2)txt('HOLD',R(P.x+4),R(P.y-30),C.hp,8,'center');
     if(G.dev)drawDevBtns(); // on top of messages so they can always be tapped
@@ -2912,8 +2913,12 @@ function drawTouch(){
   if(OPT.controls==='joystick'){const s=TC.stick,bx=s?s.bx:o.stick.x,by=s?s.by:o.stick.y;ring(bx,by,o.stick.r,'#fff',2);disc(bx+(s?s.kx:0),by+(s?s.ky:0),o.stick.r*.45,'#fff')}
   else if(OPT.controls==='dpad'){const d=o.dpad,a=d.a,dir=TC.dpad&&TC.dpad.dir;box(R(d.x-a/2),R(d.y-a/2),R(a),R(a),'#fff');for(const[k,ox,oy]of[['u',0,-1],['d',0,1],['l',-1,0],['r',1,0]])box(R(d.x+ox*a-a/2),R(d.y+oy*a-a/2),R(a),R(a),dir===k?C.me:'#fff')}
   else if(OPT.controls==='swipe'){box(R(OPT.lefty?W*.55:W*.45),40,1,H-56,'#fff');txt('SWIPE',OPT.lefty?W-8:8,H-14,'#fff',8,OPT.lefty?'right':'left')}
+  drawButtons(0);
+}
+// animal button (opens the wheel), hold fire and active item button, bottom right. keyboard players see the keys under them
+function drawButtons(kb){
+  const o=layout();
   c.globalAlpha=.7;
-  // animal button (opens the wheel) and active item button
   const w=WD[P.w],ww=o.wb,ab=o.ab;
   disc(ww.x,ww.y,ww.r,C.panel);ring(ww.x,ww.y,ww.r,w.col,2);box(R(ww.x-ww.r*.45),R(ww.y-ww.r*.45),R(ww.r*.9),R(ww.r*.9),w.col);
   txt(w.name[0],ww.x,ww.y-4,C.dark,8,'center');
@@ -2924,6 +2929,7 @@ function drawTouch(){
   disc(ab.x,ab.y,ab.r,C.panel);
   if(P.act){const a=AD[P.act],k=Math.min(1,P.actC/a.charge);c.fillStyle=a.col;c.beginPath();c.moveTo(ab.x,ab.y);c.arc(ab.x,ab.y,ab.r-3,-Math.PI/2,-Math.PI/2+k*Math.PI*2);c.fill();ring(ab.x,ab.y,ab.r,k>=1?C.gold:C.dim,k>=1&&Math.floor(blink*3)%2?3:2);txt(a.name[0],ab.x,ab.y-4,'#fff',8,'center')}
   else{ring(ab.x,ab.y,ab.r,C.dim,2);txt('-',ab.x,ab.y-4,C.dim,8,'center')}
+  if(kb){c.globalAlpha=.8;txt('TAB',ww.x,ww.y+ww.r+1,C.dim,8,'center');txt('SPACE',ab.x,ab.y-ab.r-10,C.dim,8,'center');txt('R',hf.x-hf.r-6,hf.y-4,C.dim,8,'center')}
   c.globalAlpha=1;
 }
 // ---------- pause menu: resume / settings / quit, then everything you carry; the bar at the bottom says what the picked one does ----------
@@ -3319,11 +3325,12 @@ cv.addEventListener('pointerdown',e=>{
   if(st!=='play'){tapMenu(gx,gy);return}
   if(G.dev){const ib=b=>gx>=b.x-2&&gx<=b.x+b.w+2&&gy>=b.y-2&&gy<=b.y+b.h+2;if(ib(DEV_BTN.give)){openDev('dev');return}if(ib(DEV_BTN.boss)){openDev('devboss');return}}
   if(gy<24){if(gx<100)togglePause();else if(gx<120)useActive();else if(gx<300)openWheel();return}
-  if(touchUI()){
-    const o=layout();
+  {const o=layout();
     if(near(gx,gy,o.hf,o.hf.r+4)){toggleHoldFire();vib(10);return}
     if(near(gx,gy,o.wb,o.wb.r+5)){openWheel();vib(10);return}
-    if(near(gx,gy,o.ab,o.ab.r+5)){useActive();vib(10);return}
+    if(near(gx,gy,o.ab,o.ab.r+5)){useActive();vib(10);return}}
+  if(touchUI()){
+    const o=layout();
     if(OPT.controls==='joystick'&&leftZone(gx)){TC.stick={bx:gx,by:gy,kx:0,ky:0};touchPtrs.set(e.pointerId,'stick');cap(e);return}
     if(OPT.controls==='dpad'&&near(gx,gy,o.dpad,o.dpad.a*2.6)){TC.dpad={dir:null};touchPtrs.set(e.pointerId,'dpad');dpadUpdate(gx,gy);cap(e);return}
     if(OPT.controls==='swipe'&&leftZone(gx)){TC.swipe={lx:gx,hy:gy};touchPtrs.set(e.pointerId,'swipe');cap(e);return}

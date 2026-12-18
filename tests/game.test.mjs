@@ -1516,11 +1516,13 @@ test('octopus: hugging tendrils grow from 1 to 8 for 8x food, home in on the clo
   assert.equal(T.G.oct.n, 8, 'grows to 8 tendrils');
   const h1 = near.hp; step(6); const late = h1 - near.hp;
   assert.ok(late > early * 6, '8 tendrils feed about 8x: ' + early.toFixed(3) + ' -> ' + late.toFixed(3));
-  assert.equal(next.hp, 1e6, 'all tendrils hug the closest one'); assert.equal(far.hp, 1e6, 'out of reach');
+  assert.equal(next.hp, 1e6, 'all tendrils hug the closest one'); assert.equal(far.hp, 1e6, 'only the closest');
+  T.mk('bear', 0, 340); const top = T.en[T.en.length - 1]; top.max = top.hp = 1e6; top.sp = 0;
   T.en.splice(T.en.indexOf(near), 1); step(20);
   assert.ok(next.hp < 1e6, 'moves on to the next closest');
   assert.equal(T.G.oct.n, 8, 'keeps its tendrils when it switches');
-  T.en.length = 0; for (let i = 0; i < 90; i++) step(1);
+  T.en.length = 0; T.mk('bear', 0, 340); T.mk('bear', 4, 20); const reach = T.en; for (const e of reach) { e.max = e.hp = 1e6; e.sp = 0 } step(60);
+  assert.ok(reach[1].hp < 1e6, 'infinite range: reaches far platforms'); for (let i = 0; i < 90; i++) { T.en.length = 0; step(1) }
   T.mk('bear', 2, 90); T.en[0].max = T.en[0].hp = 1e6; T.en[0].sp = 0; step(3);
   assert.equal(T.G.oct.n, 1, 'letting go for a second resets to one');
 });
@@ -1534,4 +1536,23 @@ test('hold fire: a small touch button sits just above the animal button and togg
   tap(o.hf.x, o.hf.y); assert.equal(T.holdFire, 1, 'tap holds fire'); assert.equal(T.st, 'play', 'does not open the wheel');
   tap(o.hf.x, o.hf.y); assert.equal(T.holdFire, 0, 'tap again fires again');
   tap(o.wb.x, o.wb.y); assert.equal(T.st, 'wheel', 'animal button still opens the wheel');
+});
+
+test('starters: Piper, Dex and Frog are their own class and never show up in chests or the shop', () => {
+  const { T } = startRun();
+  for (const id of ['piper', 'dex', 'frog']) assert.ok(T.WEAPONS.find(w => w.id === id).start, id + ' is a starter');
+  T.P.own = ['piper']; T.P.w = 'piper';
+  const seen = new Set();
+  for (let i = 0; i < 3000; i++) { const r = T.rollWeapon([1, 1, 1, 1, 1]); if (r.type === 'weapon') seen.add(r.id) }
+  for (const id of ['piper', 'dex', 'frog']) assert.ok(!seen.has(id), id + ' never rolled');
+  assert.ok(seen.size > 10, 'other animals still roll');
+});
+
+test('laptop: the animal, hold fire and active item buttons show and click in the bottom right without touch controls', () => {
+  const { T, step, tap } = startRun();
+  T.OPT.touch = 'off'; step(2);
+  const o = T.layout();
+  assert.ok(o.wb.x > 300 && o.wb.y > 150, 'bottom right');
+  tap(o.hf.x, o.hf.y); assert.equal(T.holdFire, 1, 'click holds fire'); tap(o.hf.x, o.hf.y); assert.equal(T.holdFire, 0);
+  tap(o.wb.x, o.wb.y); assert.equal(T.st, 'wheel', 'click opens the wheel');
 });
