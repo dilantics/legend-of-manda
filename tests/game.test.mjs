@@ -1727,3 +1727,62 @@ test('sound: base music and effects volume are about 35% louder than before, und
   const { T } = boot();
   assert.ok(Math.abs(T.SFX_BASE / .72 - 1.35) < .02 && Math.abs(T.MUS_BASE / .093 - 1.35) < .02);
 });
+
+test("sprite art: every animal has a 16x10 held sprite and a 16x16 icon, every sprite's rows fit and use its palette", () => {
+  const { T } = boot();
+  for (const w of T.WEAPONS) {
+    assert.ok(T.SPR[w.id], w.id + ' held sprite');
+    assert.ok(T.SPR[w.id + '_icon'], w.id + ' icon');
+  }
+  for (const [id, s] of Object.entries(T.SPR)) {
+    assert.equal(s.r.length, id.endsWith('_icon') ? 16 : 10, id + ' height');
+    for (const row of s.r) {
+      assert.equal(row.length, 16, id + ' width');
+      for (const ch of row) if (ch !== '.') assert.ok(s.p[ch], id + ' colour ' + ch);
+    }
+  }
+  // items: their own icon, or a borrowed placeholder; the rest keep the old square
+  const all = [...T.ITEMS, ...T.ACTIVES];
+  assert.equal(all.filter(i => T.iconOf(i.id)).length, all.length, 'every item has an icon: 62 own + 8 borrowed');
+  for (const [id, to] of Object.entries(T.SPR_ALIAS)) assert.ok(all.some(i => i.id === id) && T.SPR[to + '_icon'], id);
+});
+
+test('sprite art: the held animal, collection icon and wheel slot draw the art, and animals without art keep their blocks', () => {
+  const { T, key, step } = boot();
+  step(2); for (const k of ['s', 's', 's', 's', 's', 's', 'Enter']) key(k);
+  const rects = []; const ctx = T.c; const old = ctx.fillRect;
+  ctx.fillRect = (x, y, w, h) => rects.push([x, y, w, h, ctx.fillStyle]);
+  const s = T.SPR.piper, piperRects = s.r.reduce((n, r) => n + (r.match(/([^.])\1*/g) || []).length, 0);
+  T.equip('piper'); rects.length = 0; T.drawGirl(100, 150);
+  assert.ok(rects.some(r => r[4] === s.p.d), 'piper is drawn in its own colours');
+  assert.ok(rects.length >= piperRects, 'one rect per run of pixels');
+  assert.ok(rects.every(r => r[0] >= 99 && r[0] < 119 && r[1] >= 131), 'held in the 16x10 frame in front of Manda');
+  rects.length = 0; T.collIcon(10, 10, T.ITEMS.find(i => i.id === 'honey'), 'i', true);
+  assert.ok(rects.some(r => r[4] === T.SPR.honey_icon.p[Object.keys(T.SPR.honey_icon.p)[0]]), 'item icon drawn');
+  // an item with no art keeps the coloured square and letter
+  const bare = T.ITEMS.find(i => !T.iconOf(i.id));
+  if (bare) { rects.length = 0; T.collIcon(10, 10, bare, 'i', true); assert.ok(rects.some(r => r[2] === 12 && r[3] === 12), 'old square for ' + bare.id) }
+  rects.length = 0; T.drawSlotTok(100, 100, 'frog', 0, false);
+  assert.ok(rects.some(r => r[4] === T.SPR.frog_icon.p.g), 'wheel slot shows the frog icon');
+  ctx.fillRect = old;
+});
+
+test('banners at the top stay 2 s; alpha howl only 1 s', () => {
+  const { T, step } = startRun();
+  T.G.msgs.length = 0; T.say('SHIELD BROKE', 'NO SHIELDS LEFT');
+  assert.equal(T.G.msgs[0].t, 2);
+  for (let i = 0; i < 60 * 2 + 5; i++) step(1);
+  assert.equal(T.G.msgs.length, 0, 'gone after 2 s');
+  assert.match(html, /say\('ALPHA HOWL','EVERYONE GETS A BITE',C\.gold,1\)/);
+});
+
+test('endless: every 5 stages past the ending, animals get 30% more food to feed and 8% faster; normal runs unchanged', () => {
+  const { T } = startRun();
+  const avg = (st, endless) => { T.G.stage = st; T.G.endless = endless; T.en.length = 0; let hp = 0, sp = 0; for (let i = 0; i < 200; i++) { T.mk('bear', 2, 300); } for (const e of T.en) { hp += e.max; sp += e.sp } return { hp: hp / 200, sp: sp / 200 } };
+  const normal = avg(26, 0), t1 = avg(26, 1), t3 = avg(36, 1), t3n = avg(36, 0);
+  T.G.endless = 1; T.G.stage = 36; assert.equal(T.endlessTier(), 3, 'stage 36 is the third step');
+  assert.ok(t1.hp / normal.hp > 1.2 && t1.hp / normal.hp < 1.4, 'tier 1 hp x1.3: ' + (t1.hp / normal.hp).toFixed(2));
+  assert.ok(t3.hp / t3n.hp > 2 && t3.hp / t3n.hp < 2.4, 'tier 3 hp x2.2: ' + (t3.hp / t3n.hp).toFixed(2));
+  assert.ok(t3.sp / t3n.sp > 1.15 && t3.sp / t3n.sp < 1.4, 'tier 3 faster: ' + (t3.sp / t3n.sp).toFixed(2));
+  T.G.endless = 0; T.G.stage = 20; assert.equal(T.endlessTier(), 0, 'normal runs untouched');
+});

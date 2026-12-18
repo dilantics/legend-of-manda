@@ -856,7 +856,8 @@ const ASC_ALL=true; // testing: every level is open. set false to make each win 
 const ascOpen=()=>{if(ASC_ALL)return 10;try{return clamp(+localStorage.getItem('fl-asc')||0,0,10)}catch(e){return 0}};
 function unlockAsc(n){try{if(n>(+localStorage.getItem('fl-asc')||0))localStorage.setItem('fl-asc',String(Math.min(10,n)))}catch(e){}}
 const asc=n=>G&&G.asc>=n;
-function say(a,b,col){G.msgs.push({a,b:b||'',col:col||C.love,t:3})}
+const MSG_T=2; // every banner at the top stays 2 s (pass a shorter time for quick ones)
+function say(a,b,col,t){G.msgs.push({a,b:b||'',col:col||C.love,t:t||MSG_T})}
 
 // ---------- run setup / reset ----------
 function newSetup(){
@@ -1070,10 +1071,14 @@ function startRun(){
 let spawnT=1.5;
 
 // ---------- hungry wild animals ----------
+// endless only: every 5 stages past the ending, animals need 30% more food (compounding) and move 8% faster (up to 2x)
+const ENDLESS_HP=1.3,ENDLESS_SP=1.08,ENDLESS_SP_MAX=2;
+const endlessTier=()=>G&&G.endless?Math.max(0,Math.floor((G.stage-26)/5)+1):0;
+const endlessHp=()=>Math.pow(ENDLESS_HP,endlessTier()),endlessSp=()=>Math.min(ENDLESS_SP_MAX,Math.pow(ENDLESS_SP,endlessTier()));
 function mk(type,lane,x){
   const d=FOES[type],s=G.stage;
-  const hp=Math.ceil((d.hp+(d.hp>=2?Math.floor((s-1)/3):0)+(has('junk')?1:0))*(asc(AL.food)&&!d.boss?1.25:1));
-  en.push({type,d,lane,base:lane,from:lane,to:lane,jt:1,x,y:L[lane],w:d.w,h:d.h,hp,max:hp,sp:rnd(...d.sp)*(1+(s-1)*.07)*(asc(AL.speed)&&!d.boss?1.2:1),
+  const hp=Math.ceil((d.hp+(d.hp>=2?Math.floor((s-1)/3):0)+(has('junk')?1:0))*(asc(AL.food)&&!d.boss?1.25:1)*endlessHp());
+  en.push({type,d,lane,base:lane,from:lane,to:lane,jt:1,x,y:L[lane],w:d.w,h:d.h,hp,max:hp,sp:rnd(...d.sp)*(1+(s-1)*.07)*(asc(AL.speed)&&!d.boss?1.2:1)*endlessSp(),
     flash:0,t:rnd(0,3),fed:0,ph:0,cd:1,wind:0,stop:rnd(285,330),life:7,leave:0,hop:0,switchX:rnd(120,260),popX:rnd(140,250),up:0,sw:0,hide:0,
     slow:0,stun:0,sleep:0,dot:[],bit:0,shoved:0,angry:0});
   if(!G.seen.has(type)){G.seen.add(type);say('NEW: '+d.name,d.tip);sfx('newfoe')}
@@ -1207,7 +1212,7 @@ function befriend(e,credit){
   if(has('whistle')){const per=10;if(Math.floor(G.friends/per)>Math.floor((G.friends-n)/per)){P.fol.push({col:e.d.col});sfx('quack')}}
   G.kills+=n;
   if(has('alpha')&&!G.howling&&Math.floor(G.kills/10)>(G.howls||0)){
-    G.howls=Math.floor(G.kills/10);G.howling=1;sfx('howl');say('ALPHA HOWL','EVERYONE GETS A BITE',C.gold);shake=Math.max(shake,.15);
+    G.howls=Math.floor(G.kills/10);G.howling=1;sfx('howl');say('ALPHA HOWL','EVERYONE GETS A BITE',C.gold,1);shake=Math.max(shake,.15);
     for(const a of en.slice())if(solid(a)&&!a.d.boss&&a.x<W)feed(a,a.max*.25,{k:'misc'});
     G.howling=0;
   }
@@ -1533,7 +1538,7 @@ function clearStage(){
 const BOSS_POOL=['eagle','lion','coyote','gator','queenbee'];
 const BOSS_ORDER=BOSS_POOL;
 // boss food: about as long as an average stage; full-design bosses weigh 1, the older ones a bit less; grows each boss
-const bossHP=(d)=>R(160*(1+.5*(G.lap-1))*(d.big?1:.75)*(has('junk')?1.2:1));
+const bossHP=(d)=>R(160*(1+.5*(G.lap-1))*(d.big?1:.75)*(has('junk')?1.2:1)*endlessHp());
 function spawnBoss(force){
   G.phase='boss';if(G.rush){G.stageFood=0;G.bclip=0} // each boss rush fight counts as a stage
   const left=BOSS_POOL.filter(b=>!G.fought.includes(b)),id=force||pick(left.length?left:BOSS_POOL),d=FOES[id];
@@ -3746,7 +3751,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&st==='play
 
 newSetup();reset();
 // test hook: the automated tests (tests/game.test.mjs) set __MANDA_TEST__ to drive the game without a screen
-if(globalThis.__MANDA_TEST__)globalThis.__MANDA__={get P(){return P},SPR,SPR_ALIAS,iconOf,sprite,drawGirl,collIcon,drawSlotTok,get c(){return c},SFX_BASE,MUS_BASE,get mines(){return mines},get overTab(){return overTab},get overSel(){return overSel},OV_LIST_Y,OV_ROWH,hurt,overTap,OV_NEXT,OV_X,OV_W,OV_TAB_Y,get nameTap(){return nameTap},get nameOpen(){return nameOpen},get menu(){return menu},MENU_ROWS,get OPT(){return OPT},get holdFire(){return holdFire},layout,get G(){return G},get st(){return st},set st(v){st=v},get en(){return en},get chest(){return chest},get slot(){return slot},get shop(){return shop},get setup(){return setup},
+if(globalThis.__MANDA_TEST__)globalThis.__MANDA__={get P(){return P},endlessTier,say,SPR,SPR_ALIAS,iconOf,sprite,drawGirl,collIcon,drawSlotTok,get c(){return c},SFX_BASE,MUS_BASE,get mines(){return mines},get overTab(){return overTab},get overSel(){return overSel},OV_LIST_Y,OV_ROWH,hurt,overTap,OV_NEXT,OV_X,OV_W,OV_TAB_Y,get nameTap(){return nameTap},get nameOpen(){return nameOpen},get menu(){return menu},MENU_ROWS,get OPT(){return OPT},get holdFire(){return holdFire},layout,get G(){return G},get st(){return st},set st(v){st=v},get en(){return en},get chest(){return chest},get slot(){return slot},get shop(){return shop},get setup(){return setup},
   MUS,SONG_IDS,WEAPONS,ITEMS,ACTIVES,addItem,addWeapon,applyRes,befriend,spawnBoss,get mroom(){return mroom},MUS_TABS,saveRun,loadRun,continueRun,setRaw:v=>localStorage.setItem('fl-run',v),get bul(){return bul},get pk(){return pk},get lbv(){return lbv},LB,lbRuns,localRuns,setName,get NAME(){return NAME},boardOf,openBoard,LB_CATS,ASC,AL,unlockAsc,ascOpen,rollItem,tapMenu,SHOP,setChest:c=>{chest=c},TIERS,RAR_POW,rollTier,rollWeapon,openShop,get cn(){return cn},get scents(){return scents},get lionW(){return lionW},get night(){return night},get coll(){return COLL},BOSS_ORDER,get dropped(){return dropped},hurt,equip,takePickup,finite,mk,feed,bearRage,BEAR_SPD,get snacks(){return snacks},CLOV,clovCard,openChest,chamTarget,finite,crownPals,shieldMax,ammoMax,clipEmpty,serpentBonus,dmgMul,goEndless,endBtns,get endSel(){return endSel},get SHIELD_MAX(){return shieldMax()},HEART_ROW,bossChest,get chestS(){return chest},beginStage,priceOf,devStage,neckOf,neckLane,NECK_MAX,spawn,FOES,get dev(){return dev},shopMul,setChestRaw:c=>{chest=c},get slotS(){return slot}};
 document.fonts?.load('8px "Press Start 2P"');
 const hot=window.claude?.hot;
