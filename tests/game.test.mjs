@@ -1793,6 +1793,39 @@ test('endless: speed keeps climbing with no cap', () => {
   assert.ok(T.endlessSp() > 3, 'no 2x cap: ' + T.endlessSp().toFixed(2));
 });
 
+test('bouncy beans: first hit or the far wall throws one bean back that bounces off walls until it hits an animal', () => {
+  const { T, step } = startRun();
+  T.P.items.add('beans'); T.keys.hold = 1;
+  const quiet = () => { T.en.length = 0; T.bul.length = 0 };
+  // wall: a shot flying off the right edge throws one bouncing bean back
+  quiet(); const b = T.shot({ dmg: 1 }); assert.equal(b.bean, 1);
+  for (let i = 0; i < 120 && !T.bul.some(x => x.bk); i++) { T.en.length = 0; step(1); }
+  const kids = () => T.bul.filter(x => x.bk && !x.dead);
+  assert.equal(kids().length, 1, 'one bean thrown back at the wall');
+  const k = kids()[0]; assert.ok(k.vx < 0, 'heads back left');
+  // it keeps bouncing inside the walls for seconds without spawning more
+  let minX = 1e9, maxY = -1e9, minY = 1e9;
+  for (let i = 0; i < 60 * 4; i++) { T.en.length = 0; step(1); if (!k.dead) { minX = Math.min(minX, k.x); minY = Math.min(minY, k.y); maxY = Math.max(maxY, k.y) } }
+  assert.ok(!k.dead, 'still bouncing after 4 s');
+  assert.ok(minX >= T.BEAN_BOX.l && minY >= T.BEAN_BOX.t && maxY <= T.BEAN_BOX.b, 'stays inside the walls');
+  assert.equal(T.bul.filter(x => x.bk).length, 1, 'no extra copies');
+  // it disappears on its first animal, and makes no new bean
+  T.mk('bear', 2, 300); const e = T.en[T.en.length - 1]; e.hp = e.max = 1e6; e.sp = 0;
+  e.x = k.x - e.w / 2; e.y = k.y + e.h / 2; e.lane = 2;
+  step(1);
+  assert.ok(k.dead, 'gone on hitting an animal');
+  assert.ok(e.hp < e.max, 'fed it');
+  assert.equal(T.bul.filter(x => x.bk && !x.dead).length, 0, 'kids never make kids');
+  // animal hit: the original shot throws a bean back off the animal it hit
+  quiet(); T.mk('bear', 2, 300); const e2 = T.en[T.en.length - 1]; e2.hp = e2.max = 1e6; e2.sp = 0;
+  const s = T.shot({ dmg: 1, x: e2.x - 6, y: e2.y - e2.h / 2 });
+  step(1);
+  assert.ok(s.dead, 'original shot fed the animal');
+  const k2 = T.bul.filter(x => x.bk && !x.dead);
+  assert.equal(k2.length, 1, 'one bean off the animal'); assert.ok(k2[0].vx < 0 && k2[0].hit.has(e2));
+  T.keys.hold = 0;
+});
+
 test('elephant: twice the reach in his own lane, normal reach in the lanes beside', () => {
   const { T } = startRun();
   const el = T.WEAPONS.find(w => w.id === 'elephant');
@@ -1804,4 +1837,143 @@ test('elephant: twice the reach in his own lane, normal reach in the lanes besid
   assert.ok(sideNear.hp < sideNear.max, 'still sweeps the lane above');
   assert.equal(sideFar.hp, sideFar.max, 'side lanes keep the normal 30 px reach');
   assert.match(html, /id:'elephant'[^\n]*reach:60/);
+  assert.match(html, /id:'elephant'[^\n]*reach:60,h:14,dmg:7,[^\n]*dmg:3\.5,lanes:\[-1,1\]/, 'middle lane hits hard, side lanes lighter');
+  assert.ok((far.max - far.hp) > (sideNear.max - sideNear.hp) * 1.8, 'own lane feeds about twice the side lane');
+});
+
+test('out of ammo: auto-switch when the clip empties, but an empty animal you pick yourself stays held', () => {
+  const { T, step } = startRun();
+  const fin = T.WEAPONS.filter(w => T.finite(w.id) && !w.start && w.grp !== 'melee').map(w => w.id);
+  const [a, b] = fin;
+  T.P.own.length = 0; T.P.own.push('piper', a, b);
+  T.equip(a); T.P.ammo[a] = 1; T.P.ammo[b] = 5;
+  const prey = () => { if (!T.en.some(e => e.x < 380)) { T.mk('bear', T.P.lane, 300); const e = T.en[T.en.length - 1]; e.hp = e.max = 1e6; e.sp = 0; } };
+  for (let i = 0; i < 120 && T.P.w === a; i++) { prey(); step(1); }
+  assert.notEqual(T.P.w, a, 'switched away when the clip ran dry');
+  T.equip(a); assert.equal(T.P.ammo[a], 0);
+  for (let i = 0; i < 120; i++) { prey(); step(1); }
+  assert.equal(T.P.w, a, 'empty animal picked by hand is not swapped out');
+  T.takePickup({ kind: 'green', x: 0, lane: 0 });
+  assert.ok(T.P.ammo[a] > 0, 'green box refills it');
+});
+
+test('green box with an infinite animal held: refills the lowest ammo %, ties go to the lowest wheel slot', () => {
+  const { T } = startRun();
+  const fin = T.WEAPONS.filter(w => T.finite(w.id) && !w.start).map(w => w.id);
+  const [a, b, c] = fin;
+  T.P.own.length = 0; T.P.own.push('piper', a, b, c); for (const id of [a, b, c]) T.P.ammo[id] = T.ammoMax(id);
+  T.equip('piper'); assert.ok(!T.finite('piper'));
+  T.P.ammo[b] = 0; T.P.ammo[c] = 0; T.P.ammo[a] = Math.floor(T.ammoMax(a) / 2);
+  T.takePickup({ kind: 'green', x: 0, lane: 0 });
+  assert.equal(T.P.ammo[b], T.ammoMax(b), 'tie at 0%: slot 3 beats slot 4');
+  assert.equal(T.P.ammo[c], 0);
+  T.takePickup({ kind: 'green', x: 0, lane: 0 });
+  assert.equal(T.P.ammo[c], T.ammoMax(c), 'then the emptiest one');
+});
+
+test('rooster: ranged crow feeds every animal on screen half a stage-1 bunny and slows them to half speed', () => {
+  const { T, step } = startRun();
+  const R = T.WEAPONS.find(w => w.id === 'rooster');
+  assert.equal(R.grp, 'ranged'); assert.equal(R.rar, 0); assert.equal(R.cd, 3, '3 s between crows'); assert.ok(T.finite('rooster') || R.ammo > 0, 'carries ammo');
+  T.addWeapon('rooster', 'shop'); T.equip('rooster'); T.G.stage = 1;
+  T.en.length = 0;
+  const xs = [40, 150, 260, 360], es = xs.map((x, i) => { T.mk('bear', i, x); const e = T.en[T.en.length - 1]; e.hp = e.max = 1e6; return e; });
+  T.mk('bunny', 4, 200); const bun = T.en[T.en.length - 1];
+  assert.equal(bun.max, 1, 'stage-1 bunny has 1 food');
+  T.P.fire = 0; step(1);
+  for (const e of es) assert.ok(Math.abs((e.max - e.hp) - 0.5) < 0.01, 'half a bunny to each: ' + (e.max - e.hp));
+  assert.ok(es.every(e => e.crowT > 0), 'all slowed');
+  // half speed: a slowed bear covers about half the ground of an unslowed one
+  T.en.length = 0; T.mk('bear', 2, 300); const a = T.en[T.en.length - 1]; T.mk('bear', 3, 300); const b = T.en[T.en.length - 1];
+  a.sp = b.sp = 40; a.hp = a.max = b.hp = b.max = 1e6; a.crowT = 99; b.crowT = 0; const a0 = a.x, b0 = b.x;
+  T.P.ammo.rooster = 0; T.keys.hold = 1;
+  for (let i = 0; i < 30; i++) step(1);
+  T.keys.hold = 0;
+  const ra = (a0 - a.x) / (b0 - b.x); assert.ok(ra > 0.35 && ra < 0.65, 'half speed: ' + ra.toFixed(2));
+});
+
+test('scorpion: the sting slows what it hits', () => {
+  const { T } = startRun();
+  const sc = T.WEAPONS.find(w => w.id === 'scorpion');
+  T.en.length = 0; T.P.lane = 2; T.P.y = 128;
+  T.mk('bear', 2, 300); const e = T.en[T.en.length - 1]; e.hp = e.max = 1e6; e.x = T.P.x + 8 + 10; e.y = 128; e.slow = 0;
+  sc.fire();
+  assert.ok(e.hp < e.max, 'stung'); assert.ok(e.slow >= 1.9, 'slowed: ' + e.slow);
+  assert.match(sc.desc, /SLOWS/);
+});
+
+test('beaver: log dam holds animals, blocks spit, feeds when hit, and lasts until it breaks or the stage ends', () => {
+  const { T, step } = startRun();
+  const bv = T.WEAPONS.find(w => w.id === 'beaver');
+  assert.equal(bv.rar, 1); assert.equal(bv.cd, 2); assert.equal(bv.ammo, 10); assert.ok(T.finite('beaver'), '10 ammo');
+  T.en.length = 0; T.P.lane = 2; T.P.y = 128; T.dams.length = 0;
+  bv.fire(); bv.fire();
+  assert.equal(T.dams.length, 1, 'one dam per lane');
+  const d = T.dams[0]; assert.equal(d.hp, 10); assert.equal(d.lane, 2);
+  T.keys.hold = 1;
+  // nothing touching it: it stays (no self-crumble)
+  for (let i = 0; i < 60 * 12; i++) { T.en.length = 0; T.eb.length = 0; step(1); }
+  assert.equal(T.dams.length, 1, 'still standing after 12 s alone'); assert.equal(d.hp, 10);
+  // one animal runs into it: 1 damage on arrival, then 1 per second, and it is fed each time
+  d.x = 200; T.mk('bear', 2, d.x + d.w + 2); const e = T.en[T.en.length - 1]; e.hp = e.max = 1e6; e.sp = 200;
+  T.mk('bear', 3, d.x + d.w + 2); const free = T.en[T.en.length - 1]; free.hp = free.max = 1e6; free.sp = 200;
+  for (let i = 0; i < 60 * 3 + 30; i++) step(1);
+  assert.ok(e.x >= d.x + d.w - 1, 'held at the dam');
+  assert.ok(free.x < e.x - 5, 'other lanes walk on');
+  assert.ok(d.hp >= 5.5 && d.hp <= 6.5, 'about 4 hits in 3.5 s: ' + d.hp);
+  const per = (e.max - e.hp) / (10 - d.hp); assert.ok(per > 0.5, 'fed on each hit: ' + per.toFixed(2));
+  // spit in its lane is blocked and costs the dam 1
+  const h0 = d.hp; T.eb.push({ x: d.x + 2, y: 128 - 12 });
+  step(1);
+  assert.ok(T.eb.every(b => b.dead || b.x > d.x + 20) || T.eb.length === 0, 'spit stopped');
+  assert.ok(d.hp <= h0 - 1 + 1e-9, 'spit hurt the dam');
+  // a crowd breaks it fast
+  for (let i = 0; i < 3; i++) { T.mk('bear', 2, d.x + d.w + 2); const x = T.en[T.en.length - 1]; x.hp = x.max = 1e6; x.sp = 200; }
+  for (let i = 0; i < 60 * 3 && T.dams.length; i++) step(1);
+  assert.equal(T.dams.length, 0, 'broken by the crowd');
+  // the stage start clears any dam
+  bv.fire(); assert.equal(T.dams.length, 1); T.beginStage(); assert.equal(T.dams.length, 0, 'gone at the end of the stage');
+  T.keys.hold = 0;
+});
+
+test('goose: ranged honk cone shoves animals back, feeds a little and pops spit, 1 s, 20 ammo', () => {
+  const { T } = startRun();
+  const g = T.WEAPONS.find(w => w.id === 'goose');
+  assert.equal(g.grp, 'ranged'); assert.equal(g.cd, 1); assert.equal(g.ammo, 20);
+  T.en.length = 0; T.eb.length = 0; T.P.lane = 2; T.P.y = 128;
+  const put = (lane, dx) => { T.mk('bear', lane, 300); const e = T.en[T.en.length - 1]; e.hp = e.max = 1e6; e.x = T.P.x + 8 + dx; return e; };
+  const near = put(2, 100), side = put(1, 60), sideClose = put(3, 5), out = put(2, 200);
+  const x = [near.x, side.x, sideClose.x, out.x];
+  T.eb.push({ x: T.P.x + 60, y: 128 - 12 }, { x: T.P.x + 60, y: 200 - 12 });
+  g.fire();
+  assert.ok(near.x >= x[0] + 27 && near.hp < near.max, 'own lane shoved and fed');
+  assert.ok(side.x >= x[1] + 27, 'side lane in the cone shoved');
+  assert.equal(sideClose.x, x[2], 'side lane right next to Manda is outside the cone');
+  assert.equal(out.x, x[3], 'beyond the cone untouched');
+  assert.ok(T.eb[0].dead, 'spit in the cone popped'); assert.ok(!T.eb[1].dead, 'spit two lanes away kept');
+  assert.ok(near.max - near.hp < 1, 'only a little food');
+});
+
+test('kangaroo: epic kick sends an animal down the whole lane, plowing and slowing everyone; bosses take double and stay put', () => {
+  const { T, step } = startRun();
+  const k = T.WEAPONS.find(w => w.id === 'kangaroo');
+  assert.equal(k.rar, 3); assert.equal(k.grp, 'melee'); assert.equal(k.cd, 2); assert.ok(!T.finite('kangaroo'));
+  assert.ok(T.SPR.kangaroo && T.SPR.kangaroo_icon, 'has sprites');
+  T.en.length = 0; T.P.lane = 2; T.P.y = 128;
+  const put = (lane, dx, type = 'bear') => { T.mk(type, lane, 300); const e = T.en[T.en.length - 1]; e.hp = e.max = 1e6; e.sp = 1; e.x = T.P.x + 8 + dx; return e; };
+  const t = put(2, 10), a = put(2, 120), b = put(2, 220), other = put(3, 120);
+  k.fire();
+  const kick = t.max - t.hp; assert.ok(kick >= 8, 'kick food: ' + kick);
+  T.keys.hold = 1;
+  for (let i = 0; i < 60; i++) step(1);
+  T.keys.hold = 0;
+  assert.ok(t.x >= 384 - t.w - 3, 'flew to the end of the lane: ' + t.x.toFixed(0));
+  for (const o of [a, b]) { assert.ok(o.hp < o.max, 'plowed'); assert.ok(o.slow > 0, 'slowed') }
+  assert.equal(other.hp, other.max, 'other lanes untouched');
+  // boss: double food, no kick
+  T.en.length = 0; T.G.phase = 'boss'; T.spawnBoss('lion'); const boss = T.en[0];
+  boss.x = T.P.x + 14; boss.y = T.P.y; boss.lane = T.P.lane; boss.hp = boss.max = 1e6; const bx = boss.x;
+  k.fire();
+  assert.ok(Math.abs((boss.max - boss.hp) - 2 * kick) < 0.01, 'boss takes double: ' + (boss.max - boss.hp));
+  assert.ok(!boss.kickV && boss.x === bx, 'boss not kicked');
 });

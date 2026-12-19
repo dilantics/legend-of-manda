@@ -118,7 +118,7 @@ const R=Math.round;
 
 let st='title',best=0,shake=0,last=0,blink=0,scroll=0,spd=45;
 let lionW=[],scents=[],night=0,sleighs=[];
-let slams=[],P,G,bul,eb,en,pt,pk,hz,cn,mines,snacks,puddles,allies,fx,chest,slot,shop,swap,bag,setup,pausePage=0;
+let dams=[],slams=[],P,G,bul,eb,en,pt,pk,hz,cn,mines,snacks,puddles,allies,fx,chest,slot,shop,swap,bag,setup,pausePage=0;
 try{best=+localStorage.getItem('fl-best')||0}catch(e){}
 const saveBest=()=>{try{localStorage.setItem('fl-best',best)}catch(e){}};
 const TH=()=>STAGES[(G.stage-1)%STAGES.length];
@@ -454,10 +454,45 @@ let S=1; // damage scale while one animal borrows another's attack
 const has=id=>P.items.has(id);
 const owns=id=>P.own.includes(id);
 const CAT_COCOON=20,CAT_FLY=40;
+// beaver log dam: every 2 s, 70 px ahead, 10 ammo, 10 health. Animals stuck on it hit it for 1 when they run into it and every 1 s after;
+// spit that hits it is blocked for 1. Each point it loses feeds DAM_FOOD (x2 ranged ammo power) split between the animals at it,
+// so a dam is worth the same food whoever breaks it: a lone animal is held 10 s, a crowd breaks through fast
+const DAM_CD=2,DAM_AHEAD=70,DAM_W=6,DAM_HP=10,DAM_FOOD=.6,DAM_HIT=1,DAM_NEAR=14;
+// three looks: whole (3 logs), cracked below 50% (top log split, a chunk out), wrecked below 25% (one log and splinters)
+function drawDam(d){
+  const x=R(d.x),y=L[d.lane],k=d.hp/DAM_HP,lg=(i,w,dx=0)=>{box(x+dx,y-4-i*4,w,3,i%2?'#7a4a24':'#9a6236');box(x+dx+1,y-4-i*4,1,3,'#c89a6a')};
+  if(k>.5){for(let i=0;i<3;i++)lg(i,d.w);box(x+d.w,y-13,1,12,'#5a3418')}
+  else if(k>.25){lg(0,d.w);lg(1,d.w);lg(2,3);box(x+4,y-12,2,2,'#c89a6a');box(x+2,y-7,1,3,C.dark)}
+  else{lg(0,d.w);box(x+1,y-6,1,2,'#c89a6a');box(x+4,y-7,1,3,'#9a6236');box(x+2,y-3,1,1,C.dark)}
+}
+function damHit(d,n){d.hp-=n;const near=en.filter(e=>solid(e)&&e.lane===d.lane&&!e.d.boss&&e.x>=d.x-4&&e.x<=d.x+d.w+DAM_NEAR);
+  for(const e of near)feed(e,d.f*n/near.length,{k:'misc',col:'#c08a5a'});burst(d.x+d.w,L[d.lane]-6,'#c08a5a',2)}
+// goose honk: a cone ahead (Manda's lane out to 130 px, the lanes beside from 30 to 95 px). Feeds a little, shoves animals back
+// 28 px (not bosses) and pops any spit inside it. 20 ammo, one honk a second
+const GOOSE_CD=1,GOOSE_LEN=130,GOOSE_SIDE=[30,95],GOOSE_FOOD=.4,GOOSE_PUSH=28;
+function honkZones(){const x0=P.x+8,z=[];for(const r of[-1,0,1]){const ln=P.lane+r;if(ln<0||ln>4)continue;z.push(r?{ln,a:x0+GOOSE_SIDE[0],b:x0+GOOSE_SIDE[1]}:{ln,a:x0,b:x0+GOOSE_LEN})}return z}
+function honk(col){
+  for(const z of honkZones()){
+    for(const e of en)if(solid(e)&&e.lane===z.ln&&e.x+e.w>=z.a&&e.x<=z.b){feed(e,GOOSE_FOOD*S,{k:'shot',col});if(!e.d.boss&&!shelled(e))e.x=Math.min(W-e.w,e.x+GOOSE_PUSH)}
+    for(const b of eb)if(!b.dead&&b.y>L[z.ln]-20&&b.y<L[z.ln]&&b.x+4>=z.a&&b.x<=z.b){b.dead=1;burst(b.x,b.y,'#fff',3)}
+  }
+  fx.push({k:'honk',zones:honkZones(),t:.25});
+}
+// kangaroo kick: 8 food to the kicked animal (16 to a boss), then it flies right at 420 px/s and every animal it passes takes 4 and a 1 s slow
+const ROO_REACH=24,ROO_KICK=8,ROO_PLOW=4,ROO_SPEED=420,ROO_SLOW=1;
+const SCORP_SLOW=2; // scorpion sting: seconds at 0.6x speed
+const ROOSTER_CD=3,ROOSTER_FOOD=.25,ROOSTER_SLOW=3; // rooster crow: every 3 s, 0.25 food before the x2 ranged ammo power, half speed for 3 s (until the next crow)
 const INK_FEED=.75,INK_TICK=.25; // dung beetle patch: food per second (before ammo and rarity bonuses, about 1.6 in play) and how often it ticks
 const PHX_MAX=7; // baby phoenix: step k -> k+1 after 50+50k food from its own shots // friends made while holding the caterpillar
 const syn=id=>G.synOn.has(id);
 const cur=()=>P.w;
+// bouncy beans: a shot's first hit (an animal or the far wall) throws one copy back that keeps bouncing off the walls until it hits an animal
+const BEAN_BOX={l:2,r:W-4,t:L[0]-14,b:L[4]-2},BEAN_LIFE=8;
+function beanKid(b,e){
+  if(!b.bean)return;b.bean=0;
+  const vy=(rng()<.5?-1:1)*(90+rng()*70);
+  bul.push({x:Math.min(b.x,BEAN_BOX.r),y:clamp(b.y,BEAN_BOX.t,BEAN_BOX.b),vx:-Math.max(160,Math.abs(b.vx)),vy,dmg:b.dmg,col:b.col,w:b.w,h:b.h,pierce:0,life:BEAN_LIFE,trav:0,hit:new Set(e?[e]:[]),k:'shot',special:1,bk:1});
+}
 function bounds(lane){return{top:L[Math.max(0,lane-1)]-9,bot:L[Math.min(4,lane+1)]-9}}
 function later(t,f){const sc=S;P.later.push({t,f:()=>{const k=S;S=sc;f();S=k}})}
 function shot(o){
@@ -465,7 +500,7 @@ function shot(o){
   b.dmg*=S;
   if(has('bigbites')&&!b.nomod){b.vx*=.75;b.vy*=.75;b.knock=4}
   if(has('ghost')&&!b.special)b.pierce+=1;
-  if(has('beans')&&!b.special&&!b.bounce){b.bounce=bounds(laneShot(b.y));if(!b.vy)b.vy=rng()<.5?-100:100}
+  if(has('beans')&&!b.special&&!b.nomod)b.bean=1;
   bul.push(b);return b;
 }
 function melee(o){
@@ -486,6 +521,7 @@ function melee(o){
     if(m.coinKill&&!was&&e.fed&&!e.d.boss)dropCoin(e.x+e.w/2,e.lane); // goldfish: every animal it finishes feeding drops a coin
     if(m.stun)e.stun=Math.max(e.stun,m.stun);
     if(m.dot&&landed)e.dot.push({r:m.dot*S,t:3}); // poison only takes when the sting itself fed
+    if(m.slow&&landed)e.slow=Math.max(e.slow,m.slow); // scorpion: the sting slows (0.6x speed, like honey)
     if(m.shove)shove(e);
   }
   if(has('extra')&&!m.again)later(.1,()=>melee({...o,dmg:(o.dmg||2)*.5,again:1}));
@@ -632,7 +668,7 @@ const WEAPONS=[
   // melee
   {id:'frog',name:'FRÖG',grp:'melee',rar:0,start:1,col:'#7ee05a',cd:.45,snd:'thwip',desc:'TONGUE LASH - STRONG, LONG',fire(){melee({reach:36,h:6,dmg:4,style:'stab',fx:'#ff7fa8',dx:13})}},
   {id:'crab',name:'CRAB',grp:'melee',rar:0,col:'#ff6a4a',cd:.35,snd:'snip',desc:'PINCERS - TWO LANES',fire(){G.crab=-(G.crab||1);melee({reach:18,h:12,dmg:2.5,lanes:[0,G.crab],style:'swipe'})}},
-  {id:'goose',name:'GOOSE',grp:'melee',rar:1,col:'#f4f4f4',cd:.8,snd:'honk',desc:'HONK - STUNS',fire(){melee({reach:40,h:20,dmg:1,stun:1.2,style:'cone'})}},
+  {id:'goose',name:'GOOSE',grp:'ranged',rar:1,col:'#f4f4f4',cd:GOOSE_CD,snd:'honk',desc:'HONK CONE - PUSHES BACK, POPS SPIT',fire(){honk(this.col)}},
   {id:'rhino',name:'RHINO BEETLE',grp:'melee',rar:1,col:'#4a5a8a',cd:.45,snd:'thud',desc:'HORN TOSS - KNOCKBACK',fire(){
     // the horn shoves animals away from Manda instead of pushing her into them
     melee({reach:24,h:10,dmg:3,style:'stab'});
@@ -640,13 +676,23 @@ const WEAPONS=[
   {id:'cat',name:'CAT',grp:'melee',rar:2,col:'#ffb347',cd:.3,snd:'swish',desc:'CLAW SWIPE - STRONGEST',fire(){melee({reach:20,h:24,dmg:3,style:'swipe',fx:'#ffffff',dx:10})}},
   {id:'goldfish',name:'GOLDFISH',grp:'melee',rar:4,col:'#ffb020',cd:1,snd:'thud',desc:'SLOW SMACK - FRIENDS DROP COINS',fire(){melee({reach:22,h:14,dmg:10,style:'swipe',fx:'#ffd84a',coinKill:1})}},
   {id:'goat',name:'GOAT',grp:'melee',rar:0,col:'#d8c8a8',cd:.5,snd:'thud',desc:'HEADBUTT - SHOVES A LANE',fire(){melee({reach:26,h:12,dmg:2,shove:1,style:'box'})}},
-  {id:'beaver',name:'BEAVER',grp:'melee',rar:1,col:'#8a5a3a',cd:.7,snd:'thud',desc:'TAIL SLAM - TWO LANES',fire(){melee({reach:60,h:10,dmg:2,style:'wave'});melee({reach:40,h:10,dmg:2,lanes:[1],style:'wave',again:1})}},
+  {id:'beaver',name:'BEAVER',grp:'odd',rar:1,col:'#8a5a3a',cd:DAM_CD,snd:'thud',desc:'LOG DAM - BLOCKS ANIMALS AND SPIT, FEEDS WHEN HIT',fire(){
+    // builds a dam ahead in Manda's lane (one per lane: a new one replaces it). It lasts until it breaks or the stage ends
+    const x=Math.min(P.x+DAM_AHEAD,W-DAM_W-4);dams=dams.filter(d=>d.lane!==P.lane);
+    dams.push({x,lane:P.lane,w:DAM_W,hp:DAM_HP,f:DAM_FOOD*S});burst(x+3,P.y-6,this.col,6)}},
   {id:'mantis',name:'MANTIS',grp:'melee',rar:2,col:'#7fd86a',cd:.4,snd:'swish',desc:'DOUBLE SLASH - CRITS',fire(){const o={reach:20,h:16,dmg:1.5,crit:.15,style:'swipe'};melee(o);later(.08,()=>melee({...o,again:1}))}},
-  {id:'scorpion',name:'SCORPION',grp:'melee',rar:1,col:'#b0702a',cd:.55,snd:'snip',desc:'POISON STING - LONG',fire(){melee({reach:34,h:6,dmg:2,dot:1,style:'stab'})}},
+  {id:'scorpion',name:'SCORPION',grp:'melee',rar:1,col:'#b0702a',cd:.55,snd:'snip',desc:'POISON STING - LONG, SLOWS',fire(){melee({reach:34,h:6,dmg:2,dot:1,slow:SCORP_SLOW,style:'stab'})}},
   {id:'armadillo',name:'ARMADILLO',grp:'melee',rar:1,col:'#a89a8a',cd:1.4,snd:'roll',desc:'ROLL - NO BITES WHILE ROLLING',fire(){if(!P.roll)P.roll={t:0,dur:.5,base:P.x,hit:new Set(),dmg:3*S}}},
   {id:'gorilla',name:'GORILLA',grp:'melee',rar:2,col:'#6a6a7a',cd:.4,snd:'punch',desc:'PUNCH + LANDING POUND',fire(){melee({reach:16,h:12,dmg:1.5,style:'box'})}},
   {id:'swordfish',name:'SWORDFISH',grp:'melee',rar:2,col:'#7aa8d8',cd:.6,snd:'thwip',desc:'LONG STAB - PIERCES LINE',fire(){melee({reach:50,h:6,dmg:3,style:'stab'})}},
-  {id:'elephant',name:'ELEPHANT',grp:'melee',rar:3,col:'#9aa0b0',cd:.9,snd:'trumpet',desc:'TRUNK SWEEP - THREE LANES, LONG IN HIS OWN',fire(){melee({reach:60,h:14,dmg:3,style:'box'});melee({reach:30,h:14,dmg:3,lanes:[-1,1],style:'box'})}},
+  {id:'elephant',name:'ELEPHANT',grp:'melee',rar:3,col:'#9aa0b0',cd:.9,snd:'trumpet',desc:'TRUNK SWEEP - THREE LANES, LONG IN HIS OWN',fire(){melee({reach:60,h:14,dmg:7,style:'box'});melee({reach:30,h:14,dmg:3.5,lanes:[-1,1],style:'box'})}},
+  {id:'kangaroo',name:'KANGAROO',grp:'melee',rar:3,col:'#c8865a',cd:2,snd:'thud',desc:'BIG KICK - SENDS IT FLYING DOWN THE LANE',fire(){
+    // kicks the closest animal in reach all the way to the end of the lane; it plows into everyone on the way (food + 1 s slow).
+    // Bosses can't be kicked away: they take double food instead
+    const t=en.filter(e=>solid(e)&&e.lane===P.lane&&e.x+e.w>=P.x+4&&e.x<=P.x+8+ROO_REACH).sort((a,b)=>a.x-b.x)[0];
+    P.mfx.push({style:'stab',t:.15,dur:.15,reach:ROO_REACH,h:8,lanes:[0],dx:8,col:this.col});if(!t)return;
+    if(t.d.boss){feed(t,ROO_KICK*2*S,{k:'melee'});burst(t.x,t.y-t.h/2,this.col,8);return}
+    const ok=feed(t,ROO_KICK*S,{k:'melee'});if(ok&&solid(t)&&!shelled(t)){t.kickV=ROO_SPEED;t.kickHit=new Set([t]);t.kickF=ROO_PLOW*S}shake=Math.max(shake,.06)}},
   {id:'hammerhead',name:'HAMMERHEAD',grp:'melee',rar:3,col:'#7a8a9a',cd:1.1,snd:'thud',desc:'HEAVY SMASH - STUNS',fire(){melee({reach:22,h:16,dmg:6,stun:.8,style:'box'});shake=Math.max(shake,.08)}},
   {id:'shrimp',name:'MANTIS SHRIMP',grp:'melee',rar:2,col:'#ff8a6a',cd:.5,snd:'punch',desc:'PUNCH + SHOCKWAVE',fire(){melee({reach:18,h:12,dmg:3.5,style:'box'});shot({dmg:.8,vx:300,life:.3,pierce:999,w:6,h:8,y:P.y-12,special:1,nomod:1,col:'#ffd0c0'})}},
   {id:'bearcub',name:'BEAR CUB',grp:'melee',rar:3,col:'#a0703a',cd:1.2,snd:'hug',desc:'BEAR HUG - FEEDS 8',fire(){
@@ -656,8 +702,10 @@ const WEAPONS=[
   {id:'luckycat',name:'LUCKY CAT',grp:'odd',rar:4,col:'#ffd0a0',cd:.3,snd:'chirp',desc:'PAWS - HITS DROP COINS',fire(){shot({dmg:.4,coin:.06,col:this.col})}},
   {id:'hermit',name:'HERMIT CRAB',grp:'odd',rar:2,col:'#e0a070',dele:()=>G.hermit,scale:1,desc:'NEW SHELL EVERY STAGE'},
   {id:'parrot',name:'PARROT',grp:'odd',rar:1,col:'#4fd05a',dele:()=>P.prevW||'archerfish',scale:.8,desc:'REPEATS LAST ANIMAL'},
-  {id:'rooster',name:'ROOSTER',grp:'odd',rar:0,col:'#e04a3a',cd:.35,snd:'peck',desc:'PECKS + CROW EVERY 10 S',fire(){melee({reach:16,h:10,dmg:1,style:'box'})},
-    tick(dt){G.crow+=dt;if(G.crow>=10){G.crow=0;sfx('crow');fx.push({k:'crow',t:.4});for(const e of en)if(solid(e)&&Math.abs(e.x-P.x)<150)feed(e,3,{k:'misc'})}}},
+  {id:'rooster',name:'ROOSTER',grp:'ranged',rar:0,col:'#e04a3a',cd:ROOSTER_CD,snd:'crow',desc:'CROW - FEEDS EVERY ANIMAL ON SCREEN, SLOWS THEM 50%',fire(){
+    // feeds ROOSTER_FOOD (x2 ammo power = half a stage-1 bunny) to every animal on screen and slows them to half speed
+    fx.push({k:'crow',t:.4});
+    for(const e of en)if(solid(e)&&e.x<W&&e.x+e.w>0){feed(e,ROOSTER_FOOD*S,{k:'shot',col:this.col});e.crowT=ROOSTER_SLOW}}},
   {id:'songbird',name:'SONGBIRD',grp:'odd',rar:2,col:'#ffe0f0',cd:.3,snd:'note',desc:'LANDINGS CHARGE NOTES',fire(){shot({dmg:.5+G.song,col:G.song?C.gold:this.col,w:G.song?5:4,h:G.song?3:2});G.song=0}},
   {id:'caterpillar',name:'CATERPILLAR',grp:'odd',rar:3,col:'#9ad84a',cd:()=>G.catN>=CAT_FLY?.4:G.catN>=CAT_COCOON?.4:.35,snd:'chirp',desc:'EVOLVES AS YOU FEED',fire(){
     // caterpillar (0-19 friends) is weak on purpose, cocoon (20-39) a bit better, butterfly (40+) is the payoff
@@ -676,11 +724,11 @@ const WD={};WEAPONS.forEach(w=>WD[w.id]=w);
 // melee animals are unlimited, except the two heaviest hitters. the run's starting animal is always unlimited.
 const AMMO_POW=2;
 WEAPONS.forEach(w=>{
-  const melee=w.grp==='melee'||['rooster','mamaduck','glassfrog'].includes(w.id);
+  const melee=w.grp==='melee'||['mamaduck','glassfrog'].includes(w.id);
   if(w.dele)w.ammo=60;
   else if(!melee){const cd=typeof w.cd==='function'?.15:w.cd;w.ammo=clamp(Math.round(25/cd),15,150)}
 });
-WD.bearcub.ammo=15;WD.hammerhead.ammo=40;WD.caterpillar.ammo=90; // 60% of the 150 it got from its fast cooldown
+WD.bearcub.ammo=15;WD.beaver.ammo=10;WD.goose.ammo=20;WD.hammerhead.ammo=40;WD.caterpillar.ammo=90; // 60% of the 150 it got from its fast cooldown
 WEAPONS.forEach(w=>{if(w.start||w.coinAmmo)w.ammo=0});
 // chameleon: the animal one slot to its left on the wheel (the first slot wraps to the last), copied whole
 function chamTarget(){const o=P&&P.own||[],i=o.indexOf('chameleon');if(i<0||o.length<2)return 'archerfish';return o[(i-1+o.length)%o.length]}
@@ -729,7 +777,7 @@ const ITEMS=[
   {id:'honey',name:'HONEY DRIZZLE',rar:0,cat:'food',desc:'FOOD SLOWS ANIMALS'},
   {id:'diploma',name:'PUPPY DIPLOMA',rar:1,cat:'food',desc:'STARTER FEEDS DOUBLE'},
   {id:'pepper',name:'HOT PEPPER',rar:1,cat:'food',desc:'25%: FEEDS OVER TIME'},
-  {id:'beans',name:'BOUNCY BEANS',rar:1,cat:'food',desc:'SHOTS BOUNCE BETWEEN LANES'},
+  {id:'beans',name:'BOUNCY BEANS',rar:1,cat:'food',desc:'EACH SHOT THROWS A BEAN THAT BOUNCES OFF WALLS UNTIL IT HITS'},
   {id:'first',name:'FIRST BITE',rar:0,cat:'food',desc:'FIRST HIT FEEDS DOUBLE'},
   {id:'oven',name:'FRESH FROM THE OVEN',rar:1,cat:'food',desc:'+50% FOOD UP CLOSE'},
   {id:'long',name:'LONG DELIVERY',rar:0,cat:'food',desc:'SHOTS FEED MORE FAR AWAY'},
@@ -871,7 +919,7 @@ function reset(){
      syn:new Set(),synOn:new Set(),synPop:[],cursed:0,asc:0,rematch:0,hits:0,daily:0,day:'',ended:0,runId:'',stay:0,owlC:0,crow:0,song:0,catN:0,duckF:0,streak:0,silverN:0,hitStage:0,lastType:null,hermit:'archerfish',glass:{bites:0,broken:0},
      acorn:0,metro:0,lastHop:-9,chime:new Set(),lands:[],sheetCd:0,songCd:0,still:0,holdT:0,dashCd:0,folT:0,dog:null,nextLane:2,shopT:0,bossT:0,nextT:0,endT:0,lap:1,coinsTotal:0,befriended:0,fought:[],rush:0,lastTap:{k:'',t:0}};
   holdFire=0;keys.hold=0;
-  bul=[];eb=[];en=[];pt=[];pk=[];hz=[];cn=[];mines=[];snacks=[];puddles=[];allies=[];fx=[];slams=[];lionW=[];scents=[];night=0;sleighs=[];combs=[];tracers=[];chest=null;slot=null;shop=null;swap=null;bag=null;spawnT=1.5;
+  bul=[];eb=[];en=[];pt=[];pk=[];hz=[];cn=[];mines=[];snacks=[];puddles=[];dams=[];allies=[];fx=[];slams=[];lionW=[];scents=[];night=0;sleighs=[];combs=[];tracers=[];chest=null;slot=null;shop=null;swap=null;bag=null;spawnT=1.5;
 }
 // ---------- leaderboards: one per board (base game, each ascension, boss rush, each day's daily) ----------
 // a run's score: +10 per fed animal, -30 per hit taken. Always saved on this device, and online in Supabase when
@@ -1244,6 +1292,7 @@ function updFoe(e,dt){
   }
   for(const p of puddles)if(p.lane===e.lane&&e.x<p.x+p.w&&e.x+e.w>p.x)e.slow=Math.max(e.slow,.1);
   if(e.slow>0)e.slow-=dt;
+  if(e.crowT>0)e.crowT-=dt; // rooster crow: half speed
   if(e.beamT>0){e.beamT-=dt;if(e.beamT<=0)e.lit=0}
   if(e.sting>0)e.sting-=dt; // latched by the jellyfish // out of the anglerfish light: the burn starts over
   if(e.d.boss){e.stun=0;e.sleep=0;e.frozen=0} // bosses shrug off stuns, freezes and sleep
@@ -1344,7 +1393,13 @@ function updFoe(e,dt){
   }
   if(e.sting>0&&!e.d.boss&&e.x<x0)e.x=x0+(e.x-x0)*.25; // jellyfish sting: quarter speed
   else if(e.beamT>0&&!e.d.boss&&e.x<x0)e.x=x0+(e.x-x0)*.5; // in the anglerfish light: half speed
+  else if(e.crowT>0&&!e.d.boss&&e.x<x0)e.x=x0+(e.x-x0)*.5; // rooster crow: half speed
   else if(e.slow>0&&e.x<x0)e.x=x0+(e.x-x0)*.6;
+  if(e.kickV){e.x=Math.min(W-e.w,x0+e.kickV*dt); // kangaroo kick: flying down the lane, plowing through everyone
+    for(const o of en)if(o!==e&&solid(o)&&o.lane===e.lane&&!e.kickHit.has(o)&&o.x<e.x+e.w&&o.x+o.w>x0){e.kickHit.add(o);feed(o,e.kickF,{k:'melee',col:'#c8865a'});o.slow=Math.max(o.slow,ROO_SLOW);burst(o.x,o.y-o.h/2,'#c8865a',4)}
+    if(e.x>=W-e.w-1){e.kickV=0;e.slow=Math.max(e.slow,ROO_SLOW)}return}
+  for(const d of dams)if(d.hp>0&&d.lane===e.lane&&!e.d.boss&&solid(e)&&x0>=d.x+d.w-1&&e.x<d.x+d.w){e.x=d.x+d.w; // beaver dam: can't get past, hits it on arrival and every 1 s
+    if(e.damOn!==d){e.damOn=d;e.damT=DAM_HIT;damHit(d,1)}else if((e.damT-=dt)<=0){e.damT+=DAM_HIT;damHit(d,1)}}
 }
 
 // the giraffe bites with its body on the bottom platform, or with its neck and head on any platform they reach
@@ -1418,7 +1473,7 @@ function takePickup(p){
   if(p.kind==='shield'){if(P.shield<shieldMax()){P.shield++;say('SHIELD','BLOCKS THE NEXT HIT','#6fb6ff')}else{gain(5);say('SHIELDS FULL','+5 COINS',C.gold)}sfx('buy');return}
   const fin=P.own.filter(finite);
   if(p.kind==='green'){
-    const id=finite(P.w)?P.w:fin.sort((a,b)=>ammoFrac(a)-ammoFrac(b))[0];
+    const id=finite(P.w)?P.w:fin.map(id=>[id,ammoFrac(id),P.own.indexOf(id)]).sort((a,b)=>a[1]-b[1]||a[2]-b[2]).map(x=>x[0])[0];
     if(id){P.ammo[id]=ammoMax(id);say('GREEN AMMO BOX','REFILLED '+WD[id].name,col)}else say('GREEN AMMO BOX','NOTHING NEEDS AMMO',col);
   }else{
     for(const id of fin)P.ammo[id]=Math.min(ammoMax(id),P.ammo[id]+Math.ceil(ammoMax(id)/2));
@@ -1426,7 +1481,8 @@ function takePickup(p){
   }
   sfx('ammo');
 }
-function equip(id){giveAmmo(id);if(id===P.w)return;P.prevW=P.w;P.w=id;P.fire=Math.min(P.fire,.05);sfx('swap')}
+function equip(id){giveAmmo(id);P.emptyOk=hasShots(id)?null:id;if(id===P.w)return; // picked while empty: stays held (see the out-of-ammo switch)
+  P.prevW=P.w;P.w=id;P.fire=Math.min(P.fire,.05);sfx('swap')}
 function cycleW(dir){const o=P.own,k=o.indexOf(P.w);equip(o[(k+dir+o.length)%o.length])}
 function pickW(i){if(P.own[i])equip(P.own[i])}
 function useActive(){
@@ -2092,7 +2148,7 @@ function beginStage(){
   G.acorn=0;G.hitStage=0;G.anyHit=0;G.stageFood=0;G.bclip=0;G.howls=0;
   if(has('max30102'))P.shield++; // a shield every stage
   G.glass={bites:0,broken:0};G.hermit=pick(WEAPONS.filter(w=>w.grp!=='odd'&&!w.start)).id;
-  chest=null;slot=null;shop=null;swap=null;spawnT=1.5;pk=[];cn=[];mines=[];snacks=[];puddles=[];allies=[];P.inv=1;P.hug=null;st='play';
+  chest=null;slot=null;shop=null;swap=null;spawnT=1.5;pk=[];cn=[];mines=[];snacks=[];puddles=[];dams=[];allies=[];P.inv=1;P.hug=null;st='play';
   P.fol=[]; // whistle followers leave at the end of each stage
   if(owns('hermit'))say('HERMIT CRAB','NEW SHELL: '+WD[G.hermit].name,WD.hermit.col);
   saveRun('stage');
@@ -2134,6 +2190,8 @@ function updShots(dt){
     if(b.boom&&!b.back&&b.trav>=b.boom){b.back=1;b.vx=-Math.abs(b.vx);b.hit.clear()}
     if(b.back&&b.x<=P.x+6)b.dead=1;
     if(b.rehit){b.rt=(b.rt||0)+dt;if(b.rt>b.rehit){b.rt=0;b.hit.clear()}}
+    if(b.bk){const k=BEAN_BOX;if(b.x<k.l){b.x=k.l;b.vx=Math.abs(b.vx)}if(b.x>k.r){b.x=k.r;b.vx=-Math.abs(b.vx)}if(b.y<k.t){b.y=k.t;b.vy=Math.abs(b.vy)}if(b.y>k.b){b.y=k.b;b.vy=-Math.abs(b.vy)}if(b.hit.size&&b.trav>40)b.hit.clear()}
+    if(b.bean&&b.x>BEAN_BOX.r)beanKid(b,null);
     if(b.life<=0||b.x>W+4)expire(b);
     else if(b.x<-10||b.y<20||b.y>H)b.dead=1;
   }
@@ -2150,6 +2208,7 @@ function updShots(dt){
         if(b.knock&&!shelled(e)&&e.type!=='bear')e.x+=b.knock;
       }
       if(ok&&b.coin&&rng()<b.coin)dropCoin(e.x,e.lane);
+      if(ok)beanKid(b,e);
       if(b.puff){puffBurst(b);b.dead=1;break}
       if(ok&&has('seeds')&&!b.seed&&!b.special)for(const vy of[-90,0,90])bul.push({x:b.x+4,y:b.y,vx:240,vy,dmg:b.dmg*.4,col:b.col,w:2,h:2,pierce:0,life:.5,trav:0,hit:new Set([e]),k:'shot',seed:1,special:1});
       if(!ok||--b.pierce<0){b.dead=1;break}
@@ -2206,15 +2265,16 @@ function upd(dt){
   P.fire-=dt;
   if(P.ammo.chameleon!=null&&finite('chameleon')&&P.ammo.chameleon>ammoMax('chameleon'))P.ammo.chameleon=ammoMax('chameleon');
   if(P.irishT>0){P.irishT-=dt;if(Math.random()<.3)pt.push({x:P.x+mr(0,8),y:P.y-mr(4,18),vx:mr(-10,10),vy:-20,l:.4,col:'#e8d8b0'})}
-  giveAmmo(P.w);
+  giveAmmo(P.w);if(P.emptyOk&&hasShots(P.w))P.emptyOk=null; // refilled: the next empty clip auto-switches again
   // hold fire when there's nothing to feed (between stages, chests, before a wave, a boss hiding) so no ammo is wasted
   const prey=en.some(e=>solid(e)&&e.x<W+10);
   if(!prey||ceaseFire())P.fire=Math.max(P.fire,0);
   else if(P.fire<=0&&!P.hug&&!hasShots(P.w)){
-    // out of ammo: click, then switch to the next animal that can still attack
-    P.fire=.4;sfx('click');
+    // out of ammo: click, then switch to the next animal that can still attack.
+    // An empty animal you switched to yourself (Q/E, wheel) stays held, so you can carry it to a green box
+    P.fire=.4;if(P.emptyOk===P.w){P.fire=1;sfx('click')}else{sfx('click');
     const o=P.own,k=o.indexOf(P.w);
-    for(let i=1;i<o.length;i++){const id=o[(k+i)%o.length];if(hasShots(id)){equip(id);say(WD[P.w]&&WD[o[k]]&&WD[o[k]].coinAmmo?'OUT OF COINS':'OUT OF AMMO','SWITCHED TO '+WD[id].name,C.hp);break}}
+    for(let i=1;i<o.length;i++){const id=o[(k+i)%o.length];if(hasShots(id)){equip(id);say(WD[P.w]&&WD[o[k]]&&WD[o[k]].coinAmmo?'OUT OF COINS':'OUT OF AMMO','SWITCHED TO '+WD[id].name,C.hp);break}}}
   }
   else if(P.fire<=0&&!P.hug){
     P.fire=cdOf(P.w)*(P.rapid?.45:1)/(has('blanket')&&G.still>=3?1.3:1);
@@ -2231,7 +2291,8 @@ function upd(dt){
     S=k0;
     if(finite(P.w)&&P.ammo[P.w]<=0)clipEmpty(P.w);
     if(payCoin)P.coins=Math.max(0,P.coins-1); // the golden eagle pistol spends a coin per shot
-    if(has('extra')&&real(P.w).grp!=='melee'&&!['bat','eel','chicken','dungbeetle','octopus','anglerfish','jellyfish'].includes(real(P.w).id))shot({dmg:.5,col:real(P.w).col});
+    if(!hasShots(P.w))P.emptyOk=null; // the shot that empties it (the clip moment) still auto-switches
+    if(has('extra')&&real(P.w).grp!=='melee'&&!['bat','eel','chicken','dungbeetle','octopus','anglerfish','jellyfish','rooster','beaver','goose'].includes(real(P.w).id))shot({dmg:.5,col:real(P.w).col});
   }
   if(P.beamT>0)P.beamT-=dt;
   if(P.jellyT>0)P.jellyT-=dt;
@@ -2262,6 +2323,10 @@ function upd(dt){
   for(const p of puddles){p.x-=spd*dt;p.t-=dt;
     // dung beetle patches feed whatever stands in them, a little every quarter second
     if(p.feed&&(p.tk-=dt)<=0){p.tk+=INK_TICK;for(const e of en)if(solid(e)&&e.lane===p.lane&&e.x<p.x+p.w&&e.x+e.w>p.x)feed(e,p.feed*INK_TICK,{k:'misc',col:'#a0703a'})}}
+  for(const d of dams){ // dams stay put on screen (they don't scroll with the ground)
+    for(const b of eb)if(!b.dead&&d.hp>0&&ov(d.x,L[d.lane]-14,d.w,14,b.x,b.y,b.w||4,3)){b.dead=1;damHit(d,1)}} // spit is blocked
+  for(const d of dams)if(d.hp<=0)burst(d.x+3,L[d.lane]-6,'#9a6236',8);
+  dams=dams.filter(d=>d.hp>0&&d.x+d.w>0);
   for(const k of cn){
     k.t+=dt;
     if(k.vy!=null){k.y+=k.vy*dt;k.vy+=200*dt;const fl=L[laneAt(k.y+10)]-10;if(k.vy>0&&k.y>=fl){k.y=fl;k.vy=null}}
@@ -2422,6 +2487,8 @@ const SPR={
   gorilla_icon:{p:{g:'#6a6a7a',d:'#2e2e3e',l:'#b8b8cc',k:'#14111f',w:'#ffffff'},r:['................','.....llllll.....','....lggggggl....','...lggggggggl...','..dggddddddggd..','..dggwggggwggd..','..dggkggggkggd..','..dggllllllggd..','..dgglkllklggd..','.ddggllllllggdd.','.dgggddddddgggd.','.dggggggggggggd.','.ddggggggggggdd.','.ddd.dddddd.ddd.','..dd........dd..','................']},
   swordfish:{p:{b:'#7aa8d8',d:'#365c90',l:'#d4ecff',k:'#14111f',w:'#ffffff'},r:['......dd........','.....dbbd.......','.d...dbbbd......','.dd.dbbbbbb.....','..ddbbbbbwkwwww.','..dbbbbllllb....','.dd.dbllllb.....','.d...ddbbd......','................','................']},
   swordfish_icon:{p:{b:'#7aa8d8',d:'#365c90',l:'#d4ecff',k:'#14111f',w:'#ffffff'},r:['.......dd.......','......dbbd......','.....dbbbbd.....','....dbbbbbbd....','...dbwbbbbwbd...','.d.dbkbbbbkbd.d.','dddbbbbbbbbbbddd','.d.dbbbllbbbd.d.','...ddblwwlbdd...','....ddlwwldd....','.....dlwwld.....','......dwwd......','......dwwd......','.......ww.......','.......ww.......','................']},
+  kangaroo:{p:{b:'#c8865a',d:'#8a5432',l:'#f0c8a0',k:'#14111f'},r:['..........d.d...','..........bdb...','.........bbbbk..','.........bbbbbb.','......bbbbbb....','.....bbllbb.....','d...bbbllbbb....','dd..bbbllbb.....','.ddbbbbbbb......','....dddd.ddd....']},
+  kangaroo_icon:{p:{b:'#c8865a',d:'#8a5432',l:'#f0c8a0',k:'#14111f'},r:['................','...dd......dd...','...dbd....dbd...','...dbbd..dbbd...','....dbbbbbbd....','....bbbbbbbb....','...bbkbbbbkbb...','...bbbbbbbbbb...','...bbbbllbbbb...','....bbllllbb....','....bblkklbb....','.....bllllb.....','.....bbllbb.....','....bbbbbbbb....','....dd....dd....','................']},
   elephant:{p:{g:'#9aa0b0',d:'#52586c',l:'#d8dce8',k:'#14111f',w:'#ffffff'},r:['................','......ggggg.....','...ggggdlggg....','..gggggddgwkg...','.dgggggddggggg..','..gggggggggwwg..','...gggggggg..g..','...ggg..ggg..gg.','...ddd..ddd.....','................']},
   elephant_icon:{p:{g:'#9aa0b0',d:'#52586c',l:'#d8dce8',k:'#14111f',w:'#ffffff'},r:['................','................','.....gggggg.....','.ggg.gggggg.ggg.','ggdggggggggggdgg','gddggwggggwggddg','gddggkggggkggddg','ggdggggggggggdgg','.gggggggggggggg.','..ddgwggggwgdd..','....gwwggwwg....','.....gggggg.....','......gggg......','......gggg......','......dlld......','................']},
   hammerhead:{p:{g:'#7a8a9a',d:'#3e4c5c',l:'#dce8f4',k:'#14111f',w:'#ffffff'},r:['................','......gg........','.g...gggg...gg..','.gg..gggg..gwk..','..gggggggggggg..','..gggggggggggg..','.gg..gllllllg...','.g....ddllgd....','................','................']},
@@ -2684,6 +2751,7 @@ function drawWorld(){
     box(0,y+4,W,2,T.shadow);
   }
   box(0,L[4]+4,W,H-L[4],T.shadow);
+  for(const d of dams)drawDam(d);
   for(const p of puddles){c.globalAlpha=.6*Math.min(1,p.t);box(R(p.x),L[p.lane]-2,p.w,2,'#5a3a1a');c.globalAlpha=1}
   for(const h of hz){c.globalAlpha=.45*Math.min(1,h.t);box(R(h.x),h.y-10,14,9,C.stink);box(R(h.x)+3,h.y-13,8,3,C.stink);c.globalAlpha=1}
   for(const s of snacks){const y=L[s.lane]-R((s.drop||0)/.35*30);box(R(s.x),y-5,5,4,'#e8a860');box(R(s.x)+1,y-6,3,1,'#f0d090')}
@@ -2718,6 +2786,7 @@ function drawWorld(){
     c.fillStyle=f.k==='zap'?'#f6f06a':'#fff';
     if(f.k==='zap')for(let i=0;i<f.pts.length-1;i++){const[a,b]=[f.pts[i],f.pts[i+1]];for(let s=0;s<=10;s++)c.fillRect(R(a[0]+(b[0]-a[0])*s/10),R(a[1]+(b[1]-a[1])*s/10+(s%2?2:-2)),2,2)}
     if(f.k==='ring'){const k=1-f.t/(f.dur||.25),x=R(f.x+(f.tx-f.x)*k);c.globalAlpha=.8;for(const y of L)box(x,y-14,2,12,'#c8b8ff');c.globalAlpha=1}
+    if(f.k==='honk'){c.globalAlpha=f.t/.25*.45;const k=1-f.t/.25;for(const z of f.zones){const y=L[z.ln];for(let j=0;j<3;j++){const x=R(z.a+(z.b-z.a)*((k+j/3)%1));box(x,y-16,2,14,'#ffffff')}}c.globalAlpha=1}
     if(f.k==='claw'){c.globalAlpha=Math.min(1,f.t/.2);const k=1-f.t/.35;for(const l of f.lanes){const y=L[l];for(let j=0;j<3;j++){const ox=R(f.x+j*14+k*CLAW_LEN*.6);for(let s=0;s<10;s++)box(ox+s*3,y-20+s*2+j*2,3,2,j===1?'#fff':'#ff8a6a')}}c.globalAlpha=1}
     if(f.k==='pound'){c.globalAlpha=f.t/.25;const ls=f.all?L:[f.y];for(const y of ls){box(R(f.x)-40,y-2,88,2,'#fff')}c.globalAlpha=1}
     if(f.k==='chord'||f.k==='crow'){c.globalAlpha=f.t*.5;box(0,22,W,H-22,f.k==='chord'?C.gold:'#ff8a6a');c.globalAlpha=1}
@@ -3344,7 +3413,7 @@ function pauseMove(dx,dy){
 }
 function pauseOK(){
   const cl=pauseCells()[pausePage];if(!cl)return;
-  if(cl.kind!=='btn'){if(cl.kind==='w'&&cl.id!==P.w&&hasShots(cl.id)){equip(cl.id);sfx('swap')}return} // picking an animal holds it
+  if(cl.kind!=='btn'){if(cl.kind==='w'&&cl.id!==P.w){equip(cl.id);sfx('swap')}return} // picking an animal holds it
   if(cl.k==='resume')togglePause();
   else if(cl.k==='settings')openMenu();
   else if(cl.k==='quit'){newSetup();st='title';sfx('ui')}
@@ -3751,7 +3820,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&st==='play
 
 newSetup();reset();
 // test hook: the automated tests (tests/game.test.mjs) set __MANDA_TEST__ to drive the game without a screen
-if(globalThis.__MANDA_TEST__)globalThis.__MANDA__={get P(){return P},endlessTier,endlessSp,say,SPR,SPR_ALIAS,iconOf,sprite,drawGirl,collIcon,drawSlotTok,get c(){return c},SFX_BASE,MUS_BASE,get mines(){return mines},get overTab(){return overTab},get overSel(){return overSel},OV_LIST_Y,OV_ROWH,hurt,overTap,OV_NEXT,OV_X,OV_W,OV_TAB_Y,get nameTap(){return nameTap},get nameOpen(){return nameOpen},get menu(){return menu},MENU_ROWS,get OPT(){return OPT},get holdFire(){return holdFire},layout,get G(){return G},get st(){return st},set st(v){st=v},get en(){return en},get chest(){return chest},get slot(){return slot},get shop(){return shop},get setup(){return setup},
+if(globalThis.__MANDA_TEST__)globalThis.__MANDA__={get P(){return P},get dams(){return dams},DAM_HP,DAM_FOOD,get eb(){return eb},BEAN_BOX,get bul(){return bul},shot,keys,endlessTier,endlessSp,say,SPR,SPR_ALIAS,iconOf,sprite,drawGirl,collIcon,drawSlotTok,get c(){return c},SFX_BASE,MUS_BASE,get mines(){return mines},get overTab(){return overTab},get overSel(){return overSel},OV_LIST_Y,OV_ROWH,hurt,overTap,OV_NEXT,OV_X,OV_W,OV_TAB_Y,get nameTap(){return nameTap},get nameOpen(){return nameOpen},get menu(){return menu},MENU_ROWS,get OPT(){return OPT},get holdFire(){return holdFire},layout,get G(){return G},get st(){return st},set st(v){st=v},get en(){return en},get chest(){return chest},get slot(){return slot},get shop(){return shop},get setup(){return setup},
   MUS,SONG_IDS,WEAPONS,ITEMS,ACTIVES,addItem,addWeapon,applyRes,befriend,spawnBoss,get mroom(){return mroom},MUS_TABS,saveRun,loadRun,continueRun,setRaw:v=>localStorage.setItem('fl-run',v),get bul(){return bul},get pk(){return pk},get lbv(){return lbv},LB,lbRuns,localRuns,setName,get NAME(){return NAME},boardOf,openBoard,LB_CATS,ASC,AL,unlockAsc,ascOpen,rollItem,tapMenu,SHOP,setChest:c=>{chest=c},TIERS,RAR_POW,rollTier,rollWeapon,openShop,get cn(){return cn},get scents(){return scents},get lionW(){return lionW},get night(){return night},get coll(){return COLL},BOSS_ORDER,get dropped(){return dropped},hurt,equip,takePickup,finite,mk,feed,bearRage,BEAR_SPD,get snacks(){return snacks},CLOV,clovCard,openChest,chamTarget,finite,crownPals,shieldMax,ammoMax,clipEmpty,serpentBonus,dmgMul,goEndless,endBtns,get endSel(){return endSel},get SHIELD_MAX(){return shieldMax()},HEART_ROW,bossChest,get chestS(){return chest},beginStage,priceOf,devStage,neckOf,neckLane,NECK_MAX,spawn,FOES,get dev(){return dev},shopMul,setChestRaw:c=>{chest=c},get slotS(){return slot}};
 document.fonts?.load('8px "Press Start 2P"');
 const hot=window.claude?.hot;
