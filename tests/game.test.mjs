@@ -1900,6 +1900,8 @@ test('scorpion: the sting slows what it hits', () => {
   sc.fire();
   assert.ok(e.hp < e.max, 'stung'); assert.ok(e.slow >= 1.9, 'slowed: ' + e.slow);
   assert.match(sc.desc, /SLOWS/);
+  const hit = e.max - e.hp; assert.ok(Math.abs(hit - 1.4) < 0.01, 'lighter sting: ' + hit);
+  assert.ok(e.dot.some(d => Math.abs(d.r - 1.3) < 0.01 && d.t === 3), 'stronger poison');
 });
 
 test('beaver: log dam holds animals, blocks spit, feeds when hit, and lasts until it breaks or the stage ends', () => {
@@ -1908,8 +1910,11 @@ test('beaver: log dam holds animals, blocks spit, feeds when hit, and lasts unti
   assert.equal(bv.rar, 1); assert.equal(bv.cd, 2); assert.equal(bv.ammo, 10); assert.ok(T.finite('beaver'), '10 ammo');
   T.en.length = 0; T.P.lane = 2; T.P.y = 128; T.dams.length = 0;
   bv.fire(); bv.fire();
-  assert.equal(T.dams.length, 1, 'one dam per lane');
+  assert.equal(T.dams.length, 2, 'a second dam stacks instead of replacing');
+  assert.ok(T.dams[1].x < T.dams[0].x && T.dams[1].x + T.dams[1].w <= T.dams[0].x, 'placed just left of the first');
+  T.dams.length = 1;
   const d = T.dams[0]; assert.equal(d.hp, 10); assert.equal(d.lane, 2);
+  assert.ok(Math.abs(d.x - 384 * 0.9) < 1, 'thrown 90% of the way across: ' + d.x);
   T.keys.hold = 1;
   // nothing touching it: it stays (no self-crumble)
   for (let i = 0; i < 60 * 12; i++) { T.en.length = 0; T.eb.length = 0; step(1); }
@@ -1917,7 +1922,8 @@ test('beaver: log dam holds animals, blocks spit, feeds when hit, and lasts unti
   // one animal runs into it: 1 damage on arrival, then 1 per second, and it is fed each time
   d.x = 200; T.mk('bear', 2, d.x + d.w + 2); const e = T.en[T.en.length - 1]; e.hp = e.max = 1e6; e.sp = 200;
   T.mk('bear', 3, d.x + d.w + 2); const free = T.en[T.en.length - 1]; free.hp = free.max = 1e6; free.sp = 200;
-  for (let i = 0; i < 60 * 3 + 30; i++) step(1);
+  const keep = () => { for (let i = T.en.length - 1; i >= 0; i--) if (T.en[i] !== e && T.en[i] !== free) T.en.splice(i, 1); };
+  for (let i = 0; i < 60 * 3 + 30; i++) { keep(); step(1); }
   assert.ok(e.x >= d.x + d.w - 1, 'held at the dam');
   assert.ok(free.x < e.x - 5, 'other lanes walk on');
   assert.ok(d.hp >= 5.5 && d.hp <= 6.5, 'about 4 hits in 3.5 s: ' + d.hp);
@@ -1931,6 +1937,12 @@ test('beaver: log dam holds animals, blocks spit, feeds when hit, and lasts unti
   for (let i = 0; i < 3; i++) { T.mk('bear', 2, d.x + d.w + 2); const x = T.en[T.en.length - 1]; x.hp = x.max = 1e6; x.sp = 200; }
   for (let i = 0; i < 60 * 3 && T.dams.length; i++) step(1);
   assert.equal(T.dams.length, 0, 'broken by the crowd');
+  // a full lane of dams: the next throw patches the leftmost one instead of placing past Manda
+  T.dams.length = 0; for (let i = 0; i < 60; i++) bv.fire();
+  const n = T.dams.length; assert.ok(n > 5 && T.dams.every(x => x.x >= T.P.x + 20), 'stops before Manda: ' + n);
+  const lm = T.dams.reduce((a, b) => (a.x < b.x ? a : b)); lm.hp = 2; bv.fire();
+  assert.equal(T.dams.length, n); assert.equal(lm.hp, 10, 'leftmost patched');
+  T.dams.length = 0;
   // the stage start clears any dam
   bv.fire(); assert.equal(T.dams.length, 1); T.beginStage(); assert.equal(T.dams.length, 0, 'gone at the end of the stage');
   T.keys.hold = 0;
@@ -2008,4 +2020,77 @@ test('orangutan: rare barrel roller that feeds every animal in the lane once', (
   T.keys.hold = 1; for (let i = 0; i < 120; i++) step(1); T.keys.hold = 0;
   for (const e of es) assert.ok(Math.abs((e.max - e.hp) - 1) < 0.05, 'each fed once: ' + (e.max - e.hp));
   assert.equal(other.hp, other.max, 'other lanes untouched');
+});
+
+test('animal and item tooltips stay short', () => {
+  const { T } = startRun();
+  for (const w of T.WEAPONS) assert.ok(!w.desc || w.desc.length <= 32, w.id + ' desc too long: ' + w.desc);
+  for (const i of T.ITEMS) assert.ok(!i.desc || i.desc.length <= 34, i.id + ' desc too long: ' + i.desc);
+});
+
+test('spring shoes: much faster hops, no double hop', () => {
+  assert.ok(!/has\('spring'\)&&P\.jt</.test(html), 'double hop removed');
+  const { T } = startRun();
+  assert.ok(T.SPRING_HOP < 0.13, 'faster than the old 0.13 s');
+  assert.equal(T.ITEMS.find(i => i.id === 'spring').desc, 'MUCH FASTER HOPS');
+});
+
+test('top bar shows the held animal icon (the active item is on the bottom-right button)', () => {
+  assert.match(html, /const ax=102,hw=WD\[P\.w\];[^\n]*\n\s*if\(!icon\(P\.w,ax,3\)\)/);
+  assert.ok(!/if\(P\.act\)\{const a=AD\[P\.act\],k=P\.actC\/a\.charge;if\(!icon\(P\.act,ax,3\)\)/.test(html), 'active item no longer drawn at the top');
+});
+
+test('pause menu: the resume, settings and quit buttons show no hint in the bottom bar', () => {
+  const { T } = startRun();
+  assert.ok(!/BACK TO THE RUN/.test(html) && /if\(cl\.kind==='btn'\)return null;/.test(html));
+});
+
+test('metronome: epic, ticks every 0.6 s, hops near the tick stack food and off-beat hops reset', () => {
+  const { T, key, step } = startRun();
+  const m = T.ITEMS.find(i => i.id === 'metronome'); assert.equal(m.rar, 3);
+  assert.ok(T.onBeat(0.6 * 5 + 0.05) && T.onBeat(0.6 * 5 - 0.1) && !T.onBeat(0.6 * 5 + 0.3), 'window is about 0.12 s either side');
+  T.P.items.add('metronome'); T.G.metro = 0;
+  const hop = (t, k) => { T.G.time = t; T.P.jt = 1; T.P.lane = T.P.to = 2; key(k); };
+  hop(0.6 * 10 + 0.02, 'w'); hop(0.6 * 11 - 0.05, 's'); hop(0.6 * 12, 'w');
+  assert.equal(T.G.metro, 3, 'three on-beat hops stack');
+  hop(0.6 * 12 + 0.3, 's'); assert.equal(T.G.metro, 0, 'off-beat hop resets');
+  assert.match(html, /sfx\('metro'\)/);
+});
+
+test('piggy bank: +1 coin per 10 held at each stage clear, at most 5', () => {
+  const { T } = startRun();
+  T.P.items.add('piggy');
+  T.P.coins = 37; T.clearStage(); assert.equal(T.P.coins, 40, '37 coins pays 3');
+  T.P.coins = 300; T.clearStage(); assert.equal(T.P.coins, 305, 'capped at 5');
+});
+
+test('hummingbird darts hit the mole (and every shot reaches the shortest animal)', () => {
+  const { T, step } = startRun();
+  const hb = T.WEAPONS.find(w => w.id === 'hummingbird');
+  T.en.length = 0; T.bul.length = 0; T.P.lane = 2; T.P.y = 128;
+  T.mk('mole', 2, 300); const m = T.en[T.en.length - 1]; m.hp = m.max = 1e6; m.up = 1; m.sp = 0; m.x = T.P.x + 60;
+  hb.fire();
+  T.keys.hold = 1; for (let i = 0; i < 20; i++) step(1); T.keys.hold = 0;
+  assert.ok(m.hp < m.max, 'dart fed the mole');
+  assert.ok(!/shot\(\{[^}]*\bh:1[,}]/.test(html), 'no 1 px tall shots left');
+});
+
+test('wind chime stacks on a sweep, keeps it when turning at the top or bottom, resets on a mid turn', () => {
+  const { T } = startRun();
+  T.P.items.add('chime'); T.G.chime = { dir: 0, n: 0 };
+  const base = () => { T.P.items.delete('chime'); const b = T.dmgMul(); T.P.items.add('chime'); return b; };
+  for (let l = 0; l < 4; l++) T.chimeStep(l, l + 1);           // top to bottom
+  assert.equal(T.G.chime.n, T.CHIME_MAX);
+  assert.ok(Math.abs(T.dmgMul() / base() - (1 + T.CHIME_STEP * T.CHIME_MAX)) < 1e-9);
+  T.chimeStep(4, 3);                                            // turn at the bottom: kept
+  assert.equal(T.G.chime.n, T.CHIME_MAX);
+  T.chimeStep(3, 2); T.chimeStep(2, 3);                         // turn in the middle: starts over
+  assert.equal(T.G.chime.n, 1);
+  T.chimeStep(3, 4); assert.equal(T.G.chime.n, 2);              // same direction keeps stacking
+});
+
+test('queen bee pal bees fly fast, like other shots', () => {
+  const { T } = startRun();
+  assert.ok(T.QUEEN_BEE_VX >= 350);
+  assert.match(html, /queenbee:\{t:3[^\n]*vx:QUEEN_BEE_VX/);
 });
