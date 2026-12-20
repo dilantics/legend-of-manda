@@ -2144,7 +2144,7 @@ test('redwood enemies: badger eats double while digging, beetle bounces food bac
   T.feed(b, 1, { k: 'misc' }); assert.equal(b.hp, 99);
   b.dig = 1; T.feed(b, 1, { k: 'misc' }); assert.equal(b.hp, 97, 'digging: double food');
   b.dig = 0; b.cd = 0; const x0 = b.x; step(2); assert.ok(b.dig > 0, 'starts digging'); const x1 = b.x; step(10); assert.equal(b.x, x1, 'stands still while digging');
-  T.en.length = 0; T.mk('beetle', 2, 200); const t = T.en[0]; t.hp = t.max = 50; t.t = 0;
+  T.en.length = 0; T.mk('beetle', 2, 200); const t = T.en[0]; t.hp = t.max = 50; t.t = 0; t.sp = 0;
   for (let i = 0; i < 60 * 3 && !t.guard; i++) step(1);
   assert.ok(t.guard, 'shell turns gold'); t.hp = 50; t.bcd = 0; const eb0 = T.eb.length;
   assert.equal(T.feed(t, 5, { k: 'shot' }), false, 'gold shell takes no food'); assert.equal(t.hp, 50);
@@ -2174,7 +2174,7 @@ test('redwood enemies: shrew lobs onto the platform above or below, stickbug hid
   let aimed = false; for (let i = 0; i < 60 * 3.2 && !T.lobs.length; i++) { step(1); if (k.aim) aimed = true }
   assert.ok(aimed && T.lobs.length === 1 && T.lobs[0].kind === 'seed', 'shimmered, then lobbed a seed');
   T.en.length = 0; T.mk('wpecker', 2, 200); const w = T.en[0]; w.switchX = 199; w.hp = w.max = 99;
-  step(2); assert.ok(w.peck > 0, 'pecking'); const wx = w.x; step(10); assert.equal(w.x, wx, 'stands still while pecking');
+  w.x = 198.5; step(2); assert.ok(w.peck > 0, 'pecking'); const wx = w.x; step(10); assert.equal(w.x, wx, 'stands still while pecking');
   for (let i = 0; i < 60; i++) step(1); assert.notEqual(w.lane, 2, 'then switched platforms');
 });
 
@@ -2313,4 +2313,23 @@ test('hitboxes: melee and straight shots hit every enemy at least 70% of a platf
   T.en.length = 0; T.mk('marshleech', 2, 120); const l = T.en[0]; l.hp = l.max = 99; l.sp = 0;
   for (let i = 0; i < 90 && l.hp === 99; i++) { T.P.x = 100; T.P.fire = 0; step(1) }
   assert.ok(l.hp < 99, 'the leech was fed');
+});
+
+test('ground speed: steps up only at stages 6, 11, 16 and 21, then grows again in endless', () => {
+  const { T } = startRun();
+  const g = T.groundSpd;
+  assert.deepEqual([1, 5, 6, 10, 11, 16, 21, 25].map(g), [45, 45, 53, 53, 61, 69, 77, 77]);
+  assert.equal(g(26), 83); assert.equal(g(30), 107);
+});
+
+test('difficulty steps by set of 5: enemy speed, extra food and arrival rate only change at stages 6, 11, 16, 21, then per stage in endless', () => {
+  const { T } = startRun();
+  for (const f of [T.foeSpdMul, T.foeHpAdd, T.spawnGap, T.groundSpd]) {
+    if (f !== T.spawnGap) { assert.equal(f(6), f(7)); assert.equal(f(21), f(24)) }
+    assert.ok(f(28) !== f(25) || f === T.spawnGap, 'endless keeps growing');
+  }
+  assert.ok(T.spawnGap(1) > T.spawnGap(5) && T.spawnGap(5) > T.spawnGap(6), 'arrivals speed up a little inside a set, more at a new set');
+  assert.deepEqual([1, 6, 11, 16, 21, 25].map(T.foeHpAdd), [0, 1, 2, 3, 4, 4]);
+  assert.ok(Math.abs(T.foeSpdMul(25) - 1.32) < 1e-9);
+  T.G.stage = 8; T.en.length = 0; T.mk('badger', 2, 200); assert.equal(T.en[0].max, T.FOES.badger.hp + 1);
 });
