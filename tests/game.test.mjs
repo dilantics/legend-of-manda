@@ -1971,7 +1971,7 @@ test('kangaroo: epic kick sends an animal down the whole lane, plowing and slowi
   assert.equal(k.rar, 3); assert.equal(k.grp, 'melee'); assert.equal(k.cd, 2); assert.ok(!T.finite('kangaroo'));
   assert.ok(T.SPR.kangaroo && T.SPR.kangaroo_icon, 'has sprites');
   T.en.length = 0; T.P.lane = 2; T.P.y = 128;
-  const put = (lane, dx, type = 'bear') => { T.mk(type, lane, 300); const e = T.en[T.en.length - 1]; e.hp = e.max = 1e6; e.sp = 1; e.x = T.P.x + 8 + dx; return e; };
+  const put = (lane, dx, type = 'bear') => { T.mk(type, lane, 300); const e = T.en[T.en.length - 1]; e.hp = e.max = 1e6; e.sp = 0; e.x = T.P.x + 8 + dx; return e; };
   const t = put(2, 10), a = put(2, 120), b = put(2, 220), other = put(3, 120);
   k.fire();
   const kick = t.max - t.hp; assert.ok(kick >= 8, 'kick food: ' + kick);
@@ -1994,7 +1994,7 @@ test('gorilla: grabs the closest animal and throws it into the next one behind, 
   const g = T.WEAPONS.find(w => w.id === 'gorilla');
   assert.equal(g.rar, 2); assert.equal(g.grp, 'melee');
   T.en.length = 0; T.P.lane = 2; T.P.y = 128;
-  const put = (lane, dx) => { T.mk('bear', lane, 300); const e = T.en[T.en.length - 1]; e.hp = e.max = 1e6; e.sp = 1; e.x = T.P.x + 8 + dx; return e; };
+  const put = (lane, dx) => { T.mk('bear', lane, 300); const e = T.en[T.en.length - 1]; e.hp = e.max = 1e6; e.sp = 0; e.x = T.P.x + 8 + dx; return e; };
   const t = put(2, 8), behind = put(2, 100), far = put(2, 260);
   g.fire();
   assert.ok(t.toss, 'grabbed and thrown'); assert.ok(t.max - t.hp >= 3, 'grab feeds');
@@ -2013,7 +2013,7 @@ test('orangutan: rare barrel roller that feeds every animal in the lane once', (
   assert.equal(o.rar, 2); assert.equal(o.grp, 'ranged'); assert.ok(T.finite('orangutan'));
   assert.ok(T.SPR.orangutan && T.SPR.orangutan_icon && T.SPR.kangaroo, 'has sprites');
   T.en.length = 0; T.bul.length = 0; T.P.lane = 2; T.P.y = 128;
-  const es = [60, 140, 220].map(dx => { T.mk('bear', 2, 300); const e = T.en[T.en.length - 1]; e.hp = e.max = 1e6; e.sp = 1; e.x = T.P.x + 8 + dx; return e; });
+  const es = [60, 140, 220].map(dx => { T.mk('bear', 2, 300); const e = T.en[T.en.length - 1]; e.hp = e.max = 1e6; e.sp = 0; e.x = T.P.x + 8 + dx; return e; });
   T.mk('bear', 3, 300); const other = T.en[T.en.length - 1]; other.hp = other.max = 1e6; other.x = T.P.x + 80;
   o.fire(); const b = T.bul[T.bul.length - 1]; assert.ok(b.barrel);
   T.keys.hold = 1; for (let i = 0; i < 120; i++) step(1); T.keys.hold = 0;
@@ -2317,8 +2317,8 @@ test('hitboxes: melee and straight shots hit every enemy at least 70% of a platf
 test('ground speed: steps up only at stages 6, 11, 16 and 21, then grows again in endless', () => {
   const { T } = startRun();
   const g = T.groundSpd;
-  assert.deepEqual([1, 5, 6, 10, 11, 16, 21, 25].map(g), [45, 45, 53, 53, 61, 69, 77, 77]);
-  assert.equal(g(26), 83); assert.equal(g(30), 107);
+  assert.deepEqual([1, 5, 6, 10, 11, 16, 21, 25].map(g), [26, 26, 29, 29, 32, 35, 38, 38]);
+  assert.equal(g(26), 40); assert.equal(g(30), 48);
 });
 
 test('difficulty steps by set of 5: enemy speed, extra food and arrival rate only change at stages 6, 11, 16, 21, then per stage in endless', () => {
@@ -2343,7 +2343,7 @@ test('classic mode: the game before biomes - no biome enemies or bosses, every b
   for (const s of [6, 8, 10]) { T.G.stage = s; assert.equal(T.biomeOf(s), null); assert.ok(!['REDWOOD BURROWS', 'WHISPERING MARSH'].includes(T.TH().name)) }
   const seen = new Set(); T.G.stage = 9; for (let i = 0; i < 400; i++) { T.en.length = 0; T.spawn(); for (const e of T.en) seen.add(e.type) }
   for (const k of [...WM_NEW, ...RW_NEW]) assert.ok(!seen.has(k), 'no biome enemy ' + k);
-  assert.equal(T.groundSpd(6), 75); assert.equal(T.groundSpd(25), 189);
+  assert.equal(T.groundSpd(6), 38.5); assert.equal(T.groundSpd(25), 86);
   assert.ok(Math.abs(T.foeSpdMul(6) - 1.35) < 1e-9); assert.equal(T.foeHpAdd(10), 3); assert.ok(Math.abs(T.spawnGap(5) - .85) < 1e-9);
   const bosses = new Set(); for (let i = 0; i < 60; i++) { T.en.length = 0; T.G.stage = 10; T.G.lap = 2; T.G.fought = []; T.spawnBoss(); bosses.add(T.en.find(e => e.d.boss).type) }
   assert.ok(bosses.has('gator') && !bosses.has('rootmaw'), 'the alligator is back in the random pool; no rootmaw');
@@ -2427,4 +2427,77 @@ test('giant octopus: the boss after stage 15 (320 food), runs every attack, the 
   step(1); const g = T.surge.waves[0].gap, bad = g === 0 ? 4 : 0; const hp0 = T.P.hp;
   for (let i = 0; i < 160; i++) { T.P.lane = T.P.from = T.P.to = bad; T.P.y = LANES[bad]; T.P.x = 100; step(1) }
   assert.ok(T.P.hp < hp0, 'the wave hurt Manda off the gap');
+});
+
+test('walking enemies never move slower than the ground, so they never look like they walk backwards', () => {
+  const { T, step } = startRun();
+  T.G.stage = 7; T.G.st = 60; T.G.quota = 1e9;                  // tier 2 ground, fully sped up
+  T.en.length = 0;
+  for (const [i, k] of ['beetle', 'stickbug', 'grub', 'shrew', 'badger'].entries()) T.mk(k, i, 330);
+  const es = T.en.slice(); for (const e of es) { if (e.type === 'shrew') e.stop = -1e9; if (e.type === 'badger') e.cd = 99; e.t = 0 } // keep them all walking
+  step(2); const x1 = es.map(e => e.x); step(30);
+  const secs = 30 * 0.0167;
+  es.forEach((e, i) => {
+    if (e.dig > 0 || e.aim || e.fed) return;                     // paused on purpose
+    const v = (x1[i] - e.x) / secs;
+    assert.ok(v >= T.spd * 1.05, `${e.type} moves ${v.toFixed(1)} px/s, ground ${T.spd.toFixed(1)}`);
+  });
+});
+
+test('ground scroll stays under the walkers, and a hiding turtle keeps up with the ground', () => {
+  const { T, step } = startRun();
+  for (const s of [1, 6, 11, 16, 21]) assert.ok(T.groundSpd(s) + T.GROUND_RAMP <= 42, 'stage ' + s + ' ground ' + T.groundSpd(s));
+  T.G.stage = 11; T.G.st = 60; T.G.quota = 1e9; T.en.length = 0;
+  T.mk('turtle', 2, 330); const t = T.en[0]; t.t = 2.3;           // just tucked into its shell
+  step(1); const x0 = t.x; step(20);
+  assert.ok(t.hide, 'still hiding');
+  assert.ok((x0 - t.x) / (20 * 0.0167) >= T.spd, 'moves at least as fast as the ground while hiding');
+});
+
+test('giant octopus is harder on every attack but keeps its openings', () => {
+  const { T, step } = startRun();
+  const O = T.OCT;
+  assert.ok(O.swellWarn < 1 && O.swellW > 30, 'coral swell: shorter warning, wider');
+  assert.ok(O.inkN > 4 && O.inkGap < .35, 'ink lob: more blobs, faster');
+  assert.ok(O.jetN > 3 && O.jetWarn < .8 && O.jetV > 280, 'current jet: more lanes, less warning, faster');
+  assert.ok(O.surgeN > 3 && O.surgeV > 320, 'tidal surge: more and faster waves');
+  T.G.phase = 'boss'; T.en.length = 0; T.spawnBoss('octopus'); const o = T.en.find(e => e.d.boss); o.x = o.home;
+  T.P.lane = 2; T.P.inv = 999; o.atk = { id: 'a1', t: 0 }; step(2);
+  assert.equal(T.swells.length, 3, 'swell rings on your platform and both neighbours');
+  assert.match(html, /a\.sent2&&a\.t>=1\.2/, 'a second ring follows you');
+  // the surge still leaves it washed up
+  o.atk = { id: 'r1', t: 0 }; o.daze = 0; T.P.inv = 999;
+  for (let i = 0; i < 60 * 8 && !(o.daze > 0); i++) step(1);
+  assert.ok(o.daze > 0, 'dazed after the surge');
+});
+
+test('mantis shrimp, goat, elephant and hammerhead have real battle animations, and still hit on the first frame', () => {
+  const { T, step } = startRun();
+  const want = { shrimp: 'punch', goat: 'headbutt', elephant: 'trunk', hammerhead: 'smash' };
+  for (const [id, style] of Object.entries(want)) {
+    assert.equal(typeof T.MELEE_ANIM[style], 'function', style);
+    T.addWeapon(id, 'shop'); T.st = 'play'; T.G.quota = 1e9; T.equip(id);
+    T.en.length = 0; T.P.lane = 2; T.P.y = 128; T.P.mfx.length = 0;
+    T.mk('bear', 2, 300); const e = T.en[0]; e.hp = e.max = 1e6; e.sp = 0; e.x = T.P.x + 14;
+    T.WEAPONS.find(w => w.id === id).fire();
+    assert.ok(e.hp < e.max, id + ' hits at once');
+    assert.ok(T.P.mfx.some(m => m.style === style), id + ' plays ' + style);
+    for (let i = 0; i < 20; i++) step(1);                  // draws every frame of it without errors
+  }
+});
+
+test('hammerhead smash knocks animals far back and stuns them; bosses stand firm', () => {
+  const { T } = startRun();
+  const h = T.WEAPONS.find(w => w.id === 'hammerhead');
+  assert.ok(h.desc.length <= 32 && /KNOCKBACK/.test(h.desc));
+  T.addWeapon('hammerhead', 'shop'); T.st = 'play'; T.G.quota = 1e9; T.equip('hammerhead');
+  T.en.length = 0; T.P.lane = 2; T.P.y = 128;
+  T.mk('bunny', 2, 300); const e = T.en[0]; e.hp = e.max = 1e6; e.x = T.P.x + 14; const x0 = e.x;
+  h.fire();
+  assert.ok(e.x - x0 >= T.HAMMER_KNOCK, 'knocked back ' + (e.x - x0));
+  assert.ok(e.stun > 0, 'stunned');
+  T.en.length = 0; T.G.phase = 'boss'; T.spawnBoss('lion'); const b = T.en[0];
+  b.x = T.P.x + 14; b.y = T.P.y; b.lane = T.P.lane; b.hp = b.max = 1e6; const bx = b.x;
+  h.fire();
+  assert.ok(b.hp < b.max && b.x === bx, 'boss fed but not moved');
 });

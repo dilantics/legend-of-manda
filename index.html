@@ -589,6 +589,7 @@ function shot(o){
   if(has('beans')&&!b.special&&!b.nomod)b.bean=1;
   bul.push(b);return b;
 }
+const HAMMER_KNOCK=48; // how far the hammerhead's smash knocks an animal back (px); bosses don't move
 function melee(o){
   const m=Object.assign({reach:20,h:12,dx:8,lanes:[0],dmg:2,style:'box',dur:.12,col:WD[P.w].col},o);
   const dmg=m.dmg*S,hit=[];
@@ -609,6 +610,7 @@ function melee(o){
     if(m.dot&&landed)e.dot.push({r:m.dot*S,t:3}); // poison only takes when the sting itself fed
     if(m.slow&&landed)e.slow=Math.max(e.slow,m.slow); // scorpion: the sting slows (0.6x speed, like honey)
     if(m.shove)shove(e);
+    if(m.knock&&!e.d.boss){e.x=Math.min(W-e.w,e.x+m.knock);burst(e.x,e.y-e.h/2,'#fff',4)} // hammerhead: sent flying back (bosses stand firm)
   }
   if(has('extra')&&!m.again)later(.1,()=>melee({...o,dmg:(o.dmg||2)*.5,again:1}));
   return hit;
@@ -761,7 +763,7 @@ const WEAPONS=[
     for(const e of en)if(solid(e)&&!e.d.boss&&e.lane===P.lane&&e.x>P.x-4&&e.x<P.x+34){e.x=Math.min(W-e.w,e.x+22);burst(e.x,e.y-e.h/2,this.col,3)}}},
   {id:'cat',name:'CAT',grp:'melee',rar:2,col:'#ffb347',cd:.3,snd:'swish',desc:'CLAW SWIPE - STRONGEST',fire(){melee({reach:20,h:24,dmg:3,style:'swipe',fx:'#ffffff',dx:10})}},
   {id:'goldfish',name:'GOLDFISH',grp:'melee',rar:4,col:'#ffb020',cd:1,snd:'thud',desc:'SLOW SMACK - FRIENDS DROP COINS',fire(){melee({reach:22,h:14,dmg:10,style:'swipe',fx:'#ffd84a',coinKill:1})}},
-  {id:'goat',name:'GOAT',grp:'melee',rar:0,col:'#d8c8a8',cd:.5,snd:'thud',desc:'HEADBUTT - SHOVES A LANE',fire(){melee({reach:26,h:12,dmg:2,shove:1,style:'box'})}},
+  {id:'goat',name:'GOAT',grp:'melee',rar:0,col:'#d8c8a8',cd:.5,snd:'thud',desc:'HEADBUTT - SHOVES A LANE',fire(){melee({reach:26,h:12,dmg:2,shove:1,style:'headbutt',dur:.22})}},
   {id:'beaver',name:'BEAVER',grp:'odd',rar:1,col:'#8a5a3a',cd:DAM_CD,snd:'thud',desc:'LOG DAM - BLOCKS A LANE',fire(){
     // throws a dam 90% across Manda's lane. A lane that already has dams gets the new one just left of them;
     // with no room left before Manda, the leftmost dam is patched back to full instead. Dams last until broken or the stage ends
@@ -785,7 +787,7 @@ const WEAPONS=[
     // a barrel rolls along the platform and feeds every animal it rolls through, once each
     shot({dmg:ORANG_FOOD,vx:ORANG_SPEED,y:P.y-7,w:7,h:7,pierce:999,life:3,special:1,barrel:1,col:'#9a5a2a'})}},
   {id:'swordfish',name:'SWORDFISH',grp:'melee',rar:2,col:'#7aa8d8',cd:.6,snd:'thwip',desc:'LONG STAB - PIERCES LINE',fire(){melee({reach:50,h:6,dmg:3,style:'stab'})}},
-  {id:'elephant',name:'ELEPHANT',grp:'melee',rar:3,col:'#9aa0b0',cd:.9,snd:'trumpet',desc:'TRUNK SWEEP - THREE LANES',fire(){melee({reach:60,h:14,dmg:7,style:'box'});melee({reach:30,h:14,dmg:3.5,lanes:[-1,1],style:'box'})}},
+  {id:'elephant',name:'ELEPHANT',grp:'melee',rar:3,col:'#9aa0b0',cd:.9,snd:'trumpet',desc:'TRUNK SWEEP - THREE LANES',fire(){melee({reach:60,h:14,dmg:7,style:'trunk',dur:.28});melee({reach:30,h:14,dmg:3.5,lanes:[-1,1],style:'trunk',dur:.28})}},
   {id:'kangaroo',name:'KANGAROO',grp:'melee',rar:3,col:'#c8865a',cd:2,snd:'thud',desc:'BIG KICK - DOWN THE LANE',fire(){
     // kicks the closest animal in reach all the way to the end of the lane; it plows into everyone on the way (food + 1 s slow).
     // Bosses can't be kicked away: they take double food instead
@@ -793,8 +795,8 @@ const WEAPONS=[
     P.mfx.push({style:'stab',t:.15,dur:.15,reach:ROO_REACH,h:8,lanes:[0],dx:8,col:this.col});if(!t)return;
     if(t.d.boss){feed(t,ROO_KICK*2*S,{k:'melee'});burst(t.x,t.y-t.h/2,this.col,8);return}
     const ok=feed(t,ROO_KICK*S,{k:'melee'});if(ok&&solid(t)&&!shelled(t)){t.kickV=ROO_SPEED;t.kickHit=new Set([t]);t.kickF=ROO_PLOW*S}shake=Math.max(shake,.06)}},
-  {id:'hammerhead',name:'HAMMERHEAD',grp:'melee',rar:3,col:'#7a8a9a',cd:1.1,snd:'thud',desc:'HEAVY SMASH - STUNS',fire(){melee({reach:22,h:16,dmg:6,stun:.8,style:'box'});shake=Math.max(shake,.08)}},
-  {id:'shrimp',name:'MANTIS SHRIMP',grp:'melee',rar:2,col:'#ff8a6a',cd:.5,snd:'punch',desc:'PUNCH + SHOCKWAVE',fire(){melee({reach:18,h:12,dmg:3.5,style:'box'});shot({dmg:.8,vx:300,life:.3,pierce:999,w:6,h:8,y:P.y-12,special:1,nomod:1,col:'#ffd0c0'})}},
+  {id:'hammerhead',name:'HAMMERHEAD',grp:'melee',rar:3,col:'#7a8a9a',cd:1.1,snd:'thud',desc:'HEAVY SMASH - KNOCKBACK + STUN',fire(){melee({reach:22,h:16,dmg:6,stun:.8,knock:HAMMER_KNOCK,style:'smash',dur:.3});shake=Math.max(shake,.08)}},
+  {id:'shrimp',name:'MANTIS SHRIMP',grp:'melee',rar:2,col:'#ff8a6a',cd:.5,snd:'punch',desc:'PUNCH + SHOCKWAVE',fire(){melee({reach:18,h:12,dmg:3.5,style:'punch',dur:.22});shot({dmg:.8,vx:300,life:.3,pierce:999,w:6,h:8,y:P.y-12,special:1,nomod:1,col:'#ffd0c0'})}},
   {id:'bearcub',name:'BEAR CUB',grp:'melee',rar:3,col:'#a0703a',cd:1.2,snd:'hug',desc:'BEAR HUG - FEEDS 8',fire(){
     if(P.hug)return;const t=en.find(e=>solid(e)&&!shelled(e)&&ov(P.x+6,P.y-14,22,12,e.x,e.y-e.h,e.w,e.h));
     if(t){P.hug={e:t,t:1,dmg:8*S};t.stun=Math.max(t.stun,1.1)}}},
@@ -1229,7 +1231,9 @@ const CL=()=>!!(G&&G.classic); // classic mode: the game as it was before biomes
 const foeSpdMul=s=>CL()?1+(s-1)*.07:1+.08*tierOf(s)+.07*pastTier(s); // 1, 1.08 ... 1.32 by stage 25 (was 1 + 7% every stage)
 const foeHpAdd=s=>CL()?Math.floor((s-1)/3):tierOf(s)+Math.floor(pastTier(s)/3); // +1 food per set for animals with 2+ food
 const spawnGap=s=>CL()?Math.max(.32,1.25-(s-1)*.1):Math.max(.32,1.25-.15*tierOf(s)-.03*((s-1)%5)-.1*pastTier(s)); // seconds between arrivals at the stage start
-const groundSpd=s=>CL()?45+(s-1)*6:45+8*Math.min(4,Math.floor((s-1)/5))+Math.max(0,s-25)*6;
+// kept below the walkers' own speeds (was 45 +8 a tier, +6 a stage in endless) so animals never look like they walk backwards
+const GROUND_RAMP=4;
+const groundSpd=s=>CL()?26+(s-1)*2.5:26+3*tierOf(s)+2*pastTier(s);
 const endlessTier=()=>G&&G.endless?Math.max(0,Math.floor((G.stage-26)/5)+1):0;
 const endlessHp=()=>Math.pow(ENDLESS_HP,endlessTier()),endlessSp=()=>Math.pow(ENDLESS_SP,endlessTier());
 function mk(type,lane,x){
@@ -1406,6 +1410,7 @@ function bossDrops(e){
     pk.push({x,lane,kind});burst(x+3,L[lane]-6,kind==='brown'?'#b07a3a':C.gold,10);sfx('pickup');e.drops++;
   }
 }
+const WALK_MIN=1.15; // walkers move at least 15% faster than the ground
 function updFoe(e,dt){
   if(e.d.boss&&e.max>0)bossDrops(e);
   e.flash=Math.max(0,e.flash-dt);
@@ -1431,7 +1436,7 @@ function updFoe(e,dt){
   e.t+=dt;const x0=e.x;
   switch(e.type){
     case 'bunny':{const k=(e.t*2.2)%1;e.x-=e.sp*dt*(k<.45?2.2:.1);e.hop=k<.45?Math.sin(k/.45*Math.PI)*5:0;break}
-    case 'turtle':e.hide=(e.t%3.2)>2.2;if(!e.hide)e.x-=e.sp*dt;break;
+    case 'turtle':e.hide=(e.t%3.2)>2.2;e.x-=(e.hide?spd:e.sp)*dt;break; // in its shell it rides the ground instead of drifting back
     case 'squirrel':
       e.x-=e.sp*dt;
       if(!e.sw&&e.x<e.switchX){e.sw=1;e.from=e.lane;e.to=e.lane===0?1:e.lane===4?3:e.lane+(rng()<.5?-1:1);e.jt=0}
@@ -1608,6 +1613,9 @@ function updFoe(e,dt){
       if(e.hp<e.max/2){e.stop-=dt;if(e.stop<=0){e.stop=3;slams.push({lane:Math.floor(rng()*5),t:1,on:0,col:'#ff6a3a'})}}
       break;
   }
+  // walkers never move slower than the scrolling ground, or they look like they walk backwards.
+  // only a real walk counts (at least half its own speed), so pauses, creeps and hops keep their feel
+  {const v=(x0-e.x)/dt;if(!e.d.boss&&v>0&&v>=e.sp*.5&&v<spd*WALK_MIN)e.x=x0-spd*WALK_MIN*dt}
   if(e.sting>0&&!e.d.boss&&e.x<x0)e.x=x0+(e.x-x0)*.25; // jellyfish sting: quarter speed
   else if(e.beamT>0&&!e.d.boss&&e.x<x0)e.x=x0+(e.x-x0)*.5; // in the anglerfish light: half speed
   else if(e.crowT>0&&!e.d.boss&&e.x<x0)e.x=x0+(e.x-x0)*.5; // rooster crow: half speed
@@ -2229,37 +2237,45 @@ function updShallows(dt){
   for(const z of swells){z.t+=dt;if(z.t>=z.warn&&P.lane===z.lane&&P.jt>=1&&Math.abs(P.x+4-z.x)<z.w/2)hurt('GIANT OCTOPUS')}
   swells=swells.filter(z=>z.t<z.warn+z.on);
   for(const j of jetWarn)j.t-=dt;jetWarn=jetWarn.filter(j=>j.t>0);
-  if(surge)for(const w of surge.waves)if(w.on){w.x-=320*dt;if(P.jt>=1&&P.lane!==w.gap&&Math.abs(P.x+4-w.x)<8)hurt('GIANT OCTOPUS')}
+  if(surge)for(const w of surge.waves)if(w.on){w.x-=OCT.surgeV*dt;if(P.jt>=1&&P.lane!==w.gap&&Math.abs(P.x+4-w.x)<8)hurt('GIANT OCTOPUS')}
   if(!en.some(e=>e.type==='octopus'&&!e.fed)){swells=[];surge=null;jetWarn=[]}
 }
+// Giant Octopus tuning (made harder: it used to be 1 s swell warning on 2 platforms, 4 ink blobs, 3 jets with 0.8 s warning,
+// 3 surge waves at 320 px/s). The openings stay: 4 s between attacks and 3 s washed up after the surge.
+const OCT={swellWarn:.6,swellOn:2.4,swellW:40,inkN:7,inkGap:.22,jetN:4,jetWarn:.5,jetGap:.6,jetV:360,surgeN:4,surgeWarn:.7,surgeGap:1.4,surgeV:400};
 function octoUpd(e,dt){
   if(e.daze>0){e.daze-=dt;return} // washed up after the tidal surge
   if(e.x>e.home&&!e.atk){e.x=Math.max(e.home,e.x-e.sp*dt);return}
   if(!e.atk){bossWander(e,dt);e.gap-=dt;if(e.gap<=0&&!e.ih)bossNext(e);return}
   const a=e.atk;a.t+=dt;
   if(a.id==='a1'){
-    // CORAL SWELL: rings mark your spot on your platform and one next to it for 1 s, then coral swells there for 2.2 s. Step out.
-    if(!a.sent){a.sent=1;e.reach=1;sfx('windup');
-      for(const l of [P.lane,clamp(P.lane+(rng()<.5?-1:1),0,4)].filter((l,i,arr)=>arr.indexOf(l)===i))swells.push({lane:l,x:clamp(P.x+4,20,W-80),w:30,t:0,warn:1,on:2.2})}
-    if(a.t>=3.4){e.reach=0;bossEnd(e)}
+    // CORAL SWELL: rings mark your spot on your platform and both next to it for 0.6 s, then coral swells there for 2.4 s.
+    // 1.2 s later a second ring lands wherever you moved to. Step out, then step out again.
+    const sw=(l,x)=>swells.push({lane:l,x:clamp(x,20,W-80),w:OCT.swellW,t:0,warn:OCT.swellWarn,on:OCT.swellOn});
+    if(!a.sent){a.sent=1;e.reach=1;sfx('windup');for(const l of new Set([P.lane-1,P.lane,P.lane+1].map(l=>clamp(l,0,4))))sw(l,P.x+4)}
+    if(!a.sent2&&a.t>=1.2){a.sent2=1;sfx('windup');sw(P.lane,P.x+4)}
+    if(a.t>=3.8){e.reach=0;bossEnd(e)}
   }else if(a.id==='a2'){
-    // INK LOB: four ink blobs, 0.35 s apart, onto your platform and the ones next to it; each leaves a puddle that slows you
+    // INK LOB: seven ink blobs, 0.22 s apart, onto your platform and the ones next to it, aimed close; a direct hit hurts
+    // and each leaves a puddle that slows you
     if(a.k==null){a.k=0;sfx('windup')}
-    if(a.k<4&&a.t>=.3+a.k*.35){const l=a.k%2?clamp(P.lane+(rng()<.5?-1:1),0,4):P.lane;lob(e,l,'inkblob',P.x+4+rnd(-24,24));a.k++}
+    if(a.k<OCT.inkN&&a.t>=.3+a.k*OCT.inkGap){const l=a.k%2?clamp(P.lane+(rng()<.5?-1:1),0,4):P.lane;lob(e,l,'inkblob',P.x+4+rnd(-14,14));a.k++}
     if(a.t>=2.8)bossEnd(e);
   }else if(a.id==='a3'){
-    // CURRENT JET: three platforms (yours first) glow blue at the right for 0.8 s, then a stream of bubbles rushes down each, 0.9 s apart
-    if(!a.lanes){a.lanes=[P.lane,...shuffle([0,1,2,3,4].filter(l=>l!==P.lane)).slice(0,2)];a.k=0;a.w=0}
-    if(a.w<3&&a.t>=a.w*.9){jetWarn.push({lane:a.lanes[a.w],t:.8});a.w++}
-    if(a.k<3&&a.t>=.8+a.k*.9){const l=a.lanes[a.k];for(let i=0;i<6;i++)eb.push({by:e,x:W+4+i*10,y:L[l]-10,vx:280,col:'#6fc3ff',w:6,snap:1});sfx('mgun');a.k++}
+    // CURRENT JET: four platforms (yours first, then wherever you are) glow blue at the right for 0.5 s, then a fast stream of
+    // bubbles rushes down each, 0.6 s apart
+    if(!a.lanes){a.lanes=[P.lane,...shuffle([0,1,2,3,4].filter(l=>l!==P.lane)).slice(0,OCT.jetN-1)];a.k=0;a.w=0}
+    if(a.w<OCT.jetN&&a.t>=a.w*OCT.jetGap){if(a.w===2)a.lanes[2]=P.lane;jetWarn.push({lane:a.lanes[a.w],t:OCT.jetWarn});a.w++}
+    if(a.k<OCT.jetN&&a.t>=OCT.jetWarn+a.k*OCT.jetGap){const l=a.lanes[a.k];for(let i=0;i<8;i++)eb.push({by:e,x:W+4+i*10,y:L[l]-10,vx:OCT.jetV,col:'#6fc3ff',w:6,snap:1});sfx('mgun');a.k++}
     if(a.t>=3.6)bossEnd(e);
   }else if(a.id==='r1'){
     // TIDAL SURGE (rare): three waves roll in from the right across every platform but one gap. Each wave's platforms flash
     // gold for 1 s first, and the gap moves each time. Hop into the gap. Then the octopus is washed up for 3 s (dazed: eats 50% more).
-    if(!surge){let g=P.lane;surge={waves:[0,1,2].map(i=>{if(i)g=clamp(g+(rng()<.5?-1:1)*(1+Math.floor(rng()*2)),0,4);return{gap:g,at:1+i*1.8,x:W+10,on:0}})};
+    // (harder: four waves, 0.7 s warning, 1.4 s apart, faster water)
+    if(!surge){let g=P.lane;surge={waves:[...Array(OCT.surgeN).keys()].map(i=>{if(i)g=clamp(g+(rng()<.5?-1:1)*(1+Math.floor(rng()*2)),0,4);return{gap:g,at:OCT.surgeWarn+i*OCT.surgeGap,x:W+10,on:0}})};
       sfx('growl');say('TIDAL SURGE!','HOP INTO THE GAP',C.hp)}
     for(const w of surge.waves)if(!w.on&&a.t>=w.at){w.on=1;sfx('thud');shake=Math.max(shake,.12)}
-    if(a.t>=1+2*1.8+1.6){surge=null;e.daze=3;say('THE OCTOPUS WASHED UP!','FEED IT NOW - EATS 50% MORE',C.gold);bossEnd(e)}
+    if(a.t>=OCT.surgeWarn+(OCT.surgeN-1)*OCT.surgeGap+1.4){surge=null;e.daze=3;say('THE OCTOPUS WASHED UP!','FEED IT NOW - EATS 50% MORE',C.gold);bossEnd(e)}
   }
 }
 // ink blobs, ink puddles and snapping bubbles
@@ -2666,7 +2682,7 @@ function upd(dt){
   if(G.synPop.length&&(G.synPop[0].t+=dt)>=3.6)G.synPop.shift();
   if(G.time-G.lastHop>1.5)G.metro=0;
   if(has('metronome')&&st==='play'&&Math.floor(G.time/METRO_BEAT)!==Math.floor((G.time-dt)/METRO_BEAT))sfx('metro'); // the tick to hop on
-  spd=groundSpd(G.stage)+Math.min(15,G.st*.3);scroll+=dt*spd;
+  spd=groundSpd(G.stage)+Math.min(GROUND_RAMP,G.st*.1);scroll+=dt*spd;
   // sideways movement
   touchTick(dt);
   const kd=(keys.r?1:0)-(keys.l?1:0),dir=P.hug||P.roll?0:(kd||TC.mx),sd=Math.sign(dir);
@@ -3080,6 +3096,42 @@ function drawGirl(x,y){
   if(P.hug)heart(x+10,y-26-Math.floor(blink*6)%2,C.love);
   if(G.owlC>=1&&real(P.w).id==='owl')box(x+12,y-12,2,2,'#fff2c0');
 }
+// battle animations for melee animals (visual only: the hit itself still lands on the first frame).
+// k runs 0 -> 1 over the animation; x0 is where the reach starts; cy is the middle of the lane; r is the lane offset
+const pxb=(x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(R(x),R(y),w,h)};
+const MELEE_ANIM={
+  // mantis shrimp: a club-fist snaps out, cracks with an impact star, then a ring of shock pops past it
+  punch(m,x0,cy,k){
+    const out=k<.3?k/.3:1-(k-.3)/.7*.6,len=R((m.reach-4)*out);
+    pxb(x0,cy-1,len,2,m.col);pxb(x0+len,cy-3,4,6,m.col);pxb(x0+len+1,cy-2,2,2,'#fff4ee');
+    if(k>=.25&&k<.6){const s=k<.4?3:5;pxb(x0+len+5,cy-s,1,s*2+1,'#fff');pxb(x0+len+5-s,cy,s*2+1,1,'#fff')}
+    if(k>=.3){const rr=R(4+(k-.3)/.7*10);c.globalAlpha*=.8;pxb(x0+len+2+rr,cy-rr,1,rr*2,'#ffd0c0');pxb(x0+len+1+rr,cy-rr-1,1,2,'#ffd0c0');pxb(x0+len+1+rr,cy+rr-1,1,2,'#ffd0c0')}
+  },
+  // goat: lowers its horned head and rams forward, speed lines behind, dust where it lands
+  headbutt(m,x0,cy,k){
+    const px=x0+R((m.reach-8)*Math.sin(Math.PI*Math.min(1,k*1.3))),hn='#8a7a5a';
+    for(let i=1;i<=3;i++)pxb(px-3-i*4,cy-3+i*2-4,3,1,m.col);
+    pxb(px,cy-3,7,6,m.col);pxb(px+5,cy-1,1,1,C.dark);pxb(px+6,cy+1,2,2,'#f2efe8');
+    pxb(px-1,cy-5,4,2,hn);pxb(px+2,cy-6,2,2,hn);pxb(px-2,cy-3,2,3,hn);
+    if(k>.35&&k<.75){pxb(px+9,cy-4,1,1,'#fff');pxb(px+10,cy,1,1,'#fff');pxb(px+9,cy+3,1,1,'#fff')}
+  },
+  // elephant: the trunk uncurls down the middle lane and slaps with a curled tip; side lanes get a dusty swoosh
+  trunk(m,x0,cy,k,r){
+    if(r!==0){const w=R(m.reach*Math.min(1,k*1.6));c.globalAlpha*=.7;for(let i=0;i<w;i+=3)pxb(x0+i,cy+2-R(Math.sin(i/m.reach*Math.PI)*4),2,1,'#d8c8a8');pxb(x0+w,cy-1,2,3,'#d8c8a8');return}
+    const e=Math.min(1,k*1.8),len=R((m.reach-6)*e),drop=k<.55?0:R((k-.55)/.45*3);
+    for(let i=0;i<len;i+=2){const yy=cy-2+R(Math.sin(i/len*Math.PI)*-3)+drop;pxb(x0+i,yy,2,3,m.col);if(i%6===0)pxb(x0+i,yy+2,2,1,'#6a7080')}
+    const tx=x0+len,ty=cy-2+drop;pxb(tx,ty-2,3,3,m.col);pxb(tx+2,ty,2,3,m.col);pxb(tx,ty+2,2,1,m.col);
+    if(e>=1&&k<.75){pxb(tx+5,ty-3,1,2,'#fff');pxb(tx+6,ty+1,2,1,'#fff');pxb(tx+5,ty+4,1,2,'#fff')}
+  },
+  // hammerhead: the wide head rears up and slams down on the lane, cracking it, with stars for the stun
+  smash(m,x0,cy,k){
+    const mx=x0+R(m.reach/2),fall=k<.35?k/.35:1,hy=R(cy-16+16*fall*fall),gr=cy+5;
+    pxb(mx-1,hy-6,3,6,m.col);pxb(mx-7,hy,15,4,m.col);pxb(mx-7,hy+1,1,1,C.dark);pxb(mx+7,hy+1,1,1,C.dark);pxb(mx-5,hy-1,11,1,'#a8b8c8');
+    if(k>=.35){const s=(k-.35)/.65,w=R(4+s*14);c.globalAlpha*=1-s*.7;
+      pxb(mx-w,gr,w*2+1,1,'#fff');pxb(mx-w-2,gr-1,2,1,'#fff');pxb(mx+w+1,gr-1,2,1,'#fff');
+      for(let i=0;i<3;i++){const a=s*6+i*2.1;pxb(mx+Math.cos(a)*8,hy-6+Math.sin(a)*2,2,2,C.gold)}}
+  }
+};
 function drawMelee(x,y){
   for(const m of P.mfx){
     const k=1-m.t/m.dur;c.fillStyle=m.col;c.globalAlpha=Math.max(.2,1-k*.6);
@@ -3090,6 +3142,7 @@ function drawMelee(x,y){
       else if(m.style==='swipe'){const ang=-1.1+2.2*k;for(let i=3;i<m.reach;i+=2)c.fillRect(R(x+m.dx+Math.cos(ang)*i),R(cy+Math.sin(ang)*i*m.h/24),2,2)}
       else if(m.style==='cone'){for(let i=0;i<m.reach;i+=4){const hh=R(i*m.h/m.reach);c.fillRect(x+m.dx+i,cy-hh/2,2,hh)}}
       else if(m.style==='wave'){const w=R(m.reach*k);c.fillRect(x+m.dx,(r===0?y:L[ln])-3,w,2);c.fillRect(x+m.dx+w,(r===0?y:L[ln])-6,3,5)}
+      else if(MELEE_ANIM[m.style]){const ga=c.globalAlpha;MELEE_ANIM[m.style](m,x+m.dx,cy,k,r);c.globalAlpha=ga}
       else{c.fillRect(x+m.dx,cy-m.h/2,m.reach,1);c.fillRect(x+m.dx,cy+m.h/2,m.reach,1);c.fillRect(x+m.dx+m.reach,cy-m.h/2,1,m.h)}
     }
     c.globalAlpha=1;
@@ -4397,7 +4450,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&st==='play
 
 newSetup();reset();
 // test hook: the automated tests (tests/game.test.mjs) set __MANDA_TEST__ to drive the game without a screen
-if(globalThis.__MANDA_TEST__)globalThis.__MANDA__={get P(){return P},clearStage,QUEEN_BEE_VX,chimeStep,chimeNext,CHIME_STEP,CHIME_MAX,METRO_BEAT,METRO_WIN,onBeat,SPRING_HOP,get dams(){return dams},DAM_HP,DAM_FOOD,get eb(){return eb},BEAN_BOX,get bul(){return bul},shot,keys,endlessTier,endlessSp,say,SPR,SPR_ALIAS,iconOf,sprite,drawGirl,collIcon,drawSlotTok,get c(){return c},SFX_BASE,MUS_BASE,get mines(){return mines},get overTab(){return overTab},get overSel(){return overSel},OV_LIST_Y,OV_ROWH,hurt,overTap,OV_NEXT,OV_X,OV_W,OV_TAB_Y,get nameTap(){return nameTap},get nameOpen(){return nameOpen},get menu(){return menu},MENU_ROWS,get OPT(){return OPT},get holdFire(){return holdFire},layout,get G(){return G},get st(){return st},set st(v){st=v},get en(){return en},get chest(){return chest},get slot(){return slot},get shop(){return shop},get setup(){return setup},
+if(globalThis.__MANDA_TEST__)globalThis.__MANDA__={get P(){return P},clearStage,MELEE_ANIM,HAMMER_KNOCK,QUEEN_BEE_VX,OCT,get swells(){return swells},WALK_MIN,groundSpd,GROUND_RAMP,get spd(){return spd},chimeStep,chimeNext,CHIME_STEP,CHIME_MAX,METRO_BEAT,METRO_WIN,onBeat,SPRING_HOP,get dams(){return dams},DAM_HP,DAM_FOOD,get eb(){return eb},BEAN_BOX,get bul(){return bul},shot,keys,endlessTier,endlessSp,say,SPR,SPR_ALIAS,iconOf,sprite,drawGirl,collIcon,drawSlotTok,get c(){return c},SFX_BASE,MUS_BASE,get mines(){return mines},get overTab(){return overTab},get overSel(){return overSel},OV_LIST_Y,OV_ROWH,hurt,overTap,OV_NEXT,OV_X,OV_W,OV_TAB_Y,get nameTap(){return nameTap},get nameOpen(){return nameOpen},get menu(){return menu},MENU_ROWS,get OPT(){return OPT},get holdFire(){return holdFire},layout,get G(){return G},get st(){return st},set st(v){st=v},get en(){return en},get chest(){return chest},get slot(){return slot},get shop(){return shop},get setup(){return setup},
   MUS,SONG_IDS,WEAPONS,ITEMS,ACTIVES,addItem,addWeapon,applyRes,befriend,spawnBoss,get mroom(){return mroom},MUS_TABS,saveRun,loadRun,continueRun,setRaw:v=>localStorage.setItem('fl-run',v),get bul(){return bul},get pk(){return pk},get lbv(){return lbv},LB,lbRuns,localRuns,setName,get NAME(){return NAME},boardOf,openBoard,LB_CATS,ASC,AL,unlockAsc,ascOpen,rollItem,tapMenu,SHOP,setChest:c=>{chest=c},TIERS,RAR_POW,rollTier,rollWeapon,openShop,get cn(){return cn},get scents(){return scents},get lionW(){return lionW},get night(){return night},get coll(){return COLL},BOSS_ORDER,get dropped(){return dropped},hurt,equip,takePickup,finite,mk,feed,bearRage,BEAR_SPD,get snacks(){return snacks},CLOV,clovCard,openChest,chamTarget,finite,crownPals,shieldMax,ammoMax,clipEmpty,serpentBonus,dmgMul,goEndless,endBtns,get endSel(){return endSel},get SHIELD_MAX(){return shieldMax()},HEART_ROW,bossChest,get chestS(){return chest},beginStage,priceOf,devStage,neckOf,neckLane,NECK_MAX,spawn,FOES,BIOMES,octoUpd,get inks(){return inks},get swells(){return swells},get surge(){return surge},get jetWarn(){return jetWarn},groundSpd,tierOf,foeSpdMul,foeHpAdd,spawnGap,hbox,HIT_H,straightShot,biomeOf,bioTier,rollBiomes,BIOME_BOSSES,devBiome,TH,lob,get lobs(){return lobs},get rwaves(){return rwaves},get caveIn(){return caveIn},get dev(){return dev},shopMul,setChestRaw:c=>{chest=c},get slotS(){return slot}};
 document.fonts?.load('8px "Press Start 2P"');
 const hot=window.claude?.hot;
