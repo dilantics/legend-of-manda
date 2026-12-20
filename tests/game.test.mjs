@@ -526,7 +526,7 @@ test('music room: tabs and pages, every theme reachable, the Sky stage keeps its
   const seen = new Set();
   for (let t = 0; t < 3; t++) { const n = T.MUS_TABS[T.mroom.tab].ids().length; for (let i = 0; i < n; i++) { seen.add(T.SONG_IDS[T.MUS.pick]); key('s') } key('e') }
   assert.equal(seen.size, T.SONG_IDS.length, 'every theme is in a tab');
-  assert.deepEqual(T.MUS_TABS[2].ids(), ['boss', 'soar', 'prowl', 'howl', 'bayou', 'sting', 'rootquake']);
+  assert.deepEqual(T.MUS_TABS[2].ids(), ['boss', 'soar', 'prowl', 'howl', 'bayou', 'sting', 'inkstorm', 'rootquake']);
   key('d'); key('a');
   assert.equal(T.SONG_IDS.filter(id => id === 'sky').length, 1);
   key('Escape'); assert.equal(T.st, 'title');
@@ -2353,4 +2353,78 @@ test('boss rush is hidden from the mode list for now', () => {
   const { T, key, step } = boot();
   step(2); key('s'); key('s'); const seen = new Set(); for (let i = 0; i < 8; i++) { key('d'); seen.add(T.setup.mode) }
   assert.deepEqual([...seen].sort(), [0, 1, 3]); assert.ok(!T.LB_CATS().some(c => c.k === 'rush'));
+});
+
+
+// ---------- Coral Shallows: the tier 3 biome (stages 11-15), boss: the Giant Octopus ----------
+const CS_NEW = ['crab', 'seaurchin', 'flyingfish', 'hermitcrab', 'pufferfish', 'morayeel', 'inksquid', 'pistolshrimp'];
+test('coral shallows: stages 11-15 use its look, song and enemies, unlocking stage by stage', () => {
+  const { T } = startRun();
+  T.st = 'play'; T.G.quota = 1e9;
+  for (let s = 11; s <= 15; s++) { T.G.stage = s; assert.equal(T.TH().name, 'CORAL SHALLOWS'); assert.equal(T.TH().song, 'shallows') }
+  assert.equal(T.BIOMES.find(b => b.name === 'CORAL SHALLOWS').bg, '#0e2a36');
+  const types = s => { T.G.stage = s; const seen = new Set(); for (let i = 0; i < 500; i++) { T.en.length = 0; T.spawn(); for (const e of T.en) seen.add(e.type) } return seen };
+  const st = [11, 12, 13, 14].map(types);
+  assert.deepEqual([...st[0]].sort(), ['crab', 'flyingfish', 'seaurchin', 'turtle']);
+  assert.deepEqual([...st[1]].sort(), ['crab', 'flyingfish', 'hermitcrab', 'seaurchin', 'turtle']);
+  assert.ok(st[2].has('pufferfish') && !st[2].has('morayeel'));
+  assert.ok(st[3].has('morayeel') && st[3].has('inksquid') && st[3].has('pistolshrimp') && st[3].size === 9);
+  for (const s of [6, 9, 16, 20]) for (const t of types(s)) assert.ok(!CS_NEW.includes(t), 'no coral enemies on stage ' + s + ': ' + t);
+  T.G.stage = 11; T.en.length = 0; for (let i = 0; i < 80 && !T.en.some(e => e.type === 'seaurchin'); i++) { T.en.length = 0; T.spawn() }
+  const n = T.en.filter(e => e.type === 'seaurchin').length; assert.ok(n === 2 || n === 3, 'urchins come in 2s or 3s');
+  T.G.stage = 14; T.en.length = 0; for (let i = 0; i < 300; i++) T.spawn();
+  assert.ok(T.en.filter(e => e.d.ranged).length <= 2, 'ranged cap');
+  for (const k of [...CS_NEW, 'octopus']) assert.ok(T.FOES[k].tip.length <= 32, k + ' tip is short');
+});
+
+test('coral enemies: hermit crab drops its shell and sprints, swollen pufferfish soaks up shots, moray lunges when you are on its platform, squid ink slows you, shrimp snaps a bubble', () => {
+  const { T, step } = startRun();
+  T.st = 'play'; T.G.quota = 1e9; T.G.stage = 14; T.G.phase = 'reward';
+  T.P.lane = T.P.from = T.P.to = 3; T.P.y = LANES[3]; T.P.x = 100;
+  T.en.length = 0; T.mk('hermitcrab', 2, 300); const h = T.en[0]; h.hp = h.max = 10; const sp0 = h.sp;
+  T.feed(h, 5, { k: 'misc' }); step(1); assert.ok(h.shellDropped && h.sp > sp0 * 2, 'sprints without its shell');
+  T.en.length = 0; T.mk('pufferfish', 2, 200); const p = T.en[0]; p.hp = p.max = 99; p.t = 0; p.sp = 0;
+  T.mk('crab', 2, 240); const c = T.en[1]; c.hp = c.max = 99; c.sp = 0; c.switchX = -999;
+  for (let i = 0; i < 60 * 3 && !p.swollen; i++) step(1); assert.ok(p.swollen);
+  T.bul.push({ x: 199, y: p.y - 6, vx: 300, vy: 0, dmg: 1, col: '#fff', w: 4, h: 2, pierce: 5, life: 1, trav: 0, hit: new Set(), k: 'shot' });
+  for (let i = 0; i < 20; i++) step(1); assert.equal(c.hp, 99, 'the crab behind it was not fed');
+  T.en.length = 0; T.bul.length = 0; T.mk('morayeel', 2, 260); const m = T.en[0]; m.hp = m.max = 99; m.stop = 258;
+  for (let i = 0; i < 60; i++) step(1); assert.equal(m.ph, 1, 'lurks while you are elsewhere');
+  T.P.lane = T.P.from = T.P.to = 2; T.P.y = LANES[2]; T.P.x = 40;
+  let warned = false; for (let i = 0; i < 90 && m.ph < 3; i++) { step(1); if (m.warn > 0) warned = true }
+  assert.ok(warned && m.ph === 3, 'showed its teeth, then lunged'); const mx = m.x; step(6); assert.ok(mx - m.x > 25, 'lunges fast');
+  T.en.length = 0; T.P.lane = T.P.from = T.P.to = 3; T.P.y = LANES[3]; T.P.x = 100;
+  T.mk('inksquid', 1, 260); const q = T.en[0]; q.hp = q.max = 99; q.stop = 300; q.cd = .1; T.P.inv = 99;
+  for (let i = 0; i < 90 && !T.inks.length; i++) { T.P.x = 100; step(1) }
+  assert.equal(T.inks.length, 1, 'ink puddle left behind'); assert.equal(T.inks[0].lane, 3);
+  step(2); assert.ok(T.P.inkT > 0, 'standing in ink slows Manda');
+  T.en.length = 0; T.mk('pistolshrimp', 2, 260); const s = T.en[0]; s.hp = s.max = 99; s.stop = 300; s.cd = .5; const eb0 = T.eb.length;
+  let aimed = false; for (let i = 0; i < 60 && T.eb.length === eb0; i++) { step(1); if (s.aim) aimed = true }
+  assert.ok(aimed && T.eb[T.eb.length - 1].snap && T.eb[T.eb.length - 1].vx >= 240, 'aims, then snaps a fast bubble');
+  for (const k of CS_NEW) { T.en.length = 0; T.mk(k, 2, 250); for (let i = 0; i < 120; i++) step(1); assert.ok(T.en.every(e => Number.isFinite(e.x) && Number.isFinite(e.y)), k) }
+});
+
+test('giant octopus: the boss after stage 15 (320 food), runs every attack, the tidal surge leaves it dazed, waves hurt outside the gap', () => {
+  const { T, step } = startRun();
+  T.st = 'play'; T.G.quota = 1e9; T.G.stage = 15; T.G.lap = 3; T.G.phase = 'fight'; T.en.length = 0;
+  T.spawnBoss();
+  const b = T.en.find(e => e.d.boss); assert.equal(b.type, 'octopus'); assert.equal(b.max, 320);
+  const seen = new Set(); let swell = false, ink = false, jets = false, waves = false, dazed = false;
+  for (let i = 0; i < 60 * 120 && !(seen.size === 4 && !b.atk && b.queue.length === 0 && dazed); i++) {
+    if (i % 90 === 0) { const l = (i / 90) % 5; T.P.lane = T.P.from = T.P.to = l; T.P.y = LANES[l] }
+    T.P.hp = T.P.max; T.P.inv = 5; step(1);
+    assert.ok(Number.isFinite(b.x) && Number.isFinite(b.y));
+    if (b.atk) seen.add(b.atk.id);
+    if (T.swells.length) swell = true; if (T.lobs.some(l => l.kind === 'inkblob')) ink = true;
+    if (T.eb.some(e => e.snap && e.by === b)) jets = true; if (T.surge && T.surge.waves.some(w => w.on)) waves = true;
+    if (b.daze > 0) dazed = true;
+  }
+  assert.deepEqual([...seen].sort(), ['a1', 'a2', 'a3', 'r1']);
+  assert.ok(swell && ink && jets && waves && dazed, 'coral, ink, jets, surge, then dazed');
+  // a wave hurts off the gap
+  T.en.length = 0; T.spawnBoss('octopus'); const o = T.en.find(e => e.d.boss); o.x = o.home; o.atk = { id: 'r1', t: 0 };
+  T.P.lane = T.P.from = T.P.to = 2; T.P.y = LANES[2]; T.P.inv = 0; T.P.hp = T.P.max; T.P.shield = 0; T.P.x = 100;
+  step(1); const g = T.surge.waves[0].gap, bad = g === 0 ? 4 : 0; const hp0 = T.P.hp;
+  for (let i = 0; i < 160; i++) { T.P.lane = T.P.from = T.P.to = bad; T.P.y = LANES[bad]; T.P.x = 100; step(1) }
+  assert.ok(T.P.hp < hp0, 'the wave hurt Manda off the gap');
 });
