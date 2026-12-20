@@ -135,7 +135,7 @@ const BIOMES=[
 ];
 // each run picks one biome per tier at the start (G.bio: first stage -> biome name); biome bosses leave the random boss pool
 const bioTier=s=>BIOMES.filter(b=>s>=b.first&&s<=b.last);
-const biomeOf=s=>{const c=bioTier(s);if(!c.length)return null;const n=G&&G.bio&&G.bio[c[0].first];return c.find(b=>b.name===n)||c[0]};
+const biomeOf=s=>{if(G&&G.classic)return null;const c=bioTier(s);if(!c.length)return null;const n=G&&G.bio&&G.bio[c[0].first];return c.find(b=>b.name===n)||c[0]};
 function rollBiomes(){const o={};for(const b of BIOMES)if(!(b.first in o))o[b.first]=pick(bioTier(b.first)).name;return o}
 const BIOME_BOSSES=new Set(BIOMES.map(b=>b.boss));
 
@@ -1006,7 +1006,7 @@ const dayKey=()=>{const d=new Date();return d.getFullYear()+String(d.getMonth()+
 const cleanName=v=>String(v||'').toUpperCase().replace(/[^A-Z0-9 ]/g,'').replace(/\s+/g,' ').trim().slice(0,10);
 let NAME='';try{NAME=cleanName(localStorage.getItem('fl-name'))}catch(e){}
 function setName(n){NAME=cleanName(n);try{localStorage.setItem('fl-name',NAME)}catch(e){}}
-const boardOf=g=>g.endless?'endless':g.rush?'rush':g.daily?'daily-'+(g.day||dayKey()):'a'+(g.asc||0);
+const boardOf=g=>g.classic?'classic':g.endless?'endless':g.rush?'rush':g.daily?'daily-'+(g.day||dayKey()):'a'+(g.asc||0);
 const LB={sb:null,cache:{},loading:0,err:0};
 function localRuns(){try{const a=JSON.parse(localStorage.getItem('fl-runs')||'[]');return Array.isArray(a)?a:[]}catch(e){return[]}}
 // keeps the best 10 runs per board (per player), so documents stay small
@@ -1082,7 +1082,7 @@ function askName(done,initial,edit){ // edit: opened from settings to change the
   inp.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter')accept();else if(e.key==='Escape'){close();if(!initial&&done)done()}});
 }
 // ---------- the leaderboard screen ----------
-const LB_CATS=()=>[{k:'a0',name:'BASE GAME'},...[1,2,3,4,5,6,7,8,9,10].map(n=>({k:'a'+n,name:'APPETITE '+n})),{k:'rush',name:'BOSS RUSH'},{k:'endless',name:'ENDLESS'},{k:'daily-'+dayKey(),name:'DAILY '+dayKey().slice(4,6)+'/'+dayKey().slice(6)}];
+const LB_CATS=()=>[{k:'a0',name:'BASE GAME'},...[1,2,3,4,5,6,7,8,9,10].map(n=>({k:'a'+n,name:'APPETITE '+n})),{k:'classic',name:'CLASSIC'},{k:'endless',name:'ENDLESS'},{k:'daily-'+dayKey(),name:'DAILY '+dayKey().slice(4,6)+'/'+dayKey().slice(6)}];
 let lbv={cat:0,tab:0,from:'title'};
 function openBoard(from){
   const cats=LB_CATS();let cat=0;
@@ -1188,7 +1188,7 @@ function startRun(){
     G.phase='reward';G.banner=0;G.bossT=3;G.rushGear={w:s,i:it.id};st='gear';sfx('ui');return;
   }
   const s=setup.starters[setup.si];P.own=[s];P.w=s;P.starter=s;seeColl('w',s);
-  G.dev=setup.mode===3&&devName()?1:0;
+  G.dev=setup.mode===4&&devName()?1:0;G.classic=setup.mode===3?1:0;
   G.daily=setup.mode===1?1:0;G.day=dayKey();G.asc=G.daily?0:Math.min(setup.asc||0,ascOpen()); // daily runs are always ascension 0
  if(asc(AL.hurt))P.hp=3; // start a little hurt
   st='play';sfx('ui');
@@ -1202,10 +1202,11 @@ const ENDLESS_HP=1.5,ENDLESS_SP=1.15;
 // ground scroll speed: +8 at the start of each tier (stages 6, 11, 16, 21), flat inside a tier; endless (26+) adds 6 a stage again
 // difficulty steps by set of 5 (one biome each), not by stage: tierOf = 0 for stages 1-5 ... 4 for 21-25; endless (26+) adds per stage again
 const tierOf=s=>Math.min(4,Math.floor((s-1)/5)),pastTier=s=>Math.max(0,s-25);
-const foeSpdMul=s=>1+.08*tierOf(s)+.07*pastTier(s); // 1, 1.08 ... 1.32 by stage 25 (was 1 + 7% every stage)
-const foeHpAdd=s=>tierOf(s)+Math.floor(pastTier(s)/3); // +1 food per set for animals with 2+ food
-const spawnGap=s=>Math.max(.32,1.25-.15*tierOf(s)-.03*((s-1)%5)-.1*pastTier(s)); // seconds between arrivals at the stage start
-const groundSpd=s=>45+8*Math.min(4,Math.floor((s-1)/5))+Math.max(0,s-25)*6;
+const CL=()=>!!(G&&G.classic); // classic mode: the game as it was before biomes, every stage a bit harder and faster
+const foeSpdMul=s=>CL()?1+(s-1)*.07:1+.08*tierOf(s)+.07*pastTier(s); // 1, 1.08 ... 1.32 by stage 25 (was 1 + 7% every stage)
+const foeHpAdd=s=>CL()?Math.floor((s-1)/3):tierOf(s)+Math.floor(pastTier(s)/3); // +1 food per set for animals with 2+ food
+const spawnGap=s=>CL()?Math.max(.32,1.25-(s-1)*.1):Math.max(.32,1.25-.15*tierOf(s)-.03*((s-1)%5)-.1*pastTier(s)); // seconds between arrivals at the stage start
+const groundSpd=s=>CL()?45+(s-1)*6:45+8*Math.min(4,Math.floor((s-1)/5))+Math.max(0,s-25)*6;
 const endlessTier=()=>G&&G.endless?Math.max(0,Math.floor((G.stage-26)/5)+1):0;
 const endlessHp=()=>Math.pow(ENDLESS_HP,endlessTier()),endlessSp=()=>Math.pow(ENDLESS_SP,endlessTier());
 function mk(type,lane,x){
@@ -1783,7 +1784,7 @@ const BOSS_ORDER=BOSS_POOL;
 const bossHP=(d)=>R(160*(1+.5*(G.lap-1))*(d.big?1:.75)*(has('junk')?1.2:1)*endlessHp());
 function spawnBoss(force){
   G.phase='boss';if(G.rush){G.stageFood=0;G.bclip=0} // each boss rush fight counts as a stage
-  const rand=G.rush?BOSS_POOL:BOSS_POOL.filter(b=>!BIOME_BOSSES.has(b)),left=rand.filter(b=>!G.fought.includes(b));
+  const rand=G.rush||G.classic?BOSS_POOL:BOSS_POOL.filter(b=>!BIOME_BOSSES.has(b)),left=rand.filter(b=>!G.fought.includes(b));
   const bio=!G.rush&&biomeOf(G.stage),id=force||(bio&&bio.boss)||pick(left.length?left:rand),d=FOES[id];
   G.forceBoss=null;saveRun('boss',id);
   G.fought.push(id);
@@ -3311,11 +3312,11 @@ function drawTitle(){
   txt('LEGEND OF MANDA',W/2,10,C.me,16,'center');
   txt('FEED HUNGRY ANIMALS, MAKE FRIENDS',W/2,30,C.ink,8,'center');
   const s=setup,sv=loadRun(),sum=sv&&runSummary(sv);
-  if(s.mode===3&&!devName())s.mode=0; // developer mode is only offered to DILANTICS
+  if(s.mode===4&&!devName())s.mode=0; // developer mode is only offered to DILANTICS
   const rows=[
     ['STARTER',WD[s.starters[s.si]].name,WD[s.starters[s.si]].desc],
     ['APPETITE',s.asc?'LEVEL '+s.asc:'OFF',s.asc?(s.asc>1?'+ ':'')+ASC[s.asc]:'HARDER RUNS, ONE RULE AT A TIME'],
-    ['MODE',['NORMAL','DAILY','BOSS RUSH','DEVELOPER'][s.mode],['RANDOM RUN','SAME LOOT FOR EVERYONE TODAY','5 BOSSES, RANDOM GEAR','ANY ANIMAL OR ITEM, SKIP TO ANY BOSS'][s.mode]],
+    ['MODE',['NORMAL','DAILY','BOSS RUSH','CLASSIC','DEVELOPER'][s.mode],['RANDOM RUN','SAME LOOT FOR EVERYONE TODAY','5 BOSSES, RANDOM GEAR','THE ORIGINAL - NO BIOMES, FASTER RAMP','ANY ANIMAL OR ITEM, SKIP TO ANY BOSS'][s.mode]],
     ['MUSIC ROOM','',SONG_IDS.length+' THEMES - LISTEN AND TRANSITION'],
     ['COLLECTION','',collFound()+'/'+collTotal()+' FOUND - EVERY ANIMAL AND ITEM'],
     ['LEADERBOARD','',(NAME?NAME+' - ':'')+'TOP SCORES FOR EVERY MODE']
@@ -3960,11 +3961,13 @@ function menuNav(d){
   else if(st==='wheel'){wheel.cur=(wheel.cur+d+P.own.length)%P.own.length;sfx('rtick')}
   else if(st==='slot'&&slot.res.length>1&&slot.t>=2.1){slot.sel=1-slot.sel;sfx('rtick')}
 }
+// title MODE row: 0 normal, 1 daily, 3 classic, 4 developer (DILANTICS only). Boss rush (2) is hidden for now; its code stays
+const MODES_SHOWN=()=>[0,1,3].concat(devName()?[4]:[]);
 function menuX(d){
   if(st==='menu'){menuChange(d);return}
   if(st==='title'){
     const s=setup;
-    s.confirm=0;if(s.row===0)s.si=(s.si+d+3)%3;else if(s.row===1){const n=ascOpen()+1;s.asc=((s.asc||0)+d+n)%n}else if(s.row===2){const n=devName()?4:3;s.mode=(Math.min(s.mode,n-1)+d+n)%n}
+    s.confirm=0;if(s.row===0)s.si=(s.si+d+3)%3;else if(s.row===1){const n=ascOpen()+1;s.asc=((s.asc||0)+d+n)%n}else if(s.row===2){const ms=MODES_SHOWN();s.mode=ms[(Math.max(0,ms.indexOf(s.mode))+d+ms.length)%ms.length]}
     else if(s.row===6)s.col=loadRun()?1-s.col:1;
     sfx('rtick');
   }else if(st==='pause')pauseMove(d,0);

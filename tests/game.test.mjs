@@ -146,8 +146,7 @@ test('the Bald Eagle runs its full cycle, steals an animal, and the animal can b
 test('boss rush: gear card first, random unlimited animal and item, five bosses, new gear after each, then the ending', () => {
   const { T, key, step } = boot();
   step(2);
-  for (const k of ['s', 's', 'd', 'd']) key(k);
-  assert.equal(T.setup.mode, 2);
+  for (const k of ['s', 's']) key(k); T.setup.mode = 2; // hidden from the menu for now
   for (const k of ['s', 's', 's', 's', 'Enter']) key(k);
   assert.equal(T.st, 'gear', 'shows the gear card'); assert.ok(T.G.rushGear.w && T.G.rushGear.i);
   step(30); assert.equal(T.st, 'gear', 'waits for you');
@@ -463,7 +462,7 @@ test('Pet Supply: one use, drops a green and a brown ammo box that refill when p
 
 test('boss rush heals a heart and refills every animal after each fight', () => {
   const { T, key, step } = boot();
-  step(2); for (const k of ['s', 's', 'd', 'd', 's', 's', 's', 's', 'Enter']) key(k);
+  step(2); T.setup.mode = 2; for (const k of ['s', 's', 's', 's', 's', 's', 'Enter']) key(k);
   key('Enter');
   const fin = T.P.starter === 'archerfish' ? 'pigeon' : 'archerfish';
   T.addWeapon(fin, 'play');
@@ -640,7 +639,7 @@ test('golden eagle pistol: instant hit, feeds 1 per coin held, costs a coin per 
 test('boss rush has no coins, and never hands out coin or shop gear', () => {
   for (let run = 0; run < 6; run++) {
     const { T, key, step } = boot();
-    step(2); for (const k of ['s', 's', 'd', 'd', 's', 's', 's', 's', 'Enter']) key(k);
+    step(2); T.setup.mode = 2; for (const k of ['s', 's', 's', 's', 's', 's', 'Enter']) key(k);
     key('Enter');
     const badW = ['goldeagle', 'luckycat', 'phoenix'], badI = ['magnet', 'sack', 'piggy', 'coupon', 'tipjar', 'clover', 'basket'];
     for (let n = 1; n <= 4; n++) {
@@ -779,7 +778,7 @@ test('leaderboard: a finished run is saved to its board, end screen opens it, ta
 
 test('boards are separate: appetite levels, daily (always appetite 0) and boss rush', () => {
   const { T, key, step } = boot();
-  assert.equal(T.LB_CATS().length, 14);
+  assert.equal(T.LB_CATS().length, 14); assert.equal(T.boardOf({ classic: 1 }), 'classic');
   assert.equal(T.boardOf({ asc: 4 }), 'a4'); assert.equal(T.boardOf({ rush: 1 }), 'rush');
   assert.match(T.boardOf({ daily: 1, day: '20261217' }), /^daily-20261217$/);
   step(2); key('s'); key('d'); key('d'); key('d'); key('s'); key('d');
@@ -1380,9 +1379,9 @@ test('developer mode: only for DILANTICS, gives any animal or item, jumps to any
   step(3); key('x');
   // not offered under another name
   T.setName('ROGER'); for (const k of ['s', 's']) key(k); for (let i = 0; i < 4; i++) key('d');
-  assert.notEqual(T.setup.mode, 3);
+  assert.notEqual(T.setup.mode, 4);
   T.setName('dilantics'); T.setup.mode = 0; for (let i = 0; i < 3; i++) key('d');
-  assert.equal(T.setup.mode, 3, 'any case works');
+  assert.equal(T.setup.mode, 4, 'any case works');
   for (const k of ['s', 's', 's', 's', 'Enter']) key(k);
   assert.equal(T.st, 'play'); assert.equal(T.G.dev, 1);
   // give: animals tab, then items tab
@@ -2332,4 +2331,26 @@ test('difficulty steps by set of 5: enemy speed, extra food and arrival rate onl
   assert.deepEqual([1, 6, 11, 16, 21, 25].map(T.foeHpAdd), [0, 1, 2, 3, 4, 4]);
   assert.ok(Math.abs(T.foeSpdMul(25) - 1.32) < 1e-9);
   T.G.stage = 8; T.en.length = 0; T.mk('badger', 2, 200); assert.equal(T.en[0].max, T.FOES.badger.hp + 1);
+});
+
+test('classic mode: the game before biomes - no biome enemies or bosses, every boss random, the old per-stage ramp, its own leaderboard', () => {
+  const { T, key, step } = boot();
+  step(3); key('x'); for (const k of ['s', 's']) key(k); for (let i = 0; i < 2; i++) key('d');
+  assert.equal(T.setup.mode, 3); for (const k of ['s', 's', 's', 's', 'Enter']) key(k);
+  assert.equal(T.st, 'play'); assert.equal(T.G.classic, 1); assert.equal(T.G.dev, 0);
+  assert.equal(T.boardOf(T.G), 'classic'); assert.ok(T.LB_CATS().some(c => c.k === 'classic'));
+  T.G.quota = 1e9;
+  for (const s of [6, 8, 10]) { T.G.stage = s; assert.equal(T.biomeOf(s), null); assert.ok(!['REDWOOD BURROWS', 'WHISPERING MARSH'].includes(T.TH().name)) }
+  const seen = new Set(); T.G.stage = 9; for (let i = 0; i < 400; i++) { T.en.length = 0; T.spawn(); for (const e of T.en) seen.add(e.type) }
+  for (const k of [...WM_NEW, ...RW_NEW]) assert.ok(!seen.has(k), 'no biome enemy ' + k);
+  assert.equal(T.groundSpd(6), 75); assert.equal(T.groundSpd(25), 189);
+  assert.ok(Math.abs(T.foeSpdMul(6) - 1.35) < 1e-9); assert.equal(T.foeHpAdd(10), 3); assert.ok(Math.abs(T.spawnGap(5) - .85) < 1e-9);
+  const bosses = new Set(); for (let i = 0; i < 60; i++) { T.en.length = 0; T.G.stage = 10; T.G.lap = 2; T.G.fought = []; T.spawnBoss(); bosses.add(T.en.find(e => e.d.boss).type) }
+  assert.ok(bosses.has('gator') && !bosses.has('rootmaw'), 'the alligator is back in the random pool; no rootmaw');
+});
+
+test('boss rush is hidden from the mode list for now', () => {
+  const { T, key, step } = boot();
+  step(2); key('s'); key('s'); const seen = new Set(); for (let i = 0; i < 8; i++) { key('d'); seen.add(T.setup.mode) }
+  assert.deepEqual([...seen].sort(), [0, 1, 3]); assert.ok(!T.LB_CATS().some(c => c.k === 'rush'));
 });
