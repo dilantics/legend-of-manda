@@ -527,7 +527,7 @@ test('music room: tabs and pages, every theme reachable, the Sky stage keeps its
   const seen = new Set();
   for (let t = 0; t < 3; t++) { const n = T.MUS_TABS[T.mroom.tab].ids().length; for (let i = 0; i < n; i++) { seen.add(T.SONG_IDS[T.MUS.pick]); key('s') } key('e') }
   assert.equal(seen.size, T.SONG_IDS.length, 'every theme is in a tab');
-  assert.deepEqual(T.MUS_TABS[2].ids(), ['boss', 'soar', 'prowl', 'howl', 'bayou', 'sting']);
+  assert.deepEqual(T.MUS_TABS[2].ids(), ['boss', 'soar', 'prowl', 'howl', 'bayou', 'sting', 'rootquake']);
   key('d'); key('a');
   assert.equal(T.SONG_IDS.filter(id => id === 'sky').length, 1);
   key('Escape'); assert.equal(T.st, 'title');
@@ -2093,4 +2093,118 @@ test('queen bee pal bees fly fast, like other shots', () => {
   const { T } = startRun();
   assert.ok(T.QUEEN_BEE_VX >= 350);
   assert.match(html, /queenbee:\{t:3[^\n]*vx:QUEEN_BEE_VX/);
+});
+
+test('wind chime arrow points to the next platform the sweep needs, turning at the ends', () => {
+  const { T } = startRun();
+  T.P.items.add('chime'); T.G.chime = { dir: 0, n: 0 };
+  assert.equal(T.chimeNext(), null);
+  T.P.lane = 2; T.chimeStep(1, 2);                       // moving down
+  assert.deepEqual(T.chimeNext(), { lane: 3, up: false });
+  T.P.lane = 4; T.chimeStep(3, 4);                       // at the bottom: go back up
+  assert.deepEqual(T.chimeNext(), { lane: 3, up: true });
+  assert.ok(!/G\.chime\.n\)for\(let i=0;i<CHIME_MAX/.test(html), 'old pips gone');
+});
+
+test('top bar held animal icon has no rarity border', () => {
+  assert.ok(!/const ax=102,hw=WD\[P\.w\];box\(/.test(html));
+  assert.match(html, /const ax=102,hw=WD\[P\.w\];if\(finite\(P\.w\)&&P\.ammo\[P\.w\]<=0\)c\.globalAlpha=\.35/);
+});
+
+
+// ---------- Redwood Burrows: the tier 2 biome (stages 6-10) ----------
+const RW_NEW = ['grub', 'dormouse', 'wpecker', 'badger', 'beetle', 'shrew', 'stickbug'];
+test('redwood burrows: stages 6-10 use its look and song, and only its enemies spawn, unlocking stage by stage', () => {
+  const { T } = startRun();
+  T.st = 'play'; T.G.quota = 1e9;
+  const rw = T.BIOMES.find(b => b.name === 'REDWOOD BURROWS');
+  assert.equal(rw.first, 6); assert.equal(rw.last, 10); assert.equal(rw.boss, 'rootmaw');
+  for (let s = 6; s <= 10; s++) { T.G.stage = s; assert.equal(T.TH().name, 'REDWOOD BURROWS'); assert.equal(T.TH().song, 'redwood') }
+  T.G.stage = 5; assert.notEqual(T.TH().name, 'REDWOOD BURROWS'); T.G.stage = 11; assert.notEqual(T.TH().name, 'REDWOOD BURROWS');
+  const types = s => { T.G.stage = s; const seen = new Set(); for (let i = 0; i < 500; i++) { T.en.length = 0; T.spawn(); for (const e of T.en) seen.add(e.type) } return seen };
+  const st = [6, 7, 8, 9].map(types);
+  assert.deepEqual([...st[0]].sort(), ['dormouse', 'grub', 'squirrel'], 'biome stage 1: familiar moves only');
+  assert.deepEqual([...st[1]].sort(), ['badger', 'dormouse', 'grub', 'mole', 'squirrel', 'wpecker']);
+  assert.deepEqual([...st[2]].sort(), ['badger', 'beetle', 'dormouse', 'grub', 'mole', 'shrew', 'squirrel', 'wpecker']);
+  assert.ok(st[3].has('stickbug') && st[3].size === 9, 'stage 9 brings the signature stickbug');
+  for (const s of [1, 5, 11, 15]) for (const t of types(s)) assert.ok(!RW_NEW.includes(t), 'no redwood enemies on stage ' + s + ': ' + t);
+  // bark grubs come in pairs; never more than 2 ranged enemies at once
+  T.G.stage = 6; T.en.length = 0; for (let i = 0; i < 50 && !T.en.some(e => e.type === 'grub'); i++) { T.en.length = 0; T.spawn() }
+  assert.equal(T.en.filter(e => e.type === 'grub').length, 2);
+  T.G.stage = 9; T.en.length = 0; for (let i = 0; i < 300; i++) T.spawn();
+  assert.ok(T.en.filter(e => e.d.ranged).length <= 2, 'ranged cap');
+  for (const k of [...RW_NEW, 'rootmaw', 'log']) assert.ok(T.FOES[k].tip.length <= 32 || k === 'rootmaw', k + ' tip is short');
+});
+
+test('redwood enemies: badger eats double while digging, beetle bounces food back when gold, dormouse hides in a log', () => {
+  const { T, step } = startRun();
+  T.st = 'play'; T.G.quota = 1e9; T.G.stage = 7; T.G.phase = 'reward'; // no spawning
+  T.en.length = 0; T.mk('badger', 2, 200); const b = T.en[0]; b.hp = b.max = 100;
+  T.feed(b, 1, { k: 'misc' }); assert.equal(b.hp, 99);
+  b.dig = 1; T.feed(b, 1, { k: 'misc' }); assert.equal(b.hp, 97, 'digging: double food');
+  b.dig = 0; b.cd = 0; const x0 = b.x; step(2); assert.ok(b.dig > 0, 'starts digging'); const x1 = b.x; step(10); assert.equal(b.x, x1, 'stands still while digging');
+  T.en.length = 0; T.mk('beetle', 2, 200); const t = T.en[0]; t.hp = t.max = 50; t.t = 0;
+  for (let i = 0; i < 60 * 3 && !t.guard; i++) step(1);
+  assert.ok(t.guard, 'shell turns gold'); t.hp = 50; t.bcd = 0; const eb0 = T.eb.length;
+  assert.equal(T.feed(t, 5, { k: 'shot' }), false, 'gold shell takes no food'); assert.equal(t.hp, 50);
+  assert.equal(T.eb.length, eb0 + 1, 'the food bounced back as a spit');
+  for (let i = 0; i < 60 * 2 && t.guard; i++) step(1);
+  assert.ok(!t.guard); assert.ok(T.feed(t, 5, { k: 'shot' }), 'fed when not gold');
+  T.en.length = 0; T.mk('dormouse', 2, 300); const d = T.en[0]; d.popX = 200;
+  assert.equal(T.feed(d, 1, { k: 'misc' }), false, 'cannot be fed inside its log');
+  for (let i = 0; i < 60 * 4 && !d.up; i++) step(1);
+  assert.ok(d.up, 'popped out'); assert.ok(T.feed(d, 1, { k: 'misc' }));
+});
+
+test('redwood enemies: shrew lobs onto the platform above or below, stickbug hides then lobs at you, woodpecker pecks then hops', () => {
+  const { T, step } = startRun();
+  T.st = 'play'; T.G.quota = 1e9; T.G.stage = 9; T.G.phase = 'reward'; // no spawning
+  T.P.lane = T.P.from = T.P.to = 3; T.P.y = LANES[3]; T.P.x = 100;
+  T.en.length = 0; T.mk('shrew', 2, 240); const s = T.en[0]; s.stop = 300; s.cd = .1; s.hp = s.max = 99;
+  for (let i = 0; i < 60 && !T.lobs.length; i++) step(1);
+  assert.equal(T.lobs.length, 1); assert.equal(T.lobs[0].lane, 3, 'lands on your platform when it is next to its own');
+  T.P.inv = 0; const hp0 = T.P.hp; for (let i = 0; i < 70 && T.lobs.length; i++) { T.P.x = 100; step(1) }
+  assert.ok(T.P.hp < hp0, 'the pinecone hit Manda');
+  T.P.lane = T.P.from = T.P.to = 0; T.P.y = LANES[0]; s.cd = .1; T.P.hp = T.P.max;
+  for (let i = 0; i < 60 && !T.lobs.length; i++) step(1);
+  assert.ok([1, 3].includes(T.lobs[0].lane), 'otherwise above or below its platform');
+  T.en.length = 0; T.lobs.length = 0; T.mk('stickbug', 2, 250); const k = T.en[0]; k.t = 0; k.hp = k.max = 99;
+  step(1); assert.ok(!k.aim, 'hidden at first');
+  let aimed = false; for (let i = 0; i < 60 * 3.2 && !T.lobs.length; i++) { step(1); if (k.aim) aimed = true }
+  assert.ok(aimed && T.lobs.length === 1 && T.lobs[0].kind === 'seed', 'shimmered, then lobbed a seed');
+  T.en.length = 0; T.mk('wpecker', 2, 200); const w = T.en[0]; w.switchX = 199; w.hp = w.max = 99;
+  step(2); assert.ok(w.peck > 0, 'pecking'); const wx = w.x; step(10); assert.equal(w.x, wx, 'stands still while pecking');
+  for (let i = 0; i < 60; i++) step(1); assert.notEqual(w.lane, 2, 'then switched platforms');
+});
+
+test('rootmaw badger: always the boss after stage 10, runs every attack, logs break after 3 food, the cave-in leaves it dazed', () => {
+  const { T, step } = startRun();
+  T.st = 'play'; T.G.quota = 1e9; T.G.stage = 10; T.G.lap = 2; T.G.phase = 'fight'; T.en.length = 0;
+  T.spawnBoss();
+  const b = T.en.find(e => e.d.boss); assert.equal(b.type, 'rootmaw');
+  assert.equal(b.max, 240, '2nd boss food, like every other boss');
+  const seen = new Set(); let logs = 0, waves = 0, cave = false, dazed = false, marks = 0;
+  for (let i = 0; i < 60 * 90 && !(seen.size === 4 && !b.atk && b.queue.length === 0); i++) {
+    if (i % 90 === 0) { const l = (i / 90) % 5; T.P.lane = T.P.from = T.P.to = l; T.P.y = LANES[l] }
+    T.P.hp = T.P.max; T.P.inv = 5; step(1);
+    assert.ok(Number.isFinite(b.x) && Number.isFinite(b.y));
+    if (b.atk) seen.add(b.atk.id);
+    if (b.atk && b.atk.id === 'a1' && b.atk.ph === 'mark') marks++;
+    for (const e of T.en) if (e.type === 'log' && !e.counted) { e.counted = 1; logs++; assert.equal(e.max, 3) }
+    waves = Math.max(waves, T.rwaves.length);
+    if (T.caveIn && T.caveIn.on) cave = true;
+    if (b.daze > 0) dazed = true;
+  }
+  assert.deepEqual([...seen].sort(), ['a1', 'a2', 'a3', 'r1']);
+  assert.ok(marks > 0, 'burrow lunge marks your spot'); assert.equal(logs, 3, 'three logs'); assert.equal(waves, 3, 'root waves on three platforms');
+  assert.ok(cave && dazed, 'cave-in, then dazed');
+  // a log breaks after 3 food and hurts on touch
+  T.en.length = 0; T.mk('log', 2, 200); const g = T.en[0]; g.hp = g.max = 3;
+  T.feed(g, 2, { k: 'misc' }); assert.ok(!g.fed); T.feed(g, 1, { k: 'misc' }); assert.ok(g.fed, 'broken');
+  // cave-in: standing on a root platform hurts
+  T.en.length = 0; T.spawnBoss('rootmaw'); const r = T.en.find(e => e.d.boss); r.x = r.home; r.atk = { id: 'r1', t: 0 };
+  T.P.lane = T.P.from = T.P.to = 2; T.P.y = LANES[2]; T.P.inv = 0; T.P.hp = T.P.max; T.P.shield = 0;
+  step(1); const safe = T.caveIn.safe; const bad = safe === 0 ? 4 : 0; const hp0 = T.P.hp;
+  for (let i = 0; i < 100; i++) { T.P.lane = T.P.from = T.P.to = bad; T.P.y = LANES[bad]; step(1) }
+  assert.ok(T.P.hp < hp0, 'roots hurt off the safe platform');
 });
