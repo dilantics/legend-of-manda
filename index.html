@@ -112,7 +112,7 @@ const FOES={
   rootmaw: {name:'ROOTMAW BADGER',tip:'BURROWS, ROOT WAVES, LOGS, CAVE-IN',w:44,h:26,hp:160,sp:[40,40],pts:3000,col:'#6e4b32',from:99,wt:0,boss:1,big:1,hl:2,song:'rootquake'},
   log:     {name:'ROLLING LOG',tip:'FEED IT 3 TO BREAK IT',w:14,h:8,hp:3,sp:[120,120],pts:0,col:'#6e4b32',from:99,wt:0},
   // ---- Whispering Marsh (tier 2 biome, stages 6-10; boss: the Alligator): only spawn through BIOMES ----
-  marshleech:{name:'MARSH LEECH',tip:'SWARMS IN THREES',w:6,h:5,hp:1,sp:[40,50],pts:10,col:'#5e3a5c',from:99,wt:3},
+  marshleech:{name:'MARSH LEECH',tip:'SWARMS IN THREES',w:11,h:7,hp:1,sp:[40,50],pts:10,col:'#5e3a5c',from:99,wt:3},
   mudskipper:{name:'MUDSKIPPER',tip:'HOPS ALONG THE MUD',w:12,h:8,hp:2,sp:[44,54],pts:20,col:'#6a8474',from:99,wt:2},
   dragonfly:{name:'DRAGONFLY',tip:'DARTS TO ANOTHER PLATFORM',w:11,h:7,hp:2,sp:[55,70],pts:25,col:'#3ab8a0',from:99,wt:2},
   bogfroglet:{name:'BOG FROGLET',tip:'DUCKS UNDERWATER, THEN HOPS',w:10,h:8,hp:2,sp:[40,50],pts:25,col:'#6ec458',from:99,wt:2},
@@ -1256,7 +1256,7 @@ function spawn(){
   if(type==='bee')for(let i=0;i<3;i++)mk('bee',lane,W+6+i*9);
   else if(type==='grub')for(let i=0;i<2;i++)mk('grub',lane,W+6+i*14); // bark grubs crawl in pairs
   else if(type==='seaurchin'){const n=rng()<.5?2:3;for(let i=0;i<n;i++)mk('seaurchin',lane,W+6+i*12)} // sea urchins come in a swarm
-  else if(type==='marshleech')for(let i=0;i<3;i++)mk('marshleech',lane,W+6+i*10); // marsh leeches swarm in threes
+  else if(type==='marshleech')for(let i=0;i<3;i++)mk('marshleech',lane,W+6+i*14); // marsh leeches swarm in threes
   else mk(type,lane,W+6);
   G.nextLane=Math.floor(rng()*5);
 }
@@ -3179,8 +3179,10 @@ function drawFoe(e){
       box(x,y-8,14,8,k);box(x,y-8,2,8,f||'#e8c89a');box(x+2,y-9,10,1,f||'#4a3220');box(x+4+r*3,y-5,4,1,D);box(x+1,y-6,1,2,'#a8703e');break}
     case 'rootmaw':if(e.hidden)break;drawRootmaw(e,x,y,f);break;
     // ---- Whispering Marsh ----
-    case 'marshleech':{const k=f||e.d.col,hi=f||'#985c94',w=R(Math.sin(e.t*14));
-      box(x,y-3+w,2,2,k);box(x+2,y-4,2,3,hi);box(x+4,y-3-w,2,2,k);box(x+1,y-3+w,1,1,D);break}
+    case 'marshleech':{const k=f||e.d.col,hi=f||'#b070ac',lt=f||'#e0a8dc',w=R(Math.sin(e.t*14)); // bigger so it reads on screen
+      box(x,y-4+w,4,4,k);box(x,y-2+w,1,1,D);box(x+1,y-4+w,1,1,lt); // sucker head
+      box(x+3,y-6,4,5,hi);box(x+4,y-5,2,1,lt); // humped middle
+      box(x+6,y-4-w,3,4,k);box(x+8,y-3,3,3,hi);box(x+9,y-2,1,1,D);break}
     case 'mudskipper':{const k=f||e.d.col,bl=f||'#9ab8a8',fin=f||'#385248',fl=Math.floor(e.t*8)%2;
       box(x+1,y-6,9,4,k);box(x+2,y-3,7,1,bl);box(x+2,y-8,3,2,k); // body + belly + eye bump
       box(x+2,y-7,1,1,D);box(x+4,y-7,1,1,D);box(x+6,y-8,3,2,fin);box(x+10,y-5,2,2,fin); // eyes + dorsal + tail
