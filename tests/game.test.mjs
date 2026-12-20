@@ -1314,9 +1314,10 @@ test('scorpion: a turtle in its shell takes neither the sting nor the poison', (
   const t = T.en[0]; t.sp = 0; t.max = t.hp = 1e6;
   t.t = 2.5; t.hide = 1; // in its shell
   T.feed; const melee = () => { T.P.fire = 0; step(1) };
-  for (let i = 0; i < 40; i++) { t.t = 2.5; melee() }
+  const x0 = t.x; // hits knock the shelled turtle back, so keep it in reach
+  for (let i = 0; i < 40; i++) { t.t = 2.5; t.x = x0; melee() }
   assert.equal(t.dot.length, 0, 'no poison while shelled'); assert.equal(t.hp, 1e6);
-  t.t = 0; for (let i = 0; i < 40 && !t.dot.length; i++) { t.t = 0; melee() }
+  t.t = 0; for (let i = 0; i < 40 && !t.dot.length; i++) { t.t = 0; t.x = x0; melee() }
   assert.ok(t.dot.length > 0, 'poison lands once the shell is open');
 });
 
@@ -1693,6 +1694,27 @@ test('giraffe: rare; its head bites on the top platform while the neck is up, bu
   T.G.stage = 16; let n = 0;
   for (let i = 0; i < 3000; i++) { T.en.length = 0; T.spawn(); if (T.en.some(e => e.type === 'giraffe')) n++ }
   assert.ok(n > 10 && n < 100, 'giraffes are rare: ' + n + ' of 3000');
+});
+
+test('turtle: hiding in its shell it takes no food but gets knocked back a little by each hit', () => {
+  const { T } = startRun();
+  T.st = 'play'; T.G.quota = 1e9;
+  T.en.length = 0; T.mk('turtle', 2, 200); const e = T.en[0]; e.hide = 1;
+  const hp = e.hp, x = e.x;
+  assert.equal(T.feed(e, 3, { k: 'shot' }), false);
+  assert.equal(e.hp, hp, 'no food through the shell');
+  assert.equal(e.x, x + 4, 'bonked back 4 px');
+  e.hide = 0; const x2 = e.x; T.feed(e, 1, { k: 'misc' });
+  assert.equal(e.x, x2, 'no knockback out of the shell');
+});
+
+test('giraffe: in the normal game it only shows up in endless (26+); classic keeps it from 16', () => {
+  const { T } = startRun();
+  T.st = 'play'; T.G.quota = 1e9; T.G.classic = 0;
+  for (const s of [21, 23, 25]) { T.G.stage = s; let n = 0; for (let i = 0; i < 3000; i++) { T.en.length = 0; T.spawn(); if (T.en.some(e => e.type === 'giraffe')) n++ } assert.equal(n, 0, 'no giraffe at stage ' + s) }
+  T.G.stage = 26; let n = 0;
+  for (let i = 0; i < 3000; i++) { T.en.length = 0; T.spawn(); if (T.en.some(e => e.type === 'giraffe')) n++ }
+  assert.ok(n > 10, 'giraffes in endless: ' + n);
 });
 
 test('chicken: lobs egg grenades that splash a group, and 1 in 4 throws (random) is a chick that runs ahead and explodes', () => {

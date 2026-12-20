@@ -87,7 +87,7 @@ const FOES={
   bee:     {name:'BEES',tip:'COME IN A SWARM',w:5,h:7,hp:1,sp:[60,75],pts:8,col:'#ffd84a',from:5,wt:2},
   // rare threat after the third boss: walks the bottom platform while its neck stretches up to the top platform and back down.
   // its head bites on every platform, but only its body takes food, so you have to drop to the bottom platform to befriend it
-  giraffe: {name:'GIRAFFE',tip:'FEED IT FROM THE BOTTOM, FAST',w:16,h:20,hp:9,sp:[16,20],pts:90,col:'#e8b84a',from:16,wt:.2},
+  giraffe: {name:'GIRAFFE',tip:'FEED IT FROM THE BOTTOM, FAST',w:16,h:20,hp:9,sp:[16,20],pts:90,col:'#e8b84a',from:16,wt:.2}, // normal game: endless only (26+); classic: 16+
   // bosses: one after every 5th stage, in this order; befriending the fifth ends the game
   grizzly: {name:'GRIZZLY GRUMBLE',tip:'SPITS ACROSS 3 PLATFORMS AND JUMPS',w:28,h:26,hp:40,sp:[22,26],pts:500,col:'#c0503a',from:99,wt:0,boss:1},
   queenbee:{name:'THE HORNET QUEEN',tip:'SWARMS, A HOMING HORNET, NEST CHUNKS, FURY',w:24,h:18,hp:160,sp:[30,30],pts:3000,col:'#ffcf3a',from:99,wt:0,boss:1,big:1,hl:2,song:'sting'},
@@ -1273,7 +1273,7 @@ function spawn(){
   const bio=!G.rush&&biomeOf(s),from=k=>bio?bio.first-1+bio.foes[k]:FOES[k].from;
   const ranged=en.filter(e=>e.d.ranged&&!e.fed).length;
   const pool=bio?Object.keys(bio.foes).filter(k=>from(k)<=s&&!(FOES[k].ranged&&ranged>=bio.rangedCap))
-    :Object.keys(FOES).filter(k=>FOES[k].from<=s&&!(k==='turtle'&&s===1&&G.st<8)&&!(k==='bear'&&bears>=(s<6?1:2))&&!(k==='giraffe'&&giraffes));
+    :Object.keys(FOES).filter(k=>FOES[k].from<=s&&!(k==='turtle'&&s===1&&G.st<8)&&!(k==='bear'&&bears>=(s<6?1:2))&&!(k==='giraffe'&&(giraffes||(!G.classic&&s<=25))));
   const ws=pool.map(k=>FOES[k].wt*(s-from(k)>=3?.6:1));
   let r=rng()*ws.reduce((a,b)=>a+b,0),type=pool[0];
   for(let i=0;i<pool.length;i++){if((r-=ws[i])<0){type=pool[i];break}}
@@ -1294,6 +1294,7 @@ function spawn(){
 const HIT_H=25,hbox=e=>{const h=Math.max(e.h,HIT_H);return[e.x,e.y-h,e.w,h]};
 const straightShot=b=>!b.vy&&!b.special&&!b.bounce&&!b.bk&&b.k==='shot';
 const solid=e=>!e.fed&&!e.dead&&!e.hidden&&!((e.type==='mole'||e.type==='dormouse')&&!e.up)&&!(e.type==='bogfroglet'&&e.submerged)&&!(e.type==='arcticfox'&&e.under);
+const TURTLE_KNOCK=4;
 const shelled=e=>(e.type==='turtle'&&e.hide)||(e.type==='beetle'&&e.guard)||(e.type==='marshsnail'&&e.guarded>0);
 // giraffe neck: grows from the bottom platform up to the top one and back, over and over.
 // one cycle: 1.6 s up, 0.4 s with its head at the top, 1.6 s down, 0.6 s resting low. NECK_MAX = 4 platforms of 36 px
@@ -1363,6 +1364,7 @@ function feed(e,amt,src){
   if(!solid(e))return false;
   if(shelled(e)){burst(e.x+e.w/2,e.y-e.h/2,'#888',2);sfx('tink');
     // bark beetle: food that hits its gold shell bounces back down the platform as a slow spit (one every 0.3 s at most)
+    if(e.type==='turtle')e.x=Math.min(W-e.w,e.x+TURTLE_KNOCK); // a shelled turtle gets bonked back a little (Roger: it's funny)
     if(e.type==='beetle'&&src.k==='shot'&&!(e.bcd>0)){e.bcd=.3;eb.push({by:e,x:e.x-4,y:e.y-7,vx:90,col:'#ffd84a'})}
     return false}
   let a=amt;
