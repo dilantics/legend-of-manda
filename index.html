@@ -130,7 +130,17 @@ const FOES={
   morayeel:{name:'MORAY EEL',tip:'LURKS, THEN LUNGES AT YOU',w:15,h:9,hp:5,sp:[40,48],pts:70,col:'#e8c82a',from:99,wt:1.2},
   inksquid:{name:'INK SQUID',tip:'LOBS INK THAT SLOWS YOU',w:11,h:11,hp:3,sp:[34,42],pts:45,col:'#d58cff',from:99,wt:1.2,ranged:1},
   pistolshrimp:{name:'PISTOL SHRIMP',tip:'SNAPS A FAST BUBBLE',w:12,h:8,hp:3,sp:[34,46],pts:45,col:'#ff7a6a',from:99,wt:1,ranged:1},
-  octopus: {name:'GIANT OCTOPUS',tip:'CORAL, INK, JETS, TIDAL SURGE',w:44,h:30,hp:160,sp:[40,40],pts:3400,col:'#b8487a',from:99,wt:0,boss:1,big:1,hl:2,song:'inkstorm'}
+  octopus: {name:'GIANT OCTOPUS',tip:'CORAL, INK, JETS, TIDAL SURGE',w:44,h:30,hp:160,sp:[40,40],pts:3400,col:'#b8487a',from:99,wt:0,boss:1,big:1,hl:2,song:'inkstorm'},
+  // ---- Polar Shelf (tier 4 biome, stages 16-20; boss: the Giant Polar Bear): only spawn through BIOMES ----
+  emperorpenguin:{name:'EMPEROR PENGUIN',tip:'WADDLES, THEN BELLY-SLIDES',w:12,h:14,hp:4,sp:[40,50],pts:45,col:'#242a3a',from:99,wt:2},
+  krill:   {name:'KRILL',tip:'HOP IN GROUPS OF 4',w:9,h:7,hp:1,sp:[45,55],pts:10,col:'#ff6e4a',from:99,wt:2.5},
+  snowpetrel:{name:'SNOW PETREL',tip:'FIRES STRAIGHT AND ANGLED SHOTS',w:12,h:9,hp:3,sp:[40,50],pts:45,col:'#f6fbff',from:99,wt:1.2,ranged:1},
+  weddellseal:{name:'WEDDELL SEAL',tip:'NAPS - WAKE IT AND IT ROLLS',w:18,h:9,hp:8,sp:[34,40],pts:70,col:'#687385',from:99,wt:1.5},
+  narwhal: {name:'NARWHAL',tip:'TUSK GLINTS, THEN IT CHARGES',w:18,h:8,hp:5,sp:[40,48],pts:60,col:'#6d8299',from:99,wt:1.3},
+  arcticfox:{name:'ARCTIC FOX',tip:'DIVES INTO SNOW, POPS OUT AHEAD',w:13,h:11,hp:5,sp:[50,60],pts:55,col:'#f4f8fc',from:99,wt:1.3},
+  walruspup:{name:'WALRUS PUP',tip:'HAULS ITSELF UP A PLATFORM',w:15,h:11,hp:7,sp:[34,40],pts:70,col:'#8a5a3c',from:99,wt:1.2},
+  southpolarskua:{name:'SOUTH POLAR SKUA',tip:'DIVE-BOMBS YOUR SPOT',w:13,h:9,hp:3,sp:[45,55],pts:50,col:'#6b4c3b',from:99,wt:1,ranged:1},
+  polarbear:{name:'GIANT POLAR BEAR',tip:'PAW SLAM, ICE FLOE, CHARGE, WHITEOUT',w:40,h:26,hp:160,sp:[40,40],pts:3600,col:'#f2f5fa',from:99,wt:0,boss:1,big:1,hl:4,song:'whiteout'}
 };
 // ---------- biome sets: a tier of stages with its own look, song, enemies and boss ----------
 // foes: enemy -> the biome stage (1 = the tier's first stage) it starts showing up. The first stage only has
@@ -144,7 +154,10 @@ const BIOMES=[
    foes:{marshleech:1,mudskipper:1,dragonfly:1,turtle:1,bogfroglet:2,bullfrog:3,heron:3,marshsnail:4,archerfish:4,catfishwhisker:4}},
   {name:'CORAL SHALLOWS',song:'shallows',bg:'#0e2a36',far:'#163f4e',plat:'#2c6e78',tick:'#5cd6c8',shadow:'#07161d',
    first:11,last:15,boss:'octopus',rangedCap:2,
-   foes:{crab:1,seaurchin:1,flyingfish:1,turtle:1,hermitcrab:2,pufferfish:3,morayeel:4,inksquid:4,pistolshrimp:4}}
+   foes:{crab:1,seaurchin:1,flyingfish:1,turtle:1,hermitcrab:2,pufferfish:3,morayeel:4,inksquid:4,pistolshrimp:4}},
+  {name:'POLAR SHELF',song:'polar',bg:'#102638',far:'#3c6e91',plat:'#7da5c4',tick:'#dcecf7',shadow:'#0a1420',
+   first:16,last:20,boss:'polarbear',rangedCap:2,
+   foes:{emperorpenguin:1,krill:1,snowpetrel:1,weddellseal:2,narwhal:3,arcticfox:3,walruspup:4,southpolarskua:4}}
 ];
 // each run picks one biome per tier at the start (G.bio: first stage -> biome name); biome bosses leave the random boss pool
 const bioTier=s=>BIOMES.filter(b=>s>=b.first&&s<=b.last);
@@ -412,6 +425,16 @@ const SONGS={
     loop:{lead:[['B4',2],['D5',2],['G5',4],['F#5',2],['E5',2],['D5',4],['B4',4],['C5',4],['E5',4],['A5',6],['G5',2],['F#5',4],['D5',4],['E5',8],['r',4],
       ['G5',2],['A5',2],['B5',4],['A5',2],['G5',2],['E5',4],['C5',4],['D5',2],['E5',2],['F#5',4],['A5',4],['G5',4],['D5',4],['G5',8],['r',8]],
       chords:['G','Em','C','D','G','Em','D','G']}},
+  polar:{name:'PACK ICE',use:'POLAR SHELF',step:.12,bar:16,lead:'tri',lv:1.5,drums:'soft',bass:'long',arp:'roll',echo:true,
+    intro:{lead:[['A4',4],['C5',4],['E5',8],['D5',4],['B4',4],['G#4',8]],chords:['Am','E']},
+    loop:{lead:[['E5',4],['A5',4],['G5',2],['E5',2],['C5',4],['D5',4],['E5',8],['C5',4],['B4',2],['A4',2],['G4',4],['B4',4],['A4',12],['r',4],
+      ['C5',2],['D5',2],['E5',4],['G5',4],['F5',2],['E5',2],['D5',4],['B4',4],['C5',2],['B4',2],['A4',4],['E5',4],['G#4',4],['B4',4],['A4',12],['r',4]],
+      chords:['Am','F','C','G','Am','F','E','Am']}},
+  whiteout:{name:'WHITEOUT',use:'BOSS: GIANT POLAR BEAR - BLIZZARD MARCH',step:.09,bar:16,lead:.5,lv:1,drums:'drive',bass:'pulse',arp:'none',
+    intro:{lead:[['A3',4],['A3',4],['C4',4],['E4',4],['G#4',8],['B4',8]],chords:['Am','E']},
+    loop:{lead:[['A4',2],['A4',2],['C5',2],['A4',2],['E5',4],['D5',4],['C5',2],['B4',2],['A4',4],['E4',4],['A4',4],['F5',4],['E5',2],['D5',2],['C5',4],['A4',4],['B4',4],['G#4',4],['B4',4],['E5',4],
+      ['A5',2],['G5',2],['E5',2],['C5',2],['A4',4],['C5',4],['D5',4],['F5',4],['A5',4],['F5',4],['E5',2],['D5',2],['C5',2],['B4',2],['G#4',4],['B4',4],['E5',8],['r',8]],
+      chords:['Am','Am','F','E','Am','Dm','E','E']}},
   inkstorm:{name:'INK STORM',use:'BOSS: GIANT OCTOPUS - SWIRLING TIDE',step:.085,bar:16,lead:.25,lv:1,drums:'drive',bass:'pulse',arp:'up',
     intro:{lead:[['E4',2],['G4',2],['B4',2],['E5',2],['D#5',4],['B4',4],['E5',16]],chords:['Em','B']},
     loop:{lead:[['E5',2],['B4',2],['G4',2],['B4',2],['E5',2],['F#5',2],['G5',4],['F#5',2],['E5',2],['D#5',4],['B4',4],['C5',2],['E5',2],['A5',4],['G5',2],['F#5',2],['E5',4],
@@ -1022,7 +1045,7 @@ function reset(){
      acorn:0,metro:0,lastHop:-9,chime:{dir:0,n:0},lands:[],sheetCd:0,songCd:0,still:0,holdT:0,dashCd:0,folT:0,dog:null,nextLane:2,shopT:0,bossT:0,nextT:0,endT:0,lap:1,coinsTotal:0,befriended:0,fought:[],rush:0,lastTap:{k:'',t:0}};
   G.bio=rollBiomes();
   holdFire=0;keys.hold=0;
-  bul=[];eb=[];en=[];pt=[];pk=[];hz=[];cn=[];mines=[];snacks=[];puddles=[];dams=[];allies=[];fx=[];slams=[];lionW=[];scents=[];night=0;sleighs=[];combs=[];lobs=[];rwaves=[];inks=[];swells=[];surge=null;jetWarn=[];tracers=[];chest=null;slot=null;shop=null;swap=null;bag=null;spawnT=1.5;
+  bul=[];eb=[];en=[];pt=[];pk=[];hz=[];cn=[];mines=[];snacks=[];puddles=[];dams=[];allies=[];fx=[];slams=[];lionW=[];scents=[];night=0;sleighs=[];combs=[];lobs=[];rwaves=[];inks=[];swells=[];surge=null;jetWarn=[];pwaves=[];floes=[];bearRush=[];whiteout=0;tracers=[];chest=null;slot=null;shop=null;swap=null;bag=null;spawnT=1.5;
 }
 // ---------- leaderboards: one per board (base game, each ascension, boss rush, each day's daily) ----------
 // a run's score: +10 per fed animal, -30 per hit taken. Always saved on this device, and online in Supabase when
@@ -1257,8 +1280,10 @@ function spawn(){
   let lane=G.nextLane;
   for(let k=0;k<5&&en.some(e=>e.lane===lane&&e.x>W-30);k++)lane=(lane+1)%5;
   if(type==='giraffe')lane=4; // giraffes always walk the bottom platform
+  if(type==='southpolarskua')lane=0; // skuas glide along the top platform
   if(type==='bee')for(let i=0;i<3;i++)mk('bee',lane,W+6+i*9);
   else if(type==='grub')for(let i=0;i<2;i++)mk('grub',lane,W+6+i*14); // bark grubs crawl in pairs
+  else if(type==='krill')for(let i=0;i<4;i++)mk('krill',lane,W+6+i*12); // krill hop in groups of 4
   else if(type==='seaurchin'){const n=rng()<.5?2:3;for(let i=0;i<n;i++)mk('seaurchin',lane,W+6+i*12)} // sea urchins come in a swarm
   else if(type==='marshleech')for(let i=0;i<3;i++)mk('marshleech',lane,W+6+i*14); // marsh leeches swarm in threes
   else mk(type,lane,W+6);
@@ -1268,7 +1293,7 @@ function spawn(){
 // 36 px platform) tall, however small the sprite. Bouncing, angled and lobbed shots, items and touching Manda use the real size (e.h)
 const HIT_H=25,hbox=e=>{const h=Math.max(e.h,HIT_H);return[e.x,e.y-h,e.w,h]};
 const straightShot=b=>!b.vy&&!b.special&&!b.bounce&&!b.bk&&b.k==='shot';
-const solid=e=>!e.fed&&!e.dead&&!e.hidden&&!((e.type==='mole'||e.type==='dormouse')&&!e.up)&&!(e.type==='bogfroglet'&&e.submerged);
+const solid=e=>!e.fed&&!e.dead&&!e.hidden&&!((e.type==='mole'||e.type==='dormouse')&&!e.up)&&!(e.type==='bogfroglet'&&e.submerged)&&!(e.type==='arcticfox'&&e.under);
 const shelled=e=>(e.type==='turtle'&&e.hide)||(e.type==='beetle'&&e.guard)||(e.type==='marshsnail'&&e.guarded>0);
 // giraffe neck: grows from the bottom platform up to the top one and back, over and over.
 // one cycle: 1.6 s up, 0.4 s with its head at the top, 1.6 s down, 0.6 s resting low. NECK_MAX = 4 platforms of 36 px
@@ -1341,6 +1366,7 @@ function feed(e,amt,src){
     if(e.type==='beetle'&&src.k==='shot'&&!(e.bcd>0)){e.bcd=.3;eb.push({by:e,x:e.x-4,y:e.y-7,vx:90,col:'#ffd84a'})}
     return false}
   let a=amt;
+  if(e.type==='weddellseal'&&e.asleep){a*=2;e.asleep=0;e.roll=1;e.sp*=3;sfx('growl')} // a napping seal eats double, wakes and rolls
   if(e.type==='marshsnail'&&(e.bites=(e.bites||0)+1)>=3){e.bites=0;e.guarded=SNAIL_TUCK} // the 3rd bite lands, then it tucks in
   if(e.type==='badger'&&e.dig>0)a*=2; // a digging badger stands still and eats double
   if(e.daze>0)a*=1.5; // a dazed boss is wide open
@@ -1555,6 +1581,47 @@ function updFoe(e,dt){
       else e.x-=e.sp*dt;
       break;
     case 'octopus':octoUpd(e,dt);break;
+    // ---- Polar Shelf ----
+    case 'emperorpenguin': // waddles 2.5 s, then belly-slides at 2.5x speed for 1.5 s
+      {const k=e.t%PENG_CYC;e.slide=k>=PENG_CYC-PENG_SLIDE;e.x-=e.sp*dt*(e.slide?2.5:1)}
+      break;
+    case 'krill':{const k=(e.t*2.4)%1;e.x-=e.sp*dt*(k<.45?2:.2);e.hop=k<.45?Math.sin(k/.45*Math.PI)*5:0;break} // hops toward you
+    case 'snowpetrel': // stops, spreads its wings for 0.4 s, then fires one pellet straight and one angled at the next platform
+      e.hop=3+Math.sin(e.t*4)*2;
+      if(!e.leave&&e.x<=e.stop){e.life-=dt;e.cd-=dt;e.aim=e.cd<.4;
+        if(e.cd<=0){e.cd=2.2;e.aim=0;const to=e.lane===0?1:e.lane===4?3:(P.lane<e.lane?e.lane-1:e.lane+1);
+          eb.push({by:e,x:e.x-4,y:e.y-8,vx:170,col:'#9ad0f5',w:3,pel:1});eb.push({by:e,x:e.x-4,y:e.y-8,vx:170,vy:(L[to]-L[e.lane])*170/Math.max(60,e.x-P.x),col:'#9ad0f5',w:3,pel:1});sfx('spit')}
+        if(e.life<=0){e.leave=1;e.aim=0}}
+      else e.x-=e.sp*dt;
+      break;
+    case 'weddellseal': // swims to its spot and naps (double food); fed or after 6 s it wakes, curls up and rolls fast
+      if(e.roll)e.x-=e.sp*dt;
+      else if(e.asleep){e.nap-=dt;if(e.nap<=0){e.asleep=0;e.roll=1;e.sp*=3}}
+      else{e.x-=e.sp*dt;if(e.x<=e.stop-60){e.asleep=1;e.nap=SEAL_NAP}}
+      break;
+    case 'narwhal': // glides; on your platform its tusk glints 0.5 s, then it charges
+      if(e.ph===0){e.x-=e.sp*dt;if(P.lane===e.lane&&P.jt>=1&&e.x<W-20&&e.x>P.x+30){e.ph=1;e.glint=NAR_GLINT;sfx('windup')}}
+      else if(e.ph===1){e.glint-=dt;if(e.glint<=0){e.glint=0;e.charge=1;e.ph=2;sfx('charge')}}
+      else e.x-=NAR_CHARGE*dt;
+      break;
+    case 'arcticfox': // trots 1.6 s, pounces, dives under the snow (can't be fed) and pops out 60-100 px ahead; twice
+      if(!e.fox){e.fox={ph:'trot',t:FOX_TROT,n:0}}
+      {const o=e.fox;o.t-=dt;
+        if(o.ph==='trot'){e.x-=e.sp*dt;e.hop=0;if(o.t<=0&&o.n<2&&e.x<W-30){o.ph='leap';o.t=FOX_LEAP;e.leap=1;sfx('pop')}}
+        else if(o.ph==='leap'){e.x-=e.sp*1.5*dt;e.hop=Math.sin((1-o.t/FOX_LEAP)*Math.PI)*8;if(o.t<=0){o.ph='under';o.t=FOX_UNDER;e.leap=0;e.under=1;e.hop=0;o.d=rnd(60,100);burst(e.x+6,e.y-2,'#f4f8fc',6)}}
+        else if(o.ph==='under'){e.x-=o.d/FOX_UNDER*dt;if(o.t<=0){o.ph='trot';o.t=FOX_TROT;o.n++;e.under=0;burst(e.x+6,e.y-2,'#f4f8fc',8);sfx('pop')}}}
+      break;
+    case 'walruspup': // plods; once, it hooks its tusks on the platform above and hauls itself up over 0.6 s
+      if(e.jt<1){e.jt=Math.min(1,e.jt+dt/.6);e.y=L[e.from]+(L[e.to]-L[e.from])*e.jt;if(e.jt>=1){e.lane=e.to;e.y=L[e.lane];e.climb=0}}
+      else{e.x-=e.sp*dt;if(!e.sw&&e.lane>0&&e.x<e.switchX+60){e.sw=1;e.climb=1;e.from=e.lane;e.to=e.lane-1;e.jt=0;sfx('thud')}}
+      break;
+    case 'southpolarskua': // glides along the top; marks your x for 0.8 s, then dives straight down through every platform there
+      if(e.ph===0){e.x-=e.sp*dt;if(e.x<=e.stop&&e.x>P.x+20){e.ph=1;e.mark=SKUA_MARK;e.mx=clamp(P.x+4,10,W-10);sfx('hiss')}}
+      else if(e.ph===1){e.mark-=dt;if(e.mark<=0){e.mark=0;e.ph=2;e.dive=1;e.x=e.mx-6;e.dt0=0;sfx('charge')}}
+      else if(e.ph===2){e.dt0+=dt;e.y=L[0]+(L[4]+4-L[0])*Math.min(1,e.dt0/SKUA_DIVE);e.lane=laneAt(e.y);if(e.dt0>=SKUA_DIVE){e.ph=3;e.dive=0;e.lane=4;e.y=L[4]}}
+      else e.x-=e.sp*2.5*dt;
+      break;
+    case 'polarbear':polarUpd(e,dt);break;
     case 'catfishwhisker': // stops and lobs a bubble onto your platform every 2.4 s
       if(!e.leave&&e.x<=e.stop){e.life-=dt;e.cd-=dt;if(e.cd<=0){e.cd=2.4;lob(e,P.lane,'bubble')}if(e.life<=0)e.leave=1}
       else e.x-=e.sp*dt;
@@ -2140,11 +2207,13 @@ let combs=[];
 // lobbed shots (pinecone shrew, twig stickbug): fly in an arc for LOB_T seconds and land on a platform at a marked x
 let lobs=[];
 const LOB_T=.9,BADGER_DIG=1.2,BEETLE_CYC=4,BEETLE_GOLD=1.5;
+const PENG_CYC=4,PENG_SLIDE=1.5,SEAL_NAP=6,NAR_GLINT=.5,NAR_CHARGE=280,FOX_TROT=1.6,FOX_LEAP=.35,FOX_UNDER=.7,SKUA_MARK=.8,SKUA_DIVE=.5;
 const PUFF_CYC=4,PUFF_SWELL=1.6,EEL_WARN=.5,EEL_LUNGE=300,INK_SLOW=2,INK_PUDDLE=3,SHRIMP_AIM=.4;
 const SNAIL_TUCK=1.4,FROG_CYC=2.6,FROG_DUCK=.8,BULL_CROUCH=.7,BULL_LEAP=.5,HERON_GLINT=.7,FISH_AIM=.5;
 function lob(e,lane,kind,x){lobs.push({by:e,kind,x0:e.x,y0:e.y-e.h,lane,x:clamp(x==null?P.x+4:x,8,W-8),t:0});sfx('spit')}
 function updLobs(dt){
-  for(const b of lobs){b.t+=dt;if(b.t>=LOB_T&&!b.done){b.done=1;burst(b.x,L[b.lane]-3,b.kind==='seed'?'#9ab46a':b.kind==='bubble'?'#c4ecff':b.kind==='inkblob'?'#481c68':'#8a6444',6);sfx('thud');
+  for(const b of lobs){b.t+=dt;if(b.t>=LOB_T&&!b.done){b.done=1;burst(b.x,L[b.lane]-3,b.kind==='seed'?'#9ab46a':b.kind==='bubble'?'#c4ecff':b.kind==='inkblob'?'#481c68':b.kind==='iceblock'?'#bce8ff':'#8a6444',6);sfx('thud');
+    if(b.kind==='iceblock')floes.push({lane:b.lane,x:b.x,t:BEAR.floeT});
     if(b.kind==='inkblob')inks.push({lane:b.lane,x:b.x,t:INK_PUDDLE});
     if(P.lane===b.lane&&P.jt>=1&&Math.abs(P.x+4-b.x)<9)hurt(b.by)}}
   lobs=lobs.filter(b=>!b.done);
@@ -2243,6 +2312,101 @@ function updShallows(dt){
 // Giant Octopus tuning (made harder: it used to be 1 s swell warning on 2 platforms, 4 ink blobs, 3 jets with 0.8 s warning,
 // 3 surge waves at 320 px/s). The openings stay: 4 s between attacks and 3 s washed up after the surge.
 const OCT={swellWarn:.6,swellOn:2.4,swellW:40,inkN:7,inkGap:.22,jetN:4,jetWarn:.5,jetGap:.6,jetV:360,surgeN:4,surgeWarn:.7,surgeGap:1.4,surgeV:400};
+// ---------- GIANT POLAR BEAR: Polar Shelf boss. Lives on the bottom platform. ----------
+// pwaves: paw-slam shockwaves; floes: ice blocks sitting on a platform (hurt, stop your food); bearRush: whiteout charges
+let pwaves=[],floes=[],bearRush=[],whiteout=0;
+const BEAR={rear:.7,waveV:220,scoop:.6,floeT:3,chargeWarn:.7,chargeV:300,rushWarn:.9,rushV:360,rage:.75};
+function updPolar(dt){
+  for(const w of pwaves){w.x+=w.vx*dt;if(P.lane===w.lane&&P.jt>=1&&Math.abs(P.x+4-w.x)<7)hurt('GIANT POLAR BEAR')}
+  pwaves=pwaves.filter(w=>w.x>-12&&w.x<W+12);
+  for(const f of floes){f.t-=dt;if(P.lane===f.lane&&P.jt>=1&&Math.abs(P.x+4-f.x)<10)hurt('GIANT POLAR BEAR');
+    for(const b of bul)if(!b.dead&&b.k!=='lob'&&laneShot(b.y)===f.lane&&Math.abs(b.x-f.x)<8){b.dead=1;burst(b.x,b.y,'#bce8ff',3)}}
+  floes=floes.filter(f=>f.t>0);
+  for(const r of bearRush){r.t+=dt;if(r.t>=0){r.x-=BEAR.rushV*dt;if(P.lane===r.lane&&P.jt>=1&&Math.abs(P.x+4-r.x)<14)hurt('GIANT POLAR BEAR')}}
+  bearRush=bearRush.filter(r=>r.x>-30);
+  if(!en.some(e=>e.type==='polarbear'&&!e.fed)){pwaves=[];bearRush=[];whiteout=0}
+}
+function polarEnd(e){e.rear=0;e.scoop=0;e.charge=0;e.face=0;bossEnd(e);if(e.rage){const l=Math.floor(rng()*5);for(let i=0;i<4;i++)mk('krill',l,W+6+i*12)}} // enraged: calls 4 krill after each attack
+function polarUpd(e,dt){
+  e.rage=e.hp<e.max/2;const k=e.rage?BEAR.rage:1; // enraged at half food: every telegraph is 25% shorter
+  if(e.daze>0){e.daze-=dt;return} // stunned after the whiteout
+  if(e.x>e.home&&!e.atk){e.x=Math.max(e.home,e.x-e.sp*dt);return}
+  if(!e.atk){bossWander(e,dt);e.gap-=dt;if(e.gap<=0&&!e.ih)bossNext(e);return}
+  const a=e.atk;a.t+=dt;
+  if(a.id==='a1'){
+    // PAW SLAM: rears up for 0.7 s, slams; shockwaves run left along its platform and the one above. Hop off them.
+    if(!a.ph){a.ph='rear';e.rear=1;sfx('growl')}
+    if(a.ph==='rear'&&a.t>=BEAR.rear*k){a.ph='slam';e.rear=0;shake=Math.max(shake,.2);sfx('thud');
+      for(const l of[e.lane,e.lane-1].filter(l=>l>=0))pwaves.push({lane:l,x:e.x,vx:-BEAR.waveV})}
+    if(a.t>=BEAR.rear*k+1.8)polarEnd(e);
+  }else if(a.id==='a2'){
+    // ICE-FLOE LOB: scoops up ice for 0.6 s and lobs it at your spot (two when enraged); it sits there 3 s, hurts and blocks food
+    if(!a.ph){a.ph='scoop';e.scoop=1;sfx('windup')}
+    if(a.ph==='scoop'&&a.t>=BEAR.scoop*k){a.ph='throw';e.scoop=0;lob(e,P.lane,'iceblock');if(e.rage)lob(e,clamp(P.lane+(rng()<.5?-1:1),0,4),'iceblock',P.x+4+rnd(-30,30))}
+    if(a.t>=BEAR.scoop*k+1.6)polarEnd(e);
+  }else if(a.id==='a3'){
+    // CHARGE: its platform flashes for 0.7 s, then it charges to the left edge, turns around and charges back home
+    if(!a.ph){a.ph='warn';a.lane=e.lane;sfx('growl')}
+    if(a.ph==='warn'&&a.t>=BEAR.chargeWarn*k){a.ph='out';e.charge=1;sfx('charge')}
+    else if(a.ph==='out'){e.x-=BEAR.chargeV*dt;if(e.x<=6){e.x=6;a.ph='back';e.face=1;shake=Math.max(shake,.12);sfx('thud')}}
+    else if(a.ph==='back'){e.x+=BEAR.chargeV*dt;if(e.x>=e.home){e.x=e.home;polarEnd(e)}}
+  }else if(a.id==='r1'){
+    // WHITEOUT (rare): a blizzard hides everything but its eyes. It charges twice from the right on platforms
+    // that flash for 0.9 s first. Then it's stunned 3 s (dazed: eats 50% more).
+    if(!a.ph){a.ph='storm';whiteout=1;e.whiteout=1;sfx('growl');say('WHITEOUT!','WATCH FOR ITS EYES',C.hp);
+      let l=P.lane;for(let i=0;i<2;i++){if(i)l=clamp(l+(rng()<.5?-1:1)*(1+Math.floor(rng()*2)),0,4);bearRush.push({lane:l,x:W+20,t:-(1+i*1.6)*k})}}
+    if(a.t>=(1+1.6)*k+1.8){whiteout=0;e.whiteout=0;bearRush=[];e.daze=3;say('THE BEAR IS STUNNED!','FEED IT NOW - EATS 50% MORE',C.gold);polarEnd(e)}
+  }
+}
+function drawPolarBossFx(){
+  const on=Math.floor(blink*8)%2;
+  for(const f of floes)drawPolarFX({kind:'icefloe'},R(f.x),L[f.lane]);
+  for(const w of pwaves)drawPolarFX({kind:'shockwave'},R(w.x),L[w.lane]);
+  for(const e of en){
+    if(e.type==='southpolarskua'&&e.mark>0){c.globalAlpha=.18+.15*on;box(R(e.mx)-6,22,12,H-22,'#dcecf7');c.globalAlpha=1}
+    if(e.type==='polarbear'&&e.atk&&e.atk.id==='a3'&&e.atk.ph==='warn'&&on){c.globalAlpha=.35;box(0,L[e.atk.lane]-16,W,14,C.hp);c.globalAlpha=1}
+  }
+  if(whiteout){c.globalAlpha=.72;box(0,22,W,H-22,'#e8f2fa');c.globalAlpha=1;
+    for(const r of bearRush){if(r.t<0&&r.t>-BEAR.rushWarn&&on){c.globalAlpha=.4;box(0,L[r.lane]-2,W,2,C.hp);c.globalAlpha=1}
+      if(r.t>=0){const x=R(r.x),y=L[r.lane];box(x,y-18,3,3,'#ff2e4c');box(x+7,y-18,3,3,'#ff2e4c');box(x+4,y-14,3,2,C.dark)}}
+    for(const e of en)if(e.type==='polarbear'&&!e.fed)drawPolarBear(e,R(e.x),R(e.y-e.hop),null)}
+}
+function drawPolarBear(e,x,y,f){
+  const D=C.dark,b=flipper(e,x,y),t=e.t||0;
+  const k=f||'#f2f5fa',sh=f||'#9ab4d4',nk=f||'#14111f';
+  const step=Math.floor(t*6)%2,bob=R(Math.sin(t*4));
+  const eye=f||(e.rage?'#ff2e4c':D);
+  if(e.whiteout){b(8,-18,3,3,e.rage?'#ff2e4c':D);b(15,-18,3,3,e.rage?'#ff2e4c':D);b(12,-14,3,2,nk);return}
+  if(e.rear){
+    b(14,-36+bob,20,24,k);b(16,-34+bob,6,18,sh);b(17,-40+bob,14,10,k);
+    b(18,-42+bob,3,3,sh);b(27,-42+bob,3,3,sh);b(15,-35+bob,5,3,nk);
+    b(15,-38+bob,2,2,eye);b(21,-38+bob,2,2,eye);
+    if(e.rage){b(15,-40+bob,3,1,D);b(21,-40+bob,3,1,D)}
+    b(7,-37-step,7,11,k);b(32,-37+step,7,11,k);
+    b(14,-12,8,12,sh);b(26,-12,8,12,sh);
+  }else if(e.charge){
+    b(10,-21+bob,28,12,k);b(14,-24+bob,14,4,sh);b(0,-18+bob,13,8,k);
+    b(4,-21+bob,3,3,sh);b(-2,-15+bob,4,3,nk);
+    b(3,-19+bob,2,2,eye);b(7,-19+bob,2,2,eye);
+    if(e.rage){b(3,-21+bob,3,1,D);b(7,-21+bob,3,1,D)}
+    b(8+step*2,-10,8,10,sh);b(28-step*2,-10,8,10,sh);
+  }else{
+    b(12,-25+bob,28,15,k);b(16,-28+bob,15,5,k);b(14,-14+bob,24,4,sh);
+    b(2,-22+bob,13,10,k);b(5,-26+bob,4,4,sh);b(11,-26+bob,4,4,sh);
+    b(-2,-17+bob,5,4,nk);b(4,-21+bob,2,2,eye);b(9,-21+bob,2,2,eye);
+    if(e.rage){b(-1,-23+bob,4,1,D);b(8,-23+bob,4,1,D)}
+    b(14+step,-11,7,11,sh);b(31-step,-11,7,11,sh);
+    if(e.scoop){b(1,-12,8,7,sh);b(0,-15,7,6,f||'#bce8ff');b(1,-14,2,2,f||'#ffffff')}
+  }
+  if(e.daze>0)for(let i=0;i<3;i++){const a=t*4+i*2.1;box(R(x+23+Math.cos(a)*14),R(y-34+Math.sin(a)*3),2,2,'#ffd84a')}
+}
+function drawPolarFX(p,x,y,f){
+  const k=p.kind;
+  if(k==='iceblock'){const c=f||'#8ed4f8',hi=f||'#ffffff',dk=f||'#4b8ec2';box(x-4,y-7,8,7,dk);box(x-3,y-6,6,5,c);box(x-3,y-6,3,2,hi)}
+  else if(k==='icefloe'){const c=f||'#9ad8f7',dk=f||'#467ea8',cr=f||'#e8f7ff';box(x-8,y-12,16,12,dk);box(x-7,y-11,14,10,c);box(x-2,y-10,1,6,cr);box(x-5,y-6,4,1,cr);box(x+1,y-4,4,1,cr)}
+  else if(k==='shockwave'){const c=f||'#d9f2ff',hi=f||'#ffffff',dk=f||'#6ba9d6';box(x-5,y-3,10,3,dk);box(x-4,y-5,8,3,c);box(x-2,y-6,4,2,hi)}
+  else if(k==='pellet'){const e=f||'#9ad0f5',w=f||'#ffffff';box(x-2,y-3,3,3,e);box(x-1,y-2,1,1,w)}
+}
 function octoUpd(e,dt){
   if(e.daze>0){e.daze-=dt;return} // washed up after the tidal surge
   if(e.x>e.home&&!e.atk){e.x=Math.max(e.home,e.x-e.sp*dt);return}
@@ -2344,6 +2508,7 @@ function drawRootFx(){
     c.globalAlpha=.35+.3*on;box(R(b.x)-7,L[b.lane]-2,14,2,C.hp);c.globalAlpha=1;
     if(b.kind==='seed'){box(bx-2,by-2,5,4,'#6f8a4a');box(bx-1,by-1,2,2,'#c8e088')}
     else if(b.kind==='inkblob')drawShallowsFX({kind:'inkblob',t:b.t},bx,by);
+    else if(b.kind==='iceblock')drawPolarFX({kind:'iceblock'},bx,by+3);
     else if(b.kind==='bubble'){box(bx-2,by-3,5,1,'#c4ecff');box(bx-2,by+1,5,1,'#c4ecff');box(bx-3,by-2,1,3,'#c4ecff');box(bx+3,by-2,1,3,'#c4ecff');box(bx-1,by-2,1,1,'#fff')}else{box(bx-3,by-3,6,5,'#5c3b24');box(bx-2,by-4,4,2,'#a87448')}}
   for(const w of rwaves){const y=L[w.lane];box(R(w.x)-4,y-7,8,7,'#6e4b32');box(R(w.x)-2,y-11,3,4,'#4a3220');box(R(w.x)+1,y-9,2,2,'#8a5a36')}
   for(const e of en){
@@ -2478,7 +2643,7 @@ function updDropped(dt){
 function bossDone(e){
   G.beaten=G.beaten||[];if(!G.beaten.includes(e.type))G.beaten.push(e.type);
   G.score+=10;G.friends++;G.befriended++;gain(10);
-  for(const x of en)if(!x.fed)x.fed=.001;eb=[];slams=[];lionW=[];scents=[];combs=[];lobs=[];rwaves=[];inks=[];swells=[];surge=null;jetWarn=[];
+  for(const x of en)if(!x.fed)x.fed=.001;eb=[];slams=[];lionW=[];scents=[];combs=[];lobs=[];rwaves=[];inks=[];swells=[];surge=null;jetWarn=[];pwaves=[];floes=[];bearRush=[];whiteout=0;
   G.phase='reward';
   dropped=[];
   // beating a boss heals one heart (boss rush heals in its own step below); stages no longer heal
@@ -2827,7 +2992,7 @@ function upd(dt){
   if(st==='play'&&chest&&ov(px,py,7,18,chest.x,L[chest.lane]-10,12,10))openChest();
   bul=bul.filter(b=>!b.dead);
   eb=eb.filter(b=>!b.dead&&b.x>-6&&b.x<W+6&&b.y>20&&b.y<H);
-  updDropped(dt);updLionFx(dt);updLobs(dt);updRoot(dt);updShallows(dt);updSleighs(dt);checkSyn();
+  updDropped(dt);updLionFx(dt);updLobs(dt);updRoot(dt);updShallows(dt);updPolar(dt);updSleighs(dt);checkSyn();
   if(P.act&&!AD[P.act].once&&en.some(e=>solid(e)&&e.x<W+10))P.actC=Math.min(AD[P.act].charge,P.actC+dt); // only while there's something to feed
   hz=hz.filter(h=>h.t>0&&h.x>-16);
   en=en.filter(e=>!e.dead&&e.fed<.8&&(e.x+e.w>-6||e.d.boss));
@@ -3314,6 +3479,70 @@ function drawFoe(e){
       box(x+4,y-6,1,1,D);box(x+10,y-7+fl,2,3,dk);
       box(x+4+fl,y-2,2,2,dk);box(x+8-fl,y-2,2,2,dk);break}
     case 'octopus':drawOctopus(e,x,y,f);break;
+    // ---- Polar Shelf ----
+    case 'emperorpenguin':{const fl=Math.floor(e.t*8)%2;
+      if(e.slide){const k=f||'#242a3a',w=f||'#eef4fc',y0=f||'#f5a638';
+        box(x+2,y-5,12,4,k);box(x+3,y-3,9,2,w);box(x,y-4,4,3,k);box(x+1,y-3,1,1,D);box(x-2,y-3,2,1,y0);
+        box(x+5,y-2,4,2,k);box(x+13,y-4,3,2,k);break}
+      const k=f||'#242a3a',w=f||'#eef4fc',n=f||'#f5a638',o=f||'#ff8c24';
+      box(x+2,y-12,8,9,k);box(x+4,y-11,5,7,w);box(x+3,y-11,4,2,n);
+      box(x+2,y-14,6,4,k);box(x+3,y-13,1,1,D);box(x,y-12,2,2,o);
+      box(x+1,y-9+(fl?0:1),2,3,k);box(x+9,y-9+(fl?1:0),2,3,k);
+      box(x+2,y-3,3,3,o);box(x+6,y-3,3,3,o);break}
+    case 'krill':{const fl=Math.floor(e.t*8)%2,k=f||'#ff6e4a',hi=f||'#ffb46a',dk=f||'#c43828';
+      box(x+1,y-4,5,2,k);box(x+2,y-5,3,1,hi);box(x,y-3,2,1,dk);
+      box(x+1,y-4,1,1,D);box(x+6,y-5,2,2,hi);box(x+3+fl,y-2,2,2,dk);break}
+    case 'snowpetrel':{const fl=Math.floor(e.t*8)%2;
+      const w=f||'#f6fbff',sh=f||'#bfd8f2',bk=f||'#242a3a';
+      if(e.aim){
+        box(x,y-5,12,2,w);box(x+3,y-7,6,6,w);box(x+4,y-2,4,2,sh);
+        box(x+1,y-6,2,2,w);box(x+1,y-6,1,1,D);box(x-2,y-5,2,1,bk);break}
+      const wy=fl?-2:0;
+      box(x+3,y-6+wy,6,4,w);box(x+1,y-7+wy,3,3,w);box(x+2,y-6+wy,1,1,D);box(x,y-6+wy,1,1,bk);
+      box(x+4,y-8+wy,5,2,w);box(x+5,y-3+wy,4,2,sh);box(x+9,y-6+wy,3,2,sh);break}
+    case 'weddellseal':{const fl=Math.floor(e.t*8)%2,z=R(Math.sin(e.t*10));
+      const g=f||'#687385',sp=f||'#9ba8ba',dk=f||'#3e4756';
+      if(e.roll){
+        const r=fl?1:0;
+        box(x+1,y-9,8,8,g);box(x+2,y-8,5,5,sp);box(x+2,y-6+r,1,1,D);box(x+6,y-2-r,2,2,dk);break}
+      box(x+2,y-7,14,6,g);box(x,y-8,5,5,g);box(x+4,y-6,2,2,sp);box(x+9,y-5,3,2,sp);box(x+12,y-7,2,2,dk);
+      box(x+15,y-5,3,3,dk);box(x+5,y-2,4,2,dk);
+      if(e.asleep){box(x+1,y-6,2,1,D);box(x+4,y-11+z,2,1,sp);box(x+5,y-12+z,2,1,sp)}
+      else{box(x+1,y-6,1,1,D);box(x,y-4,2,1,sp)}break}
+    case 'narwhal':{const fl=Math.floor(e.t*8)%2;
+      const g=f||'#6d8299',bl=f||'#dceaf7',tu=f||'#f4f2e8';
+      const dy=e.charge?-1:0,ty=e.charge?-2:0;
+      box(x-7,y-5+dy,8,1,tu);box(x-4,y-5+dy,1,1,g);box(x-2,y-5+dy,1,1,g);
+      if(e.glint&&Math.floor(e.t*14)%2)box(x-9,y-6+dy,2,3,'#ffffff');
+      box(x,y-7+dy,14,6,g);box(x+2,y-3+dy,10,2,bl);box(x+4,y-6+dy,2,1,bl);box(x+9,y-5+dy,2,1,bl);
+      box(x+2,y-6+dy,1,1,D);box(x+6,y-3+dy,3,2,bl);
+      box(x+14,y-6+dy+ty,4,3,g);box(x+16,y-8+dy+ty+fl,2,2,g);box(x+16,y-3+dy+ty-fl,2,2,g);break}
+    case 'arcticfox':{const fl=Math.floor(e.t*8)%2;
+      const k=f||'#f4f8fc',sh=f||'#c4d4e6',tl=f||'#ffffff';
+      if(e.under){box(x+1,y-3,9,3,k);box(x+3,y-4,5,1,sh);box(x+9,y-5,2,2,tl);break}
+      if(e.leap){const dy=fl?-2:0;
+        box(x+3,y-8+dy,7,4,k);box(x+1,y-7+dy,4,3,sh);box(x+1,y-6+dy,1,1,D);
+        box(x+9,y-9+dy,4,3,tl);box(x+2,y-4+dy,2,4,sh);box(x+8,y-5+dy,2,4,sh);break}
+      box(x+3,y-7,7,4,k);box(x+1,y-9,4,4,k);box(x+2,y-11,1,2,sh);box(x+4,y-11,1,2,sh);
+      box(x+1,y-8,1,1,D);box(x,y-7,1,1,D);box(x+9,y-9+fl,4,4,tl);
+      box(x+3,y-3,2,3,sh);box(x+8,y-3,2,3,sh);break}
+    case 'walruspup':{const fl=Math.floor(e.t*8)%2;
+      const b=f||'#8a5a3c',dk=f||'#4d2f1e',tu=f||'#f5f2e8',wh=f||'#d9c7b2';
+      if(e.climb){
+        box(x+3,y-10,8,9,b);box(x+2,y-11,6,5,b);box(x+4,y-10,1,1,D);
+        box(x+2,y-13,2,3,tu);box(x+5,y-13,2,3,tu);box(x+9,y-4,4,3,dk);break}
+      box(x+2,y-9,11,7,b);box(x,y-10,6,6,b);box(x+1,y-8,1,1,D);
+      box(x-1,y-6,4,2,wh);box(x+1,y-4,1,3,tu);box(x+3,y-4,1,3,tu);
+      box(x+3+fl,y-3,3,3,dk);box(x+9-fl,y-3,3,3,dk);box(x+12,y-7,3,3,dk);break}
+    case 'southpolarskua':{const fl=Math.floor(e.t*8)%2;
+      const b=f||'#6b4c3b',dk=f||'#3d291f',w=f||'#d8cfc6';
+      if(e.dive){
+        box(x+1,y-11,5,8,b);box(x,y-12,3,3,b);box(x,y-10,1,1,D);
+        box(x+4,y-9,4,5,dk);box(x+3,y-4,3,2,w);break}
+      const wy=fl?-1:0;
+      box(x+2,y-7+wy,8,4,b);box(x,y-8+wy,4,3,b);box(x+1,y-7+wy,1,1,D);box(x-1,y-6+wy,2,1,dk);
+      box(x+3,y-9+wy,6,2,dk);box(x+4,y-3+wy,5,2,w);box(x+10,y-7+wy,3,2,dk);break}
+    case 'polarbear':if(e.whiteout)break;drawPolarBear(e,x,y,f);break;
     case 'catfishwhisker':{const k=f||e.d.col,bl=f||'#a8c8dc',wh=f||'#e8eef8',fl=Math.floor(e.t*8)%2;
       box(x+2,y-7,9,5,k);box(x+3,y-3,7,1,bl);box(x+2,y-6,1,1,D);
       box(x,y-4+fl,2,1,wh);box(x,y-2-fl,2,1,wh); // bobbing whiskers
@@ -3329,7 +3558,7 @@ function drawFoe(e){
     case 'dragon':{const k=f||(e.ph===1&&Math.floor(e.wind*10)%2?'#ffd84a':e.d.col),fl=Math.floor(e.t*8)%2;box(x+12,fl?y-26:y-22,12,8,'#c03a2a');box(x+6,y-14,24,10,k);box(x-4,y-17,11,8,k);box(x-2,y-15,2,2,D);box(x+1,y-20,2,3,C.gold);box(x+30,y-11,8,3,k);box(x+36,y-13,3,3,k);if(e.cd<.3)box(x-8,y-14,4,3,'#ff8a3a');break}
   }
   if(e.fed)heart(x+R(e.w/2)-2,y-e.h-6,C.love);
-  else if((e.max>1||e.hp<e.max)&&!e.hidden&&!((e.type==='mole'||e.type==='dormouse')&&!e.up)&&!(e.type==='stickbug'&&!e.aim)&&!(e.type==='bogfroglet'&&e.submerged)){box(x,y-e.h-4,e.w,2,D);box(x,y-e.h-4,R(e.w*Math.min(1,(e.max-e.hp)/e.max)),2,C.gold)}
+  else if((e.max>1||e.hp<e.max)&&!e.hidden&&!((e.type==='mole'||e.type==='dormouse')&&!e.up)&&!(e.type==='stickbug'&&!e.aim)&&!(e.type==='bogfroglet'&&e.submerged)&&!(e.type==='arcticfox'&&e.under)&&!(e.type==='polarbear'&&e.whiteout)){box(x,y-e.h-4,e.w,2,D);box(x,y-e.h-4,R(e.w*Math.min(1,(e.max-e.hp)/e.max)),2,C.gold)}
   if(!e.fed&&e.sleep>0&&Math.floor(blink*3)%2)txt('z',x+e.w,y-e.h-10,'#d0b8ff');
   if(!e.fed&&e.dot.length)box(x+e.w-2,y-e.h-1,2,2,'#9be36b');
   c.globalAlpha=1;
@@ -3397,11 +3626,11 @@ function drawWorld(){
     if(b.barrel){const x=R(b.x),y=R(b.y),k=Math.floor(b.trav/5)%3;box(x,y,7,7,b.col);box(x,y+1,7,1,'#5a3418');box(x,y+5,7,1,'#5a3418');box(x+1+k*2,y+2,1,3,'#c8864a');continue} // rolling barrel
     if(b.noodle){for(let k=0;k<4;k++)box(R(b.x)+k*2,R(b.y)+Math.round(Math.sin(b.trav*.25+k*1.4)),2,1,k%2?'#ffe98a':b.col);continue} // a wiggly yellow noodle
     box(R(b.x),R(b.y),b.w,b.h,b.col);if(b.top)box(R(b.x),R(b.y),b.w,1,b.top)}
-  for(const b of eb){if(b.snap){drawShallowsFX({kind:'snapbubble',t:blink},R(b.x)+3,R(b.y)+3);continue}box(R(b.x),R(b.y),b.w||(b.col?5:4),b.col?4:3,b.col||C.spit);if(b.bee){box(R(b.x)+2,R(b.y),1,4,C.dark);box(R(b.x)+1,R(b.y)-2-(Math.floor(blink*16)%2),3,2,'#e8f4ff')}}
+  for(const b of eb){if(b.snap){drawShallowsFX({kind:'snapbubble',t:blink},R(b.x)+3,R(b.y)+3);continue}if(b.pel){drawPolarFX({kind:'pellet'},R(b.x)+2,R(b.y)+3);continue}box(R(b.x),R(b.y),b.w||(b.col?5:4),b.col?4:3,b.col||C.spit);if(b.bee){box(R(b.x)+2,R(b.y),1,4,C.dark);box(R(b.x)+1,R(b.y)-2-(Math.floor(blink*16)%2),3,2,'#e8f4ff')}}
   drawBossFx();
   for(const sl of slams){const y=L[sl.lane];if(sl.on){box(0,y-16,296,14,sl.col);box(0,y-16,296,2,'#fff')}else if(Math.floor(sl.t*10)%2){c.globalAlpha=.35;box(0,y-18,296,18,C.hp);c.globalAlpha=1}}
   for(const t of tracers){c.globalAlpha=Math.min(1,t.t*9);box(R(t.x1),R(t.y)-1,R(t.x2-t.x1),2,t.silver?'#c8ccd8':'#ffd84a');box(R(t.x1),R(t.y)-1,R(t.x2-t.x1),1,t.silver?'#ffffff':'#fff8c0');c.globalAlpha=1}
-  drawNight();drawLionFx();drawBossFx2();drawRootFx();drawShallowsBossFx();drawQueenFx();drawSleighs();
+  drawNight();drawLionFx();drawBossFx2();drawRootFx();drawShallowsBossFx();drawPolarBossFx();drawQueenFx();drawSleighs();
   // fx
   for(const f of fx){
     c.fillStyle=f.k==='zap'?'#f6f06a':'#fff';
@@ -4074,7 +4303,7 @@ function devPick(o){
 // jump to boss number n (stage 5n) and fight the picked boss there
 function devBoss(){
   const id=BOSS_POOL[dev.boss],n=dev.n;
-  for(const e of en)e.dead=1;en=[];eb=[];hz=[];slams=[];lionW=[];scents=[];combs=[];lobs=[];rwaves=[];inks=[];swells=[];surge=null;jetWarn=[];night=0;chest=null;slot=null;shop=null;swap=null;
+  for(const e of en)e.dead=1;en=[];eb=[];hz=[];slams=[];lionW=[];scents=[];combs=[];lobs=[];rwaves=[];inks=[];swells=[];surge=null;jetWarn=[];pwaves=[];floes=[];bearRush=[];whiteout=0;night=0;chest=null;slot=null;shop=null;swap=null;
   G.lap=n;G.fought=BOSS_POOL.filter(b=>b!==id).slice(0,n-1);G.beaten=G.fought.slice();
   G.stage=5*n-1;beginStage();G.forceBoss=id;G.bossT=1.2;
   say('DEV: STAGE '+G.stage,FOES[id].name,C.gold);sfx('ui');
@@ -4082,7 +4311,7 @@ function devBoss(){
 // jump to any stage: the bosses before it count as fought (picked at random), and a stage past 25 is endless
 function devStage(n){
   n=clamp(Math.round(n)||1,1,DEV_STAGE_MAX);
-  for(const e of en)e.dead=1;en=[];eb=[];hz=[];slams=[];lionW=[];scents=[];combs=[];lobs=[];rwaves=[];inks=[];swells=[];surge=null;jetWarn=[];night=0;chest=null;slot=null;shop=null;swap=null;
+  for(const e of en)e.dead=1;en=[];eb=[];hz=[];slams=[];lionW=[];scents=[];combs=[];lobs=[];rwaves=[];inks=[];swells=[];surge=null;jetWarn=[];pwaves=[];floes=[];bearRush=[];whiteout=0;night=0;chest=null;slot=null;shop=null;swap=null;
   G.lap=Math.floor((n-1)/5)+1;if(n>25)G.endless=1;
   const order=shuffle(BOSS_POOL.filter(b=>!BIOME_BOSSES.has(b)));
   G.fought=[];for(let l=1;l<G.lap;l++){const b=biomeOf(5*l);G.fought.push(b&&b.boss||order.shift()||'eagle')}G.beaten=G.fought.slice();
@@ -4451,7 +4680,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&st==='play
 newSetup();reset();
 // test hook: the automated tests (tests/game.test.mjs) set __MANDA_TEST__ to drive the game without a screen
 if(globalThis.__MANDA_TEST__)globalThis.__MANDA__={get P(){return P},clearStage,MELEE_ANIM,HAMMER_KNOCK,QUEEN_BEE_VX,OCT,get swells(){return swells},WALK_MIN,groundSpd,GROUND_RAMP,get spd(){return spd},chimeStep,chimeNext,CHIME_STEP,CHIME_MAX,METRO_BEAT,METRO_WIN,onBeat,SPRING_HOP,get dams(){return dams},DAM_HP,DAM_FOOD,get eb(){return eb},BEAN_BOX,get bul(){return bul},shot,keys,endlessTier,endlessSp,say,SPR,SPR_ALIAS,iconOf,sprite,drawGirl,collIcon,drawSlotTok,get c(){return c},SFX_BASE,MUS_BASE,get mines(){return mines},get overTab(){return overTab},get overSel(){return overSel},OV_LIST_Y,OV_ROWH,hurt,overTap,OV_NEXT,OV_X,OV_W,OV_TAB_Y,get nameTap(){return nameTap},get nameOpen(){return nameOpen},get menu(){return menu},MENU_ROWS,get OPT(){return OPT},get holdFire(){return holdFire},layout,get G(){return G},get st(){return st},set st(v){st=v},get en(){return en},get chest(){return chest},get slot(){return slot},get shop(){return shop},get setup(){return setup},
-  MUS,SONG_IDS,WEAPONS,ITEMS,ACTIVES,addItem,addWeapon,applyRes,befriend,spawnBoss,get mroom(){return mroom},MUS_TABS,saveRun,loadRun,continueRun,setRaw:v=>localStorage.setItem('fl-run',v),get bul(){return bul},get pk(){return pk},get lbv(){return lbv},LB,lbRuns,localRuns,setName,get NAME(){return NAME},boardOf,openBoard,LB_CATS,ASC,AL,unlockAsc,ascOpen,rollItem,tapMenu,SHOP,setChest:c=>{chest=c},TIERS,RAR_POW,rollTier,rollWeapon,openShop,get cn(){return cn},get scents(){return scents},get lionW(){return lionW},get night(){return night},get coll(){return COLL},BOSS_ORDER,get dropped(){return dropped},hurt,equip,takePickup,finite,mk,feed,bearRage,BEAR_SPD,get snacks(){return snacks},CLOV,clovCard,openChest,chamTarget,finite,crownPals,shieldMax,ammoMax,clipEmpty,serpentBonus,dmgMul,goEndless,endBtns,get endSel(){return endSel},get SHIELD_MAX(){return shieldMax()},HEART_ROW,bossChest,get chestS(){return chest},beginStage,priceOf,devStage,neckOf,neckLane,NECK_MAX,spawn,FOES,BIOMES,octoUpd,get inks(){return inks},get swells(){return swells},get surge(){return surge},get jetWarn(){return jetWarn},groundSpd,tierOf,foeSpdMul,foeHpAdd,spawnGap,hbox,HIT_H,straightShot,biomeOf,bioTier,rollBiomes,BIOME_BOSSES,devBiome,TH,lob,get lobs(){return lobs},get rwaves(){return rwaves},get caveIn(){return caveIn},get dev(){return dev},shopMul,setChestRaw:c=>{chest=c},get slotS(){return slot}};
+  MUS,SONG_IDS,WEAPONS,ITEMS,ACTIVES,addItem,addWeapon,applyRes,befriend,spawnBoss,get mroom(){return mroom},MUS_TABS,saveRun,loadRun,continueRun,setRaw:v=>localStorage.setItem('fl-run',v),get bul(){return bul},get pk(){return pk},get lbv(){return lbv},LB,lbRuns,localRuns,setName,get NAME(){return NAME},boardOf,openBoard,LB_CATS,ASC,AL,unlockAsc,ascOpen,rollItem,tapMenu,SHOP,setChest:c=>{chest=c},TIERS,RAR_POW,rollTier,rollWeapon,openShop,get cn(){return cn},get scents(){return scents},get lionW(){return lionW},get night(){return night},get coll(){return COLL},BOSS_ORDER,get dropped(){return dropped},hurt,equip,takePickup,finite,mk,feed,bearRage,BEAR_SPD,get snacks(){return snacks},CLOV,clovCard,openChest,chamTarget,finite,crownPals,shieldMax,ammoMax,clipEmpty,serpentBonus,dmgMul,goEndless,endBtns,get endSel(){return endSel},get SHIELD_MAX(){return shieldMax()},HEART_ROW,bossChest,get chestS(){return chest},beginStage,priceOf,devStage,neckOf,neckLane,NECK_MAX,spawn,FOES,BIOMES,octoUpd,polarUpd,BEAR,get pwaves(){return pwaves},get floes(){return floes},get bearRush(){return bearRush},get whiteout(){return whiteout},get inks(){return inks},get swells(){return swells},get surge(){return surge},get jetWarn(){return jetWarn},groundSpd,tierOf,foeSpdMul,foeHpAdd,spawnGap,hbox,HIT_H,straightShot,biomeOf,bioTier,rollBiomes,BIOME_BOSSES,devBiome,TH,lob,get lobs(){return lobs},get rwaves(){return rwaves},get caveIn(){return caveIn},get dev(){return dev},shopMul,setChestRaw:c=>{chest=c},get slotS(){return slot}};
 document.fonts?.load('8px "Press Start 2P"');
 const hot=window.claude?.hot;
 hot?.snapshot?.(()=>({best,vol:VOL}));

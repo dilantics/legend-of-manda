@@ -526,7 +526,7 @@ test('music room: tabs and pages, every theme reachable, the Sky stage keeps its
   const seen = new Set();
   for (let t = 0; t < 3; t++) { const n = T.MUS_TABS[T.mroom.tab].ids().length; for (let i = 0; i < n; i++) { seen.add(T.SONG_IDS[T.MUS.pick]); key('s') } key('e') }
   assert.equal(seen.size, T.SONG_IDS.length, 'every theme is in a tab');
-  assert.deepEqual(T.MUS_TABS[2].ids(), ['boss', 'soar', 'prowl', 'howl', 'bayou', 'sting', 'inkstorm', 'rootquake']);
+  assert.deepEqual(T.MUS_TABS[2].ids(), ['boss', 'soar', 'prowl', 'howl', 'bayou', 'sting', 'whiteout', 'inkstorm', 'rootquake']);
   key('d'); key('a');
   assert.equal(T.SONG_IDS.filter(id => id === 'sky').length, 1);
   key('Escape'); assert.equal(T.st, 'title');
@@ -1646,9 +1646,9 @@ test('developer mode: the STAGE button jumps to any stage number, typed or stepp
   function W2(d) { return 384 / 2 - 118 + [-10, -1, 1, 10].indexOf(d) * 60 + 28 }
 });
 
-test('giraffe: from stage 16 only, always on the bottom platform, one at a time, its neck reaches the top platform and back', () => {
+test('giraffe: from stage 16 only (classic; in the normal game stages 16-20 are the Polar Shelf), always on the bottom platform, one at a time, its neck reaches the top platform and back', () => {
   const { T, step } = startRun();
-  T.st = 'play'; T.G.quota = 1e9;
+  T.st = 'play'; T.G.quota = 1e9; T.G.classic = 1;
   // not in the spawn pool before stage 16
   T.G.stage = 15; T.en.length = 0; for (let i = 0; i < 400; i++) T.spawn();
   assert.ok(!T.en.some(e => e.type === 'giraffe'), 'no giraffes before stage 16');
@@ -1670,7 +1670,7 @@ test('giraffe: from stage 16 only, always on the bottom platform, one at a time,
 
 test('giraffe: rare; its head bites on the top platform while the neck is up, but only shots on the bottom platform feed it', () => {
   const { T, step } = startRun();
-  T.st = 'play'; T.G.quota = 1e9; T.G.stage = 16;
+  T.st = 'play'; T.G.quota = 1e9; T.G.stage = 16; T.G.classic = 1;
   const place = () => { T.P.lane = T.P.from = T.P.to = 0; T.P.y = LANES[0]; T.P.x = 150 };
   // neck down: Manda on the top platform, right above it, is safe
   T.en.length = 0; T.mk('giraffe', 4, 148); let g = T.en[0]; g.sp = 0; g.t = 3.7; g.max = g.hp = 1e6;
@@ -2500,4 +2500,77 @@ test('hammerhead smash knocks animals far back and stuns them; bosses stand firm
   b.x = T.P.x + 14; b.y = T.P.y; b.lane = T.P.lane; b.hp = b.max = 1e6; const bx = b.x;
   h.fire();
   assert.ok(b.hp < b.max && b.x === bx, 'boss fed but not moved');
+});
+
+
+// ---------- Polar Shelf: the tier 4 biome (stages 16-20), boss: the Giant Polar Bear ----------
+const PS_NEW = ['emperorpenguin', 'krill', 'snowpetrel', 'weddellseal', 'narwhal', 'arcticfox', 'walruspup', 'southpolarskua'];
+test('polar shelf: stages 16-20 use its look, song and enemies, unlocking stage by stage; krill come in 4s, skuas on top', () => {
+  const { T } = startRun();
+  T.st = 'play'; T.G.quota = 1e9;
+  for (let s = 16; s <= 20; s++) { T.G.stage = s; assert.equal(T.TH().name, 'POLAR SHELF'); assert.equal(T.TH().song, 'polar') }
+  const types = s => { T.G.stage = s; const seen = new Set(); for (let i = 0; i < 500; i++) { T.en.length = 0; T.spawn(); for (const e of T.en) seen.add(e.type) } return seen };
+  const st = [16, 17, 18, 19].map(types);
+  assert.deepEqual([...st[0]].sort(), ['emperorpenguin', 'krill', 'snowpetrel']);
+  assert.deepEqual([...st[1]].sort(), ['emperorpenguin', 'krill', 'snowpetrel', 'weddellseal']);
+  assert.ok(st[2].has('narwhal') && st[2].has('arcticfox') && !st[2].has('walruspup'));
+  assert.ok(st[3].has('walruspup') && st[3].has('southpolarskua') && st[3].size === 8);
+  for (const s of [11, 15, 21]) for (const t of types(s)) assert.ok(!PS_NEW.includes(t), 'no polar enemies on stage ' + s + ': ' + t);
+  T.G.stage = 16; T.en.length = 0; for (let i = 0; i < 80 && !T.en.some(e => e.type === 'krill'); i++) { T.en.length = 0; T.spawn() }
+  assert.equal(T.en.filter(e => e.type === 'krill').length, 4, 'krill come in groups of 4');
+  T.G.stage = 19; for (let i = 0; i < 200; i++) { T.en.length = 0; T.spawn(); for (const e of T.en) if (e.type === 'southpolarskua') assert.equal(e.lane, 0) }
+  T.en.length = 0; for (let i = 0; i < 300; i++) T.spawn(); assert.ok(T.en.filter(e => e.d.ranged).length <= 2, 'ranged cap');
+  for (const k of [...PS_NEW, 'polarbear']) assert.ok(T.FOES[k].tip.length <= 36, k + ' tip is short');
+});
+
+test('polar enemies: penguin belly-slides, napping seal eats double then rolls, narwhal glints then charges, fox dives under the snow, walrus climbs, skua dives at your spot, petrel fires an angled shot', () => {
+  const { T, step } = startRun();
+  T.st = 'play'; T.G.quota = 1e9; T.G.stage = 19; T.G.phase = 'reward';
+  T.P.lane = T.P.from = T.P.to = 3; T.P.y = LANES[3]; T.P.x = 100; T.P.inv = 99;
+  T.en.length = 0; T.mk('emperorpenguin', 2, 330); const pg = T.en[0]; pg.hp = pg.max = 99; pg.t = 0;
+  let slid = false; for (let i = 0; i < 60 * 4.2; i++) { step(1); if (pg.slide) slid = true } assert.ok(slid, 'belly-slides');
+  T.en.length = 0; T.mk('weddellseal', 2, 300); const sl = T.en[0]; sl.hp = sl.max = 99; sl.stop = 330;
+  for (let i = 0; i < 120 && !sl.asleep; i++) step(1); assert.ok(sl.asleep, 'naps');
+  const sx = sl.x; step(20); assert.equal(sl.x, sx, 'still while napping');
+  T.feed(sl, 2, { k: 'misc' }); assert.equal(sl.hp, 95, 'double food while napping'); assert.ok(sl.roll && !sl.asleep, 'wakes and rolls');
+  T.en.length = 0; T.mk('narwhal', 3, 300); const n = T.en[0]; n.hp = n.max = 99;
+  let gl = false; for (let i = 0; i < 90 && n.ph < 2; i++) { step(1); if (n.glint > 0) gl = true }
+  assert.ok(gl && n.charge, 'glints, then charges'); const nx = n.x; step(6); assert.ok(nx - n.x > 22, 'charges fast');
+  T.en.length = 0; T.mk('arcticfox', 1, 300); const fx = T.en[0]; fx.hp = fx.max = 99;
+  let under = false, unfed = false; for (let i = 0; i < 60 * 3; i++) { step(1); if (fx.under) { under = true; if (T.feed(fx, 1, { k: 'misc' }) === false) unfed = true } }
+  assert.ok(under && unfed, 'dives under the snow and cannot be fed there');
+  T.en.length = 0; T.mk('walruspup', 3, 300); const w = T.en[0]; w.hp = w.max = 99; w.switchX = 200;
+  for (let i = 0; i < 60 * 4 && w.lane === 3; i++) step(1); assert.equal(w.lane, 2, 'hauled itself up a platform');
+  T.en.length = 0; T.mk('southpolarskua', 0, 300); const sk = T.en[0]; sk.hp = sk.max = 99; sk.stop = 290;
+  let marked = false; for (let i = 0; i < 120 && sk.ph < 3; i++) { step(1); if (sk.mark > 0) marked = true }
+  assert.ok(marked && sk.ph === 3 && sk.lane === 4, 'marked your spot, then dived down through the platforms');
+  T.en.length = 0; T.eb.length = 0; T.mk('snowpetrel', 2, 260); const pe = T.en[0]; pe.hp = pe.max = 99; pe.stop = 300; pe.cd = .5;
+  for (let i = 0; i < 60 && T.eb.length < 2; i++) step(1);
+  assert.ok(T.eb.length >= 2 && T.eb.some(b => b.vy) && T.eb.some(b => !b.vy), 'one straight, one angled');
+  for (const k of PS_NEW) { T.en.length = 0; T.mk(k, 2, 250); for (let i = 0; i < 120; i++) step(1); assert.ok(T.en.every(e => Number.isFinite(e.x) && Number.isFinite(e.y)), k) }
+});
+
+test('giant polar bear: the boss after stage 20 (400 food), runs every attack, enrages at half food, the whiteout leaves it stunned', () => {
+  const { T, step } = startRun();
+  T.st = 'play'; T.G.quota = 1e9; T.G.stage = 20; T.G.lap = 4; T.G.phase = 'fight'; T.en.length = 0;
+  T.spawnBoss();
+  const b = T.en.find(e => e.d.boss); assert.equal(b.type, 'polarbear'); assert.equal(b.max, 400); assert.equal(b.lane, 4);
+  const seen = new Set(); let waves = false, floe = false, charged = false, white = false, dazed = false;
+  for (let i = 0; i < 60 * 120 && !(seen.size === 4 && !b.atk && b.queue.length === 0 && dazed); i++) {
+    if (i % 90 === 0) { const l = (i / 90) % 5; T.P.lane = T.P.from = T.P.to = l; T.P.y = LANES[l] }
+    T.P.hp = T.P.max; T.P.inv = 5; step(1);
+    assert.ok(Number.isFinite(b.x) && Number.isFinite(b.y));
+    if (b.atk) seen.add(b.atk.id);
+    if (T.pwaves.length) waves = true; if (T.floes.length) floe = true; if (b.atk && b.atk.ph === 'back') charged = true;
+    if (T.whiteout) white = true; if (b.daze > 0) dazed = true;
+  }
+  assert.deepEqual([...seen].sort(), ['a1', 'a2', 'a3', 'r1']);
+  assert.ok(waves && floe && charged && white && dazed, 'slam waves, ice floe, charge and back, whiteout, then stunned');
+  // enraged at half food: red eyes and krill after each attack
+  T.en.length = 0; T.spawnBoss('polarbear'); const r = T.en.find(e => e.d.boss); r.x = r.home; r.hp = r.max * .4; r.gap = 0; r.queue = ['a2'];
+  for (let i = 0; i < 60 * 3 && !T.en.some(e => e.type === 'krill'); i++) { T.P.inv = 5; step(1) }
+  assert.ok(r.rage, 'enraged'); assert.equal(T.en.filter(e => e.type === 'krill').length, 4, 'called 4 krill');
+  // an ice floe stops food
+  T.floes.push({ lane: 2, x: 200, t: 3 }); T.bul.push({ x: 190, y: LANES[2] - 9, vx: 300, vy: 0, dmg: 1, col: '#fff', w: 4, h: 2, pierce: 9, life: 1, trav: 0, hit: new Set(), k: 'shot' });
+  const bb = T.bul[T.bul.length - 1]; step(4); assert.ok(bb.dead, 'the floe stopped the shot');
 });
