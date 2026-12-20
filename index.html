@@ -110,7 +110,17 @@ const FOES={
   shrew:   {name:'PINECONE SHREW',tip:'LOBS PINECONES UP OR DOWN',w:10,h:9,hp:3,sp:[38,48],pts:35,col:'#8a6444',from:99,wt:1.2,ranged:1},
   stickbug:{name:'TWIG STICKBUG',tip:'HIDES AS A TWIG, THEN LOBS',w:8,h:14,hp:2,sp:[16,24],pts:30,col:'#6f8a4a',from:99,wt:1,ranged:1},
   rootmaw: {name:'ROOTMAW BADGER',tip:'BURROWS, ROOT WAVES, LOGS, CAVE-IN',w:44,h:26,hp:160,sp:[40,40],pts:3000,col:'#6e4b32',from:99,wt:0,boss:1,big:1,hl:2,song:'rootquake'},
-  log:     {name:'ROLLING LOG',tip:'FEED IT 3 TO BREAK IT',w:14,h:8,hp:3,sp:[120,120],pts:0,col:'#6e4b32',from:99,wt:0}
+  log:     {name:'ROLLING LOG',tip:'FEED IT 3 TO BREAK IT',w:14,h:8,hp:3,sp:[120,120],pts:0,col:'#6e4b32',from:99,wt:0},
+  // ---- Whispering Marsh (tier 2 biome, stages 6-10; boss: the Alligator): only spawn through BIOMES ----
+  marshleech:{name:'MARSH LEECH',tip:'SWARMS IN THREES',w:6,h:5,hp:1,sp:[26,34],pts:10,col:'#5e3a5c',from:99,wt:3},
+  mudskipper:{name:'MUDSKIPPER',tip:'HOPS ALONG THE MUD',w:12,h:8,hp:2,sp:[44,54],pts:20,col:'#6a8474',from:99,wt:2},
+  dragonfly:{name:'DRAGONFLY',tip:'DARTS TO ANOTHER PLATFORM',w:11,h:7,hp:2,sp:[55,70],pts:25,col:'#3ab8a0',from:99,wt:2},
+  bogfroglet:{name:'BOG FROGLET',tip:'DUCKS UNDERWATER, THEN HOPS',w:10,h:8,hp:2,sp:[40,50],pts:25,col:'#6ec458',from:99,wt:2},
+  bullfrog:{name:'BULLFROG',tip:'CROUCHES, THEN BIG LEAPS',w:13,h:11,hp:5,sp:[30,36],pts:45,col:'#4e8a3a',from:99,wt:1.5},
+  heron:   {name:'HERON',tip:'LANDS, GLINTS, THEN SPEARS',w:12,h:16,hp:3,sp:[40,50],pts:40,col:'#8aa4b8',from:99,wt:1.3},
+  marshsnail:{name:'MARSH SNAIL',tip:'TUCKS IN AFTER 3 BITES',w:13,h:9,hp:7,sp:[14,18],pts:60,col:'#a8784a',from:99,wt:1.2},
+  archerfish:{name:'ARCHERFISH',tip:'AIMS, THEN SPITS A FAST JET',w:12,h:8,hp:3,sp:[38,46],pts:35,col:'#5aa8e8',from:99,wt:1.2,ranged:1},
+  catfishwhisker:{name:'WHISKER CATFISH',tip:'LOBS BUBBLES AT YOU',w:13,h:9,hp:3,sp:[30,38],pts:35,col:'#5a6a8a',from:99,wt:1,ranged:1}
 };
 // ---------- biome sets: a tier of stages with its own look, song, enemies and boss ----------
 // foes: enemy -> the biome stage (1 = the tier's first stage) it starts showing up. The first stage only has
@@ -118,9 +128,16 @@ const FOES={
 const BIOMES=[
   {name:'REDWOOD BURROWS',song:'redwood',bg:'#1f1610',far:'#2e2017',plat:'#5a3a24',tick:'#a8703e',shadow:'#120c08',
    first:6,last:10,boss:'rootmaw',rangedCap:2,
-   foes:{grub:1,dormouse:1,squirrel:1,wpecker:2,mole:2,badger:2,beetle:3,shrew:3,stickbug:4}}
+   foes:{grub:1,dormouse:1,squirrel:1,wpecker:2,mole:2,badger:2,beetle:3,shrew:3,stickbug:4}},
+  {name:'WHISPERING MARSH',song:'marsh',bg:'#131d1d',far:'#1e2f2e',plat:'#354e43',tick:'#5a8a6e',shadow:'#0a1010',
+   first:6,last:10,boss:'gator',rangedCap:2,
+   foes:{marshleech:1,mudskipper:1,dragonfly:1,turtle:1,bogfroglet:2,bullfrog:3,heron:3,marshsnail:4,archerfish:4,catfishwhisker:4}}
 ];
-const biomeOf=s=>BIOMES.find(b=>s>=b.first&&s<=b.last)||null;
+// each run picks one biome per tier at the start (G.bio: first stage -> biome name); biome bosses leave the random boss pool
+const bioTier=s=>BIOMES.filter(b=>s>=b.first&&s<=b.last);
+const biomeOf=s=>{const c=bioTier(s);if(!c.length)return null;const n=G&&G.bio&&G.bio[c[0].first];return c.find(b=>b.name===n)||c[0]};
+function rollBiomes(){const o={};for(const b of BIOMES)if(!(b.first in o))o[b.first]=pick(bioTier(b.first)).name;return o}
+const BIOME_BOSSES=new Set(BIOMES.map(b=>b.boss));
 
 // ---------- random numbers: seeded so a daily run repeats ----------
 let seed=1;
@@ -372,6 +389,11 @@ const SONGS={
     loop:{lead:[['E5',4],['D5',2],['B4',2],['G4',4],['B4',4],['C5',4],['E5',4],['G5',6],['E5',2],['D5',4],['B4',2],['D5',2],['G5',8],['F#5',4],['E5',2],['D5',2],['A4',8],
       ['B4',2],['E5',2],['G5',4],['F#5',2],['E5',2],['B4',4],['C5',2],['E5',2],['A5',4],['G5',4],['E5',4],['D5',4],['F#5',4],['A5',4],['F#5',4],['E5',12],['r',4]],
       chords:['Em','C','G','D','Em','C','D','Em']}},
+  marsh:{name:'MURKY WHISPERS',use:'WHISPERING MARSH',step:.12,bar:16,lead:'tri',lv:1.4,drums:'soft',bass:'long',arp:'roll',
+    intro:{lead:[['D4',4],['F4',4],['A4',8],['G4',4],['E4',4],['C#4',8]],chords:['Dm','A']},
+    loop:{lead:[['A4',4],['C5',2],['D5',2],['F5',4],['E5',4],['D5',6],['A4',2],['C5',8],['A#4',4],['A4',2],['G4',2],['F4',4],['G4',4],['A4',12],['r',4],
+      ['D5',2],['E5',2],['F5',4],['A5',4],['G5',2],['F5',2],['E5',4],['C5',4],['D5',2],['C5',2],['A#4',4],['A4',4],['G4',2],['E4',2],['D4',12],['r',4]],
+      chords:['Dm','F','C','Dm','A#','Gm','A','Dm']}},
   rootquake:{name:'ROOTQUAKE',use:'BOSS: ROOTMAW BADGER - DIGGING STOMP',step:.09,bar:16,lead:.5,lv:1,drums:'drive',bass:'pulse',arp:'none',
     intro:{lead:[['D3',4],['D3',4],['F3',4],['A3',4],['C#4',8],['E4',8]],chords:['Dm','A']},
     loop:{lead:[['D4',2],['D4',2],['F4',2],['D4',2],['A4',4],['G4',4],['F4',2],['E4',2],['D4',4],['A3',4],['D4',4],['A#4',4],['A4',2],['G4',2],['F4',4],['D4',4],['E4',4],['C#4',4],['E4',4],['A4',4],
@@ -550,7 +572,7 @@ function melee(o){
   for(const r of m.lanes){
     const ln=P.lane+r;if(ln<0||ln>4)continue;
     const cy=(r===0?P.y:L[ln])-8,rx=P.x+m.dx,ry=cy-m.h/2;
-    for(const e of en)if(solid(e)&&!hit.includes(e)&&ov(rx,ry,m.reach,m.h,e.x,e.y-e.h,e.w,e.h))hit.push(e);
+    for(const e of en)if(solid(e)&&!hit.includes(e)&&ov(rx,ry,m.reach,m.h,...hbox(e)))hit.push(e);
     for(const b of eb)if(!b.dead&&ov(rx,ry,m.reach,m.h,b.x,b.y,4,3)){b.dead=1;burst(b.x,b.y,m.col,3)}
   }
   if(!m.nofx)P.mfx.push({style:m.style,t:m.dur,dur:m.dur,reach:m.reach,h:m.h,lanes:m.lanes,dx:m.dx,col:m.fx||m.col});
@@ -797,14 +819,14 @@ let tracers=[];
 // desert eagle: instant silver shot like the golden eagle's; +50% on an animal that hasn't been fed at all yet
 function silverShot(){
   const y=P.y-10;
-  let t=null;for(const e of en)if(solid(e)&&e.x+e.w>P.x+6&&ov(P.x+6,y-3,W,6,e.x,e.y-e.h,e.w,e.h)&&(!t||e.x<t.x))t=e;
+  let t=null;for(const e of en)if(solid(e)&&e.x+e.w>P.x+6&&ov(P.x+6,y-3,W,6,...hbox(e))&&(!t||e.x<t.x))t=e;
   const x2=t?t.x+2:W;tracers.push({x1:P.x+10,x2,y,t:.14,silver:1});
   if(t){const fresh=t.hp>=t.max-1e-6;feed(t,3.2*S*(fresh?1.5:1),{k:'shot',proj:{}});burst(x2,y,fresh?'#ffffff':'#c8ccd8',fresh?9:6)}
   shake=Math.max(shake,.05);
 }
 function goldShot(){
   const y=P.y-10,d=Math.max(1,P.coins)*S;
-  let t=null;for(const e of en)if(solid(e)&&e.x+e.w>P.x+6&&ov(P.x+6,y-3,W,6,e.x,e.y-e.h,e.w,e.h)&&(!t||e.x<t.x))t=e;
+  let t=null;for(const e of en)if(solid(e)&&e.x+e.w>P.x+6&&ov(P.x+6,y-3,W,6,...hbox(e))&&(!t||e.x<t.x))t=e;
   const x2=t?t.x+2:W;tracers.push({x1:P.x+10,x2,y,t:.14});
   if(t){feed(t,d,{k:'shot',proj:{}});burst(x2,y,'#ffd84a',6)}
   shake=Math.max(shake,.06);
@@ -973,6 +995,7 @@ function reset(){
   G={stage:1,kills:0,quota:12,phase:'fight',st:0,time:0,banner:2.5,score:0,friends:0,seen:new Set(),msgs:[],rapidAt:Math.floor(12*rnd(.3,.7)),
      syn:new Set(),synOn:new Set(),synPop:[],cursed:0,asc:0,rematch:0,hits:0,daily:0,day:'',ended:0,runId:'',stay:0,owlC:0,crow:0,song:0,catN:0,duckF:0,streak:0,silverN:0,hitStage:0,lastType:null,hermit:'archerfish',glass:{bites:0,broken:0},
      acorn:0,metro:0,lastHop:-9,chime:{dir:0,n:0},lands:[],sheetCd:0,songCd:0,still:0,holdT:0,dashCd:0,folT:0,dog:null,nextLane:2,shopT:0,bossT:0,nextT:0,endT:0,lap:1,coinsTotal:0,befriended:0,fought:[],rush:0,lastTap:{k:'',t:0}};
+  G.bio=rollBiomes();
   holdFire=0;keys.hold=0;
   bul=[];eb=[];en=[];pt=[];pk=[];hz=[];cn=[];mines=[];snacks=[];puddles=[];dams=[];allies=[];fx=[];slams=[];lionW=[];scents=[];night=0;sleighs=[];combs=[];lobs=[];rwaves=[];tracers=[];chest=null;slot=null;shop=null;swap=null;bag=null;spawnT=1.5;
 }
@@ -1201,11 +1224,16 @@ function spawn(){
   if(type==='giraffe')lane=4; // giraffes always walk the bottom platform
   if(type==='bee')for(let i=0;i<3;i++)mk('bee',lane,W+6+i*9);
   else if(type==='grub')for(let i=0;i<2;i++)mk('grub',lane,W+6+i*14); // bark grubs crawl in pairs
+  else if(type==='marshleech')for(let i=0;i<3;i++)mk('marshleech',lane,W+6+i*10); // marsh leeches swarm in threes
   else mk(type,lane,W+6);
   G.nextLane=Math.floor(rng()*5);
 }
-const solid=e=>!e.fed&&!e.dead&&!e.hidden&&!((e.type==='mole'||e.type==='dormouse')&&!e.up);
-const shelled=e=>(e.type==='turtle'&&e.hide)||(e.type==='beetle'&&e.guard);
+// what your main attacks hit (melee, straight shots down the platform, instant tracer shots): at least HIT_H (70% of a
+// 36 px platform) tall, however small the sprite. Bouncing, angled and lobbed shots, items and touching Manda use the real size (e.h)
+const HIT_H=25,hbox=e=>{const h=Math.max(e.h,HIT_H);return[e.x,e.y-h,e.w,h]};
+const straightShot=b=>!b.vy&&!b.special&&!b.bounce&&!b.bk&&b.k==='shot';
+const solid=e=>!e.fed&&!e.dead&&!e.hidden&&!((e.type==='mole'||e.type==='dormouse')&&!e.up)&&!(e.type==='bogfroglet'&&e.submerged);
+const shelled=e=>(e.type==='turtle'&&e.hide)||(e.type==='beetle'&&e.guard)||(e.type==='marshsnail'&&e.guarded>0);
 // giraffe neck: grows from the bottom platform up to the top one and back, over and over.
 // one cycle: 1.6 s up, 0.4 s with its head at the top, 1.6 s down, 0.6 s resting low. NECK_MAX = 4 platforms of 36 px
 const NECK_MAX=144,NECK_CYC=[1.6,.4,1.6,.6];
@@ -1277,6 +1305,7 @@ function feed(e,amt,src){
     if(e.type==='beetle'&&src.k==='shot'&&!(e.bcd>0)){e.bcd=.3;eb.push({by:e,x:e.x-4,y:e.y-7,vx:90,col:'#ffd84a'})}
     return false}
   let a=amt;
+  if(e.type==='marshsnail'&&(e.bites=(e.bites||0)+1)>=3){e.bites=0;e.guarded=SNAIL_TUCK} // the 3rd bite lands, then it tucks in
   if(e.type==='badger'&&e.dig>0)a*=2; // a digging badger stands still and eats double
   if(e.daze>0)a*=1.5; // a dazed boss is wide open
   if(e.d.boss&&has('pullup'))a*=1.25; // pullup bar
@@ -1431,6 +1460,38 @@ function updFoe(e,dt){
       {const k=e.t%3.1;e.aim=k>=2.5;if(!e.aim)e.x-=e.sp*.5*dt;if(e.aim&&!e.shot){e.shot=1}if(!e.aim&&e.shot){e.shot=0;lob(e,P.lane,'seed')}}
       break;
     case 'rootmaw':rootUpd(e,dt);break;
+    // ---- Whispering Marsh ----
+    case 'marshleech':e.x-=e.sp*dt;break;
+    case 'mudskipper':{const k=(e.t*1.8)%1;e.x-=e.sp*dt*(k<.4?2.2:.15);e.hop=k<.4?Math.sin(k/.4*Math.PI)*4:0;break}
+    case 'dragonfly': // like the squirrel: darts to the next platform once
+      e.x-=e.sp*dt;
+      if(!e.sw&&e.x<e.switchX){e.sw=1;e.from=e.lane;e.to=e.lane===0?1:e.lane===4?3:e.lane+(rng()<.5?-1:1);e.jt=0}
+      if(e.jt<1){e.jt=Math.min(1,e.jt+dt/.3);e.y=L[e.from]+(L[e.to]-L[e.from])*e.jt-Math.sin(Math.PI*e.jt)*6;if(e.jt>=1){e.lane=e.to;e.y=L[e.lane]}}
+      break;
+    case 'bogfroglet': // hops for 1.8 s, then ducks under the water for 0.8 s (can't be fed), over and over
+      {const k=e.t%FROG_CYC;e.submerged=k>=FROG_CYC-FROG_DUCK;if(!e.submerged){const h=(k*2)%1;e.x-=e.sp*dt*(h<.5?1.8:.2);e.hop=h<.5?Math.sin(h/.5*Math.PI)*4:0}else e.hop=0}
+      break;
+    case 'bullfrog': // crouches 0.7 s, then one long fast leap
+      {const k=e.t%(BULL_CROUCH+BULL_LEAP);e.crouch=k<BULL_CROUCH;
+        if(e.crouch)e.hop=0;else{const u=(k-BULL_CROUCH)/BULL_LEAP;e.x-=e.sp*4*dt;e.hop=Math.sin(u*Math.PI)*12}}
+      break;
+    case 'heron': // walks in, flies to your platform, glints its beak for 0.7 s, then spears down the platform
+      if(e.ph===0){e.x-=e.sp*dt;if(e.x<=e.stop){e.ph=1;e.from=e.lane;e.to=P.lane;e.jt=e.to===e.lane?1:0}}
+      else if(e.ph===1){if(e.jt<1){e.jt=Math.min(1,e.jt+dt/.4);e.y=L[e.from]+(L[e.to]-L[e.from])*e.jt-Math.sin(Math.PI*e.jt)*14;if(e.jt>=1){e.lane=e.to;e.y=L[e.lane]}}
+        else{e.ph=2;e.glint=HERON_GLINT;sfx('windup')}}
+      else if(e.ph===2){e.glint-=dt;if(e.glint<=0){e.glint=0;e.ph=3;sfx('charge')}}
+      else e.x-=260*dt;
+      break;
+    case 'marshsnail':if(e.guarded>0)e.guarded=Math.max(0,e.guarded-dt);else e.x-=e.sp*dt;break;
+    case 'archerfish': // stops, aims for 0.5 s (snout blinks), then spits a fast jet down its platform
+      if(!e.leave&&e.x<=e.stop){e.life-=dt;e.cd-=dt;e.aim=e.cd<FISH_AIM;
+        if(e.cd<=0){e.cd=2;e.aim=0;eb.push({by:e,x:e.x-4,y:e.y-6,vx:200,col:'#9adcff',w:6});sfx('spit')}if(e.life<=0){e.leave=1;e.aim=0}}
+      else e.x-=e.sp*dt;
+      break;
+    case 'catfishwhisker': // stops and lobs a bubble onto your platform every 2.4 s
+      if(!e.leave&&e.x<=e.stop){e.life-=dt;e.cd-=dt;if(e.cd<=0){e.cd=2.4;lob(e,P.lane,'bubble')}if(e.life<=0)e.leave=1}
+      else e.x-=e.sp*dt;
+      break;
     case 'giraffe':e.x-=e.sp*dt;e.neck=neckOf(e.t);break; // only the body (e.h) takes food; the neck just bites
     case 'pup':
       // pack pups run straight down their platform; the lure trots in friendly, then turns if it is not fed in time
@@ -1715,7 +1776,8 @@ const BOSS_ORDER=BOSS_POOL;
 const bossHP=(d)=>R(160*(1+.5*(G.lap-1))*(d.big?1:.75)*(has('junk')?1.2:1)*endlessHp());
 function spawnBoss(force){
   G.phase='boss';if(G.rush){G.stageFood=0;G.bclip=0} // each boss rush fight counts as a stage
-  const bio=!G.rush&&biomeOf(G.stage),left=BOSS_POOL.filter(b=>!G.fought.includes(b)),id=force||(bio&&bio.boss)||pick(left.length?left:BOSS_POOL),d=FOES[id];
+  const rand=G.rush?BOSS_POOL:BOSS_POOL.filter(b=>!BIOME_BOSSES.has(b)),left=rand.filter(b=>!G.fought.includes(b));
+  const bio=!G.rush&&biomeOf(G.stage),id=force||(bio&&bio.boss)||pick(left.length?left:rand),d=FOES[id];
   G.forceBoss=null;saveRun('boss',id);
   G.fought.push(id);
   G.seen.add(id);mk(id,d.hl!=null?d.hl:['kraken','eagle'].includes(id)?3:2,W+6);const b=en[en.length-1];b.hl=b.lane;
@@ -2008,9 +2070,10 @@ let combs=[];
 // lobbed shots (pinecone shrew, twig stickbug): fly in an arc for LOB_T seconds and land on a platform at a marked x
 let lobs=[];
 const LOB_T=.9,BADGER_DIG=1.2,BEETLE_CYC=4,BEETLE_GOLD=1.5;
+const SNAIL_TUCK=1.4,FROG_CYC=2.6,FROG_DUCK=.8,BULL_CROUCH=.7,BULL_LEAP=.5,HERON_GLINT=.7,FISH_AIM=.5;
 function lob(e,lane,kind){lobs.push({by:e,kind,x0:e.x,y0:e.y-e.h,lane,x:clamp(P.x+4,8,W-8),t:0});sfx('spit')}
 function updLobs(dt){
-  for(const b of lobs){b.t+=dt;if(b.t>=LOB_T&&!b.done){b.done=1;burst(b.x,L[b.lane]-3,b.kind==='seed'?'#9ab46a':'#8a6444',6);sfx('thud');
+  for(const b of lobs){b.t+=dt;if(b.t>=LOB_T&&!b.done){b.done=1;burst(b.x,L[b.lane]-3,b.kind==='seed'?'#9ab46a':b.kind==='bubble'?'#c4ecff':'#8a6444',6);sfx('thud');
     if(P.lane===b.lane&&P.jt>=1&&Math.abs(P.x+4-b.x)<9)hurt(b.by)}}
   lobs=lobs.filter(b=>!b.done);
 }
@@ -2112,7 +2175,8 @@ function drawRootFx(){
   const on=Math.floor(blink*8)%2;
   for(const b of lobs){const k=Math.min(1,b.t/LOB_T),y1=L[b.lane]-4,bx=R(b.x0+(b.x-b.x0)*k),by=R(b.y0+(y1-b.y0)*k-Math.sin(Math.PI*k)*40);
     c.globalAlpha=.35+.3*on;box(R(b.x)-7,L[b.lane]-2,14,2,C.hp);c.globalAlpha=1;
-    if(b.kind==='seed'){box(bx-2,by-2,5,4,'#6f8a4a');box(bx-1,by-1,2,2,'#c8e088')}else{box(bx-3,by-3,6,5,'#5c3b24');box(bx-2,by-4,4,2,'#a87448')}}
+    if(b.kind==='seed'){box(bx-2,by-2,5,4,'#6f8a4a');box(bx-1,by-1,2,2,'#c8e088')}
+    else if(b.kind==='bubble'){box(bx-2,by-3,5,1,'#c4ecff');box(bx-2,by+1,5,1,'#c4ecff');box(bx-3,by-2,1,3,'#c4ecff');box(bx+3,by-2,1,3,'#c4ecff');box(bx-1,by-2,1,1,'#fff')}else{box(bx-3,by-3,6,5,'#5c3b24');box(bx-2,by-4,4,2,'#a87448')}}
   for(const w of rwaves){const y=L[w.lane];box(R(w.x)-4,y-7,8,7,'#6e4b32');box(R(w.x)-2,y-11,3,4,'#4a3220');box(R(w.x)+1,y-9,2,2,'#8a5a36')}
   for(const e of en){
     const a=e.atk;if(e.type!=='rootmaw'||!a||e.fed)continue;
@@ -2414,7 +2478,7 @@ function updShots(dt){
     if(b.dead||b.k==='lob')continue;
     for(const e of en){
       if(!solid(e)||b.hit.has(e))continue;
-      if(!ov(b.x,b.y,b.w,b.h,e.x,e.y-e.h,e.w,e.h))continue;
+      if(!ov(b.x,b.y,b.w,b.h,...(straightShot(b)?hbox(e):[e.x,e.y-e.h,e.w,e.h])))continue;
       b.hit.add(e);
       const ok=feed(e,b.dmg,{k:b.nomod?'misc':'shot',proj:b,col:b.col});
       if(ok&&solid(e)){
@@ -2961,6 +3025,47 @@ function drawFoe(e){
     case 'log':{const k=f||e.d.col,r=Math.floor(e.t*8)%2;
       box(x,y-8,14,8,k);box(x,y-8,2,8,f||'#e8c89a');box(x+2,y-9,10,1,f||'#4a3220');box(x+4+r*3,y-5,4,1,D);box(x+1,y-6,1,2,'#a8703e');break}
     case 'rootmaw':if(e.hidden)break;drawRootmaw(e,x,y,f);break;
+    // ---- Whispering Marsh ----
+    case 'marshleech':{const k=f||e.d.col,hi=f||'#985c94',w=R(Math.sin(e.t*14));
+      box(x,y-3+w,2,2,k);box(x+2,y-4,2,3,hi);box(x+4,y-3-w,2,2,k);box(x+1,y-3+w,1,1,D);break}
+    case 'mudskipper':{const k=f||e.d.col,bl=f||'#9ab8a8',fin=f||'#385248',fl=Math.floor(e.t*8)%2;
+      box(x+1,y-6,9,4,k);box(x+2,y-3,7,1,bl);box(x+2,y-8,3,2,k); // body + belly + eye bump
+      box(x+2,y-7,1,1,D);box(x+4,y-7,1,1,D);box(x+6,y-8,3,2,fin);box(x+10,y-5,2,2,fin); // eyes + dorsal + tail
+      box(x+2+fl,y-2,2,2,fin);box(x+7-fl,y-2,2,2,fin);break}
+    case 'dragonfly':{const k=f||e.d.col,d=f||'#268274',wg=f||'#d6fff6',fl=Math.floor(e.t*20)%2;
+      box(x+4,y-7+fl,4,2,wg);box(x+6,y-6-fl,3,2,wg); // fluttering wings
+      box(x+1,y-4,10,2,k);box(x+6,y-4,2,2,d);box(x+9,y-4,2,2,d); // striped body
+      box(x,y-5,3,3,d);box(x,y-4,1,1,D);break}
+    case 'bogfroglet':{const k=f||'#6ec458',bl=f||'#c4ff9e',fl=Math.floor(e.t*7)%2,bob=fl?-1:0;
+      if(e.submerged){box(x+1,y-2,8,2,k);box(x+2,y-3,2,1,D);box(x+5,y-3,2,1,D);break} // water-duck telegraph
+      box(x+1,y-6+bob,8,4,k);box(x+2,y-3+bob,6,1,bl);
+      box(x+1,y-8+bob,3,2,k);box(x+4,y-8+bob,3,2,k);box(x+2,y-7+bob,1,1,D);box(x+5,y-7+bob,1,1,D);
+      box(x+1+fl,y-2,2,2,k);box(x+6-fl,y-2,3,2,k);break}
+    case 'bullfrog':{const k=f||e.d.col,dk=f||'#366828',bl=f||'#d8f0a0',fl=Math.floor(e.t*6)%2,bob=e.crouch?2:(fl?-1:0);
+      box(x+1,y-9+bob,11,7,k);box(x+2,y-5+bob,8,3,bl);
+      box(x+1,y-11+bob,4,3,k);box(x+6,y-11+bob,3,2,k);box(x+2,y-10+bob,1,1,D);box(x+6,y-10+bob,1,1,D);
+      box(x+8,y-8+bob,3,3,dk);box(x+1+fl,y-2,3,2,dk);box(x+9-fl,y-3,4,3,dk);break}
+    case 'heron':{const k=f||e.d.col,dk=f||'#426074',bk=f||'#ffd84a',fl=Math.floor(e.t*6)%2;
+      box(x+4,y-10,6,5,k);box(x+6,y-9,4,3,dk); // body + wing
+      box(x+3,y-15,2,6,k);box(x+2,y-16,4,3,k);box(x+3,y-15,1,1,D);box(x-1,y-15,4,1,bk); // neck + head + beak
+      box(x+5+fl,y-5,1,5,dk);box(x+8-fl,y-5,1,5,dk);box(x+4+fl,y-1,2,1,bk);box(x+7-fl,y-1,2,1,bk);
+      if(e.glint>0&&Math.floor(e.t*14)%2)box(x-2,y-16,2,2,'#fff'); // beak glint before the spear
+      break}
+    case 'marshsnail':{const k=f||e.d.col,sh=f||'#5c4a38',bd=f||'#d8c8a0',w=R(Math.sin(e.t*8));
+      if(e.guarded){box(x+2,y-8,10,8,sh);box(x+4,y-6,6,4,k);box(x+5,y-5,4,2,sh);break} // tucked shell
+      box(x+3,y-9,9,7,sh);box(x+5,y-7,5,3,k);box(x+6,y-6,3,1,sh); // spiral shell
+      box(x,y-3,13,3,bd);box(x+1,y-5+w,1,2,bd);box(x+1,y-6+w,1,1,D);break}
+    case 'archerfish':{const k=f||e.d.col,dk=f||'#2a6eb8',bl=f||'#c4ecff',fl=Math.floor(e.t*10)%2;
+      box(x+2,y-6,8,4,k);box(x+3,y-3,6,1,bl);
+      box(x+4,y-6,1,2,dk);box(x+6,y-6,1,2,dk);box(x+8,y-6,1,2,dk); // vertical stripes
+      box(x,y-5,2,1,k);box(x+2,y-5,1,1,D); // spit snout + eye
+      box(x+10,y-7+fl,2,5-fl,dk);box(x+5,y-8,3,2,dk);
+      if(e.aim&&Math.floor(e.t*12)%2)box(x-2,y-5,2,1,'#fff'); // aiming
+      break}
+    case 'catfishwhisker':{const k=f||e.d.col,bl=f||'#a8c8dc',wh=f||'#e8eef8',fl=Math.floor(e.t*8)%2;
+      box(x+2,y-7,9,5,k);box(x+3,y-3,7,1,bl);box(x+2,y-6,1,1,D);
+      box(x,y-4+fl,2,1,wh);box(x,y-2-fl,2,1,wh); // bobbing whiskers
+      box(x+11,y-6+fl,2,4-fl,k);box(x+5,y-9,3,2,k);break}
     case 'pup':{const k=f||(e.mad?'#d8785a':e.d.col),D2=C.dark;box(x+4,y-7,10,4,k);box(x+5,y-3,2,3,k);box(x+11,y-3,2,3,k);box(x,y-9,5,4,k);box(x-2,y-7,2,2,k);box(x+1,y-11,1,2,k);box(x+3,y-11,1,2,k);box(x+14,y-8,3,2,k);box(x+1,y-8,1,1,D2);if(e.lure)heart(x+5,y-17,C.love);break}
     case 'giraffe':{const k=f||e.d.col,sp=f||'#9a5a2a',n=R(e.neck||0),fl=Math.floor(e.t*6)%2;
       box(x+3,y-6,2,6,k);box(x+12,y-6,2,6,k);box(x+5+fl,y-6,2,6,k);box(x+10-fl,y-6,2,6,k); // legs
@@ -2972,7 +3077,7 @@ function drawFoe(e){
     case 'dragon':{const k=f||(e.ph===1&&Math.floor(e.wind*10)%2?'#ffd84a':e.d.col),fl=Math.floor(e.t*8)%2;box(x+12,fl?y-26:y-22,12,8,'#c03a2a');box(x+6,y-14,24,10,k);box(x-4,y-17,11,8,k);box(x-2,y-15,2,2,D);box(x+1,y-20,2,3,C.gold);box(x+30,y-11,8,3,k);box(x+36,y-13,3,3,k);if(e.cd<.3)box(x-8,y-14,4,3,'#ff8a3a');break}
   }
   if(e.fed)heart(x+R(e.w/2)-2,y-e.h-6,C.love);
-  else if((e.max>1||e.hp<e.max)&&!e.hidden&&!((e.type==='mole'||e.type==='dormouse')&&!e.up)&&!(e.type==='stickbug'&&!e.aim)){box(x,y-e.h-4,e.w,2,D);box(x,y-e.h-4,R(e.w*Math.min(1,(e.max-e.hp)/e.max)),2,C.gold)}
+  else if((e.max>1||e.hp<e.max)&&!e.hidden&&!((e.type==='mole'||e.type==='dormouse')&&!e.up)&&!(e.type==='stickbug'&&!e.aim)&&!(e.type==='bogfroglet'&&e.submerged)){box(x,y-e.h-4,e.w,2,D);box(x,y-e.h-4,R(e.w*Math.min(1,(e.max-e.hp)/e.max)),2,C.gold)}
   if(!e.fed&&e.sleep>0&&Math.floor(blink*3)%2)txt('z',x+e.w,y-e.h-10,'#d0b8ff');
   if(!e.fed&&e.dot.length)box(x+e.w-2,y-e.h-1,2,2,'#9be36b');
   c.globalAlpha=1;
@@ -3727,11 +3832,13 @@ function devStage(n){
   n=clamp(Math.round(n)||1,1,DEV_STAGE_MAX);
   for(const e of en)e.dead=1;en=[];eb=[];hz=[];slams=[];lionW=[];scents=[];combs=[];lobs=[];rwaves=[];night=0;chest=null;slot=null;shop=null;swap=null;
   G.lap=Math.floor((n-1)/5)+1;if(n>25)G.endless=1;
-  const order=BOSS_POOL.slice();for(let i=order.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[order[i],order[j]]=[order[j],order[i]]}
-  G.fought=order.slice(0,Math.min(G.lap-1,BOSS_POOL.length));G.beaten=G.fought.slice();
+  const order=shuffle(BOSS_POOL.filter(b=>!BIOME_BOSSES.has(b)));
+  G.fought=[];for(let l=1;l<G.lap;l++){const b=biomeOf(5*l);G.fought.push(b&&b.boss||order.shift()||'eagle')}G.beaten=G.fought.slice();
   G.stage=n-1;beginStage();
   say('DEV: STAGE '+G.stage,G.stage%5===0?'BOSS '+G.lap:G.stage>25?'ENDLESS':'',C.gold);sfx('ui');
 }
+// dev: switch the typed stage's tier to its next biome for this run
+function devBiome(){const c=bioTier(dev.stage);if(c.length<2)return;const i=c.indexOf(biomeOf(dev.stage));G.bio[c[0].first]=c[(i+1)%c.length].name;sfx('rtick')}
 const devStageNote=n=>n%5===0?'BOSS '+(n/5)+' FIGHT':n>25?'ENDLESS - AFTER BOSS '+Math.floor((n-1)/5):n>5?'AFTER BOSS '+Math.floor((n-1)/5):'BEFORE THE FIRST BOSS';
 const DEV_STEPS=[[-10,'-10'],[-1,'-1'],[1,'+1'],[10,'+10']];
 const devStep=d=>{dev.stage=clamp(dev.stage+d,1,DEV_STAGE_MAX);dev.typed=1;sfx('rtick')};
@@ -3748,6 +3855,7 @@ function drawDev(){
     txt(devStageNote(dev.stage),W/2,72,C.dim,8,'center');
     DEV_STEPS.forEach(([d,label],i)=>{const x=W/2-118+i*60;box(x,92,56,16,C.dark);box(x,107,56,1,C.gold);txt(label,x+28,96,C.ink,8,'center')});
     txt('TYPE A NUMBER (1-'+DEV_STAGE_MAX+')',W/2,124,C.dim,8,'center');
+    if(bioTier(dev.stage).length>1){box(W/2-110,138,220,16,C.dark);box(W/2-110,153,220,1,C.gold);txt('< '+biomeOf(dev.stage).name+' >  (R)',W/2,142,C.gold,8,'center')}
     box(W/2-112,170,104,16,C.sel);box(W/2-112,185,104,1,C.gold);txt('GO',W/2-60,174,C.gold,8,'center');
     box(W/2+8,170,104,16,C.dark);txt('CLOSE',W/2+60,174,C.ink,8,'center');
     txt('A/D 1  W/S 10  ENTER GO  ESC CLOSE',W/2,194,C.dim,8,'center');
@@ -3788,6 +3896,7 @@ function devKey(k,lk){
     else if(k==='Backspace'){dev.stage=Math.max(1,Math.floor(dev.stage/10));dev.typed=1;sfx('rtick')}
     else if(k==='ArrowLeft'||lk==='a')devStep(-1);else if(k==='ArrowRight'||lk==='d')devStep(1);
     else if(k==='ArrowDown'||lk==='s')devStep(-10);else if(k==='ArrowUp'||lk==='w')devStep(10);
+    else if(lk==='r')devBiome();
     else if(k==='Enter'||k===' ')devStage(dev.stage);
     return;
   }
@@ -3806,6 +3915,7 @@ function devKey(k,lk){
 function devTap(gx,gy){
   if(st==='devstage'){
     if(gy>=88&&gy<=112){for(let i=0;i<4;i++){const x=W/2-118+i*60;if(gx>=x&&gx<x+56){devStep(DEV_STEPS[i][0]);return}}}
+    if(gy>=136&&gy<=156&&gx>=W/2-110&&gx<=W/2+110){devBiome();return}
     if(gy>=166&&gy<=190){if(gx>=W/2-112&&gx<W/2)devStage(dev.stage);else if(gx>=W/2+8&&gx<=W/2+112)closeDev()}
     return;
   }
@@ -4087,7 +4197,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&st==='play
 newSetup();reset();
 // test hook: the automated tests (tests/game.test.mjs) set __MANDA_TEST__ to drive the game without a screen
 if(globalThis.__MANDA_TEST__)globalThis.__MANDA__={get P(){return P},clearStage,QUEEN_BEE_VX,chimeStep,chimeNext,CHIME_STEP,CHIME_MAX,METRO_BEAT,METRO_WIN,onBeat,SPRING_HOP,get dams(){return dams},DAM_HP,DAM_FOOD,get eb(){return eb},BEAN_BOX,get bul(){return bul},shot,keys,endlessTier,endlessSp,say,SPR,SPR_ALIAS,iconOf,sprite,drawGirl,collIcon,drawSlotTok,get c(){return c},SFX_BASE,MUS_BASE,get mines(){return mines},get overTab(){return overTab},get overSel(){return overSel},OV_LIST_Y,OV_ROWH,hurt,overTap,OV_NEXT,OV_X,OV_W,OV_TAB_Y,get nameTap(){return nameTap},get nameOpen(){return nameOpen},get menu(){return menu},MENU_ROWS,get OPT(){return OPT},get holdFire(){return holdFire},layout,get G(){return G},get st(){return st},set st(v){st=v},get en(){return en},get chest(){return chest},get slot(){return slot},get shop(){return shop},get setup(){return setup},
-  MUS,SONG_IDS,WEAPONS,ITEMS,ACTIVES,addItem,addWeapon,applyRes,befriend,spawnBoss,get mroom(){return mroom},MUS_TABS,saveRun,loadRun,continueRun,setRaw:v=>localStorage.setItem('fl-run',v),get bul(){return bul},get pk(){return pk},get lbv(){return lbv},LB,lbRuns,localRuns,setName,get NAME(){return NAME},boardOf,openBoard,LB_CATS,ASC,AL,unlockAsc,ascOpen,rollItem,tapMenu,SHOP,setChest:c=>{chest=c},TIERS,RAR_POW,rollTier,rollWeapon,openShop,get cn(){return cn},get scents(){return scents},get lionW(){return lionW},get night(){return night},get coll(){return COLL},BOSS_ORDER,get dropped(){return dropped},hurt,equip,takePickup,finite,mk,feed,bearRage,BEAR_SPD,get snacks(){return snacks},CLOV,clovCard,openChest,chamTarget,finite,crownPals,shieldMax,ammoMax,clipEmpty,serpentBonus,dmgMul,goEndless,endBtns,get endSel(){return endSel},get SHIELD_MAX(){return shieldMax()},HEART_ROW,bossChest,get chestS(){return chest},beginStage,priceOf,devStage,neckOf,neckLane,NECK_MAX,spawn,FOES,BIOMES,biomeOf,TH,lob,get lobs(){return lobs},get rwaves(){return rwaves},get caveIn(){return caveIn},get dev(){return dev},shopMul,setChestRaw:c=>{chest=c},get slotS(){return slot}};
+  MUS,SONG_IDS,WEAPONS,ITEMS,ACTIVES,addItem,addWeapon,applyRes,befriend,spawnBoss,get mroom(){return mroom},MUS_TABS,saveRun,loadRun,continueRun,setRaw:v=>localStorage.setItem('fl-run',v),get bul(){return bul},get pk(){return pk},get lbv(){return lbv},LB,lbRuns,localRuns,setName,get NAME(){return NAME},boardOf,openBoard,LB_CATS,ASC,AL,unlockAsc,ascOpen,rollItem,tapMenu,SHOP,setChest:c=>{chest=c},TIERS,RAR_POW,rollTier,rollWeapon,openShop,get cn(){return cn},get scents(){return scents},get lionW(){return lionW},get night(){return night},get coll(){return COLL},BOSS_ORDER,get dropped(){return dropped},hurt,equip,takePickup,finite,mk,feed,bearRage,BEAR_SPD,get snacks(){return snacks},CLOV,clovCard,openChest,chamTarget,finite,crownPals,shieldMax,ammoMax,clipEmpty,serpentBonus,dmgMul,goEndless,endBtns,get endSel(){return endSel},get SHIELD_MAX(){return shieldMax()},HEART_ROW,bossChest,get chestS(){return chest},beginStage,priceOf,devStage,neckOf,neckLane,NECK_MAX,spawn,FOES,BIOMES,hbox,HIT_H,straightShot,biomeOf,bioTier,rollBiomes,BIOME_BOSSES,devBiome,TH,lob,get lobs(){return lobs},get rwaves(){return rwaves},get caveIn(){return caveIn},get dev(){return dev},shopMul,setChestRaw:c=>{chest=c},get slotS(){return slot}};
 document.fonts?.load('8px "Press Start 2P"');
 const hot=window.claude?.hot;
 hot?.snapshot?.(()=>({best,vol:VOL}));

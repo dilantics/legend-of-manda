@@ -102,12 +102,12 @@ test('stage rewards follow the cycle: animal chest, item chest, supply chest, sh
   assert.equal(T.G.lap, 2);
 });
 
-test('each run fights five different random bosses, and befriending the fifth shows the ending', () => {
+test('each run fights five different bosses (4 random + the tier 2 biome boss), and befriending the fifth shows the ending', () => {
   const { T, key, step } = boot();
   step(2); for (const k of ['s', 's', 's', 's', 's', 's', 'Enter']) key(k);
   const types = [];
   for (let lap = 1; lap <= 5; lap++) {
-    T.G.lap = lap; T.G.phase = 'fight'; T.spawnBoss();
+    T.G.lap = lap; T.G.stage = lap * 5; T.G.phase = 'fight'; T.spawnBoss(); // stage 10 is the tier 2 biome's own boss
     const b = T.en[T.en.length - 1];
     types.push(b.type);
     for (let i = 0; i < 600 && T.st === 'play'; i++) { T.P.hp = T.P.max; T.P.inv = 1; step(1) }
@@ -2116,6 +2116,7 @@ test('top bar held animal icon has no rarity border', () => {
 const RW_NEW = ['grub', 'dormouse', 'wpecker', 'badger', 'beetle', 'shrew', 'stickbug'];
 test('redwood burrows: stages 6-10 use its look and song, and only its enemies spawn, unlocking stage by stage', () => {
   const { T } = startRun();
+  T.G.bio[6] = 'REDWOOD BURROWS';
   T.st = 'play'; T.G.quota = 1e9;
   const rw = T.BIOMES.find(b => b.name === 'REDWOOD BURROWS');
   assert.equal(rw.first, 6); assert.equal(rw.last, 10); assert.equal(rw.boss, 'rootmaw');
@@ -2177,8 +2178,9 @@ test('redwood enemies: shrew lobs onto the platform above or below, stickbug hid
   for (let i = 0; i < 60; i++) step(1); assert.notEqual(w.lane, 2, 'then switched platforms');
 });
 
-test('rootmaw badger: always the boss after stage 10, runs every attack, logs break after 3 food, the cave-in leaves it dazed', () => {
+test('rootmaw badger: the boss after stage 10 in redwood, runs every attack, logs break after 3 food, the cave-in leaves it dazed', () => {
   const { T, step } = startRun();
+  T.G.bio[6] = 'REDWOOD BURROWS';
   T.st = 'play'; T.G.quota = 1e9; T.G.stage = 10; T.G.lap = 2; T.G.phase = 'fight'; T.en.length = 0;
   T.spawnBoss();
   const b = T.en.find(e => e.d.boss); assert.equal(b.type, 'rootmaw');
@@ -2207,4 +2209,108 @@ test('rootmaw badger: always the boss after stage 10, runs every attack, logs br
   step(1); const safe = T.caveIn.safe; const bad = safe === 0 ? 4 : 0; const hp0 = T.P.hp;
   for (let i = 0; i < 100; i++) { T.P.lane = T.P.from = T.P.to = bad; T.P.y = LANES[bad]; step(1) }
   assert.ok(T.P.hp < hp0, 'roots hurt off the safe platform');
+});
+
+
+// ---------- Whispering Marsh: the other tier 2 biome (stages 6-10), boss: the Alligator ----------
+const WM_NEW = ['marshleech', 'mudskipper', 'dragonfly', 'bogfroglet', 'bullfrog', 'heron', 'marshsnail', 'archerfish', 'catfishwhisker'];
+test('whispering marsh: each run picks redwood or marsh for stages 6-10; marsh has its look, song and enemies, unlocking stage by stage', () => {
+  const { T } = startRun();
+  T.st = 'play'; T.G.quota = 1e9;
+  const picks = new Set(); for (let i = 0; i < 60; i++) picks.add(T.rollBiomes()[6]);
+  assert.deepEqual([...picks].sort(), ['REDWOOD BURROWS', 'WHISPERING MARSH'], 'both tier 2 biomes come up');
+  assert.ok(['REDWOOD BURROWS', 'WHISPERING MARSH'].includes(T.G.bio[6]), 'the run picked one at the start');
+  T.G.bio[6] = 'WHISPERING MARSH';
+  const wm = T.BIOMES.find(b => b.name === 'WHISPERING MARSH');
+  assert.equal(wm.boss, 'gator'); assert.equal(wm.bg, '#131d1d'); assert.ok(T.SONG_IDS.includes('marsh'));
+  for (let s = 6; s <= 10; s++) { T.G.stage = s; assert.equal(T.TH().name, 'WHISPERING MARSH'); assert.equal(T.TH().song, 'marsh') }
+  const types = s => { T.G.stage = s; const seen = new Set(); for (let i = 0; i < 500; i++) { T.en.length = 0; T.spawn() ; for (const e of T.en) seen.add(e.type) } return seen };
+  const st = [6, 7, 8, 9].map(types);
+  assert.deepEqual([...st[0]].sort(), ['dragonfly', 'marshleech', 'mudskipper', 'turtle'], 'biome stage 1: familiar moves only');
+  assert.deepEqual([...st[1]].sort(), ['bogfroglet', 'dragonfly', 'marshleech', 'mudskipper', 'turtle']);
+  assert.ok(st[2].has('bullfrog') && st[2].has('heron') && !st[2].has('marshsnail'));
+  assert.ok(st[3].has('marshsnail') && st[3].has('archerfish') && st[3].has('catfishwhisker') && st[3].size === 10);
+  for (const s of [1, 5, 11, 15]) for (const t of types(s)) assert.ok(!WM_NEW.includes(t), 'no marsh enemies on stage ' + s + ': ' + t);
+  T.G.bio[6] = 'REDWOOD BURROWS'; for (const t of types(9)) assert.ok(!WM_NEW.includes(t), 'no marsh enemies in redwood');
+  T.G.bio[6] = 'WHISPERING MARSH';
+  T.G.stage = 6; T.en.length = 0; for (let i = 0; i < 50 && !T.en.some(e => e.type === 'marshleech'); i++) { T.en.length = 0; T.spawn() }
+  assert.equal(T.en.filter(e => e.type === 'marshleech').length, 3, 'leeches swarm in threes');
+  T.G.stage = 9; T.en.length = 0; for (let i = 0; i < 300; i++) T.spawn();
+  assert.ok(T.en.filter(e => e.d.ranged).length <= 2, 'ranged cap');
+  for (const k of WM_NEW) assert.ok(T.FOES[k].tip.length <= 32, k + ' tip is short');
+});
+
+test('whispering marsh: the alligator is its boss (240 food) and never a random boss anywhere else', () => {
+  const { T } = startRun();
+  T.st = 'play'; T.G.quota = 1e9;
+  assert.ok(T.BIOME_BOSSES.has('gator'));
+  for (let i = 0; i < 40; i++) for (const s of [5, 15, 20, 25]) {
+    T.en.length = 0; T.G.stage = s; T.G.lap = s / 5; T.G.fought = []; T.G.rush = 0; T.spawnBoss();
+    const b = T.en.find(e => e.d.boss); assert.ok(!['gator', 'rootmaw'].includes(b.type), 'stage ' + s + ' got ' + b.type);
+  }
+  T.en.length = 0; T.G.bio[6] = 'WHISPERING MARSH'; T.G.stage = 10; T.G.lap = 2; T.G.fought = []; T.spawnBoss();
+  const g = T.en.find(e => e.d.boss); assert.equal(g.type, 'gator'); assert.equal(g.max, 240);
+  // a full run's 5 bosses: 4 different random ones plus the tier 2 biome boss
+  T.G.fought = []; for (const s of [5, 10, 15, 20, 25]) { T.en.length = 0; T.G.stage = s; T.G.lap = s / 5; T.spawnBoss() }
+  assert.equal(new Set(T.G.fought).size, 5); assert.equal(T.G.fought[1], 'gator');
+});
+
+test('marsh enemies: froglet ducks under, snail tucks in after 3 bites, heron lands on your platform and spears, archerfish jets, catfish lobs bubbles, bullfrog leaps', () => {
+  const { T, step } = startRun();
+  T.st = 'play'; T.G.quota = 1e9; T.G.stage = 9; T.G.bio[6] = 'WHISPERING MARSH'; T.G.phase = 'reward'; // no spawning
+  T.P.lane = T.P.from = T.P.to = 3; T.P.y = LANES[3]; T.P.x = 100;
+  T.en.length = 0; T.mk('bogfroglet', 2, 250); const fr = T.en[0]; fr.hp = fr.max = 99; fr.t = 0;
+  step(1); assert.ok(!fr.submerged); assert.ok(T.feed(fr, 1, { k: 'misc' }));
+  for (let i = 0; i < 60 * 2.5 && !fr.submerged; i++) step(1);
+  assert.ok(fr.submerged, 'ducks under'); assert.equal(T.feed(fr, 1, { k: 'misc' }), false, 'no food under water');
+  const fx = fr.x; step(10); assert.equal(fr.x, fx, 'still under water');
+  T.en.length = 0; T.mk('marshsnail', 2, 250); const sn = T.en[0]; sn.hp = sn.max = 99;
+  for (let i = 0; i < 3; i++) assert.ok(T.feed(sn, 1, { k: 'misc' }));
+  assert.ok(sn.guarded > 0, 'tucked in'); assert.equal(T.feed(sn, 1, { k: 'misc' }), false, 'shell takes no food'); assert.equal(sn.hp, 96);
+  for (let i = 0; i < 60 * 2 && sn.guarded > 0; i++) step(1); assert.ok(T.feed(sn, 1, { k: 'misc' }), 'comes back out');
+  T.en.length = 0; T.mk('heron', 1, 300); const h = T.en[0]; h.stop = 298; h.hp = h.max = 99;
+  let glinted = false; for (let i = 0; i < 60 * 2 && h.ph < 3; i++) { step(1); if (h.glint > 0) glinted = true }
+  assert.equal(h.lane, 3, 'landed on your platform'); assert.ok(glinted && h.ph === 3, 'glinted, then spears');
+  const hx = h.x; step(6); assert.ok(hx - h.x > 20, 'spears fast');
+  T.en.length = 0; T.mk('archerfish', 2, 250); const a = T.en[0]; a.stop = 300; a.cd = .6; a.hp = a.max = 99; const eb0 = T.eb.length;
+  let aimed = false; for (let i = 0; i < 60 && T.eb.length === eb0; i++) { step(1); if (a.aim) aimed = true }
+  assert.ok(aimed, 'aims first'); assert.equal(T.eb.length, eb0 + 1); assert.ok(T.eb[T.eb.length - 1].vx >= 200, 'fast jet');
+  T.en.length = 0; T.lobs.length = 0; T.mk('catfishwhisker', 1, 250); const c = T.en[0]; c.stop = 300; c.cd = .1; c.hp = c.max = 99;
+  for (let i = 0; i < 60 && !T.lobs.length; i++) step(1);
+  assert.equal(T.lobs[0].kind, 'bubble'); assert.equal(T.lobs[0].lane, 3, 'bubbles land on your platform');
+  T.en.length = 0; T.lobs.length = 0; T.mk('bullfrog', 2, 300); const b = T.en[0]; b.t = 0; b.hp = b.max = 99;
+  step(2); assert.ok(b.crouch); const bx = b.x; step(20); assert.equal(b.x, bx, 'still while crouching');
+  let leapt = false; for (let i = 0; i < 40; i++) { step(1); if (b.hop > 5) leapt = true } assert.ok(leapt && bx - b.x > 30, 'then a long leap');
+  for (const k of WM_NEW) { T.en.length = 0; T.mk(k, 2, 250); for (let i = 0; i < 120; i++) step(1); assert.ok(T.en.every(e => Number.isFinite(e.x) && Number.isFinite(e.y)), k) }
+});
+
+test('dev stage picker: R switches the tier 2 biome for this run', () => {
+  const { T } = startRun();
+  T.dev.stage = 7; const was = T.biomeOf(7).name; T.devBiome();
+  assert.notEqual(T.biomeOf(7).name, was); T.devBiome(); assert.equal(T.biomeOf(7).name, was);
+  T.dev.stage = 3; T.devBiome(); assert.equal(T.biomeOf(3), null, 'nothing to switch before stage 6');
+});
+
+
+test('hitboxes: melee and straight shots hit every enemy at least 70% of a platform tall; bouncing and angled shots use the real size', () => {
+  const { T, step } = startRun();
+  T.st = 'play'; T.G.quota = 1e9; T.G.phase = 'reward';
+  for (const k of Object.keys(T.FOES)) {
+    T.en.length = 0; T.mk(k, 2, 200); const e = T.en[0]; const [, y, , h] = T.hbox(e);
+    assert.ok(h >= T.HIT_H && h >= e.h, k); assert.equal(y + h, e.y, k + ' box sits on its platform');
+    const shotY = e.y - 10; assert.ok(y <= shotY - 3, k + ': a shot at gun height crosses its box');
+  }
+  assert.ok(T.straightShot({ k: 'shot', vy: 0 }), 'a straight shot down the platform');
+  assert.ok(!T.straightShot({ k: 'shot', vy: 90 }) && !T.straightShot({ k: 'shot', vy: 0, special: 1 }) && !T.straightShot({ k: 'shot', vy: 0, bk: 1 }) && !T.straightShot({ k: 'lob' }), 'angled, special, bean and lobbed shots are not');
+  // a straight shot at gun height feeds a 5 px leech; an angled one at the same spot does not
+  T.en.length = 0; T.mk('marshleech', 2, 200); const sl = T.en[0]; sl.hp = sl.max = 99; sl.sp = 0;
+  T.bul.push({ x: 199, y: sl.y - 10, vx: 1, vy: 0, dmg: 1, col: '#fff', w: 4, h: 2, pierce: 0, life: 1, trav: 0, hit: new Set(), k: 'shot' }); step(1);
+  assert.ok(sl.hp < 99, 'straight shot fed it'); const h1 = sl.hp;
+  T.bul.push({ x: 199, y: sl.y - 12, vx: 1, vy: 1, dmg: 1, col: '#fff', w: 2, h: 2, pierce: 0, life: 1, trav: 0, hit: new Set(), k: 'shot', special: 1 }); step(1);
+  assert.equal(sl.hp, h1, 'angled shot above it misses');
+  // a real hit: the frog's tongue feeds a 5 px tall marsh leech
+  T.P.lane = T.P.from = T.P.to = 2; T.P.y = LANES[2]; T.P.x = 100;
+  T.en.length = 0; T.mk('marshleech', 2, 120); const l = T.en[0]; l.hp = l.max = 99; l.sp = 0;
+  for (let i = 0; i < 90 && l.hp === 99; i++) { T.P.x = 100; T.P.fire = 0; step(1) }
+  assert.ok(l.hp < 99, 'the leech was fed');
 });
