@@ -1977,3 +1977,35 @@ test('kangaroo: epic kick sends an animal down the whole lane, plowing and slowi
   assert.ok(Math.abs((boss.max - boss.hp) - 2 * kick) < 0.01, 'boss takes double: ' + (boss.max - boss.hp));
   assert.ok(!boss.kickV && boss.x === bx, 'boss not kicked');
 });
+
+test('gorilla: grabs the closest animal and throws it into the next one behind, splashing both', () => {
+  const { T, step } = startRun();
+  const g = T.WEAPONS.find(w => w.id === 'gorilla');
+  assert.equal(g.rar, 2); assert.equal(g.grp, 'melee');
+  T.en.length = 0; T.P.lane = 2; T.P.y = 128;
+  const put = (lane, dx) => { T.mk('bear', lane, 300); const e = T.en[T.en.length - 1]; e.hp = e.max = 1e6; e.sp = 1; e.x = T.P.x + 8 + dx; return e; };
+  const t = put(2, 8), behind = put(2, 100), far = put(2, 260);
+  g.fire();
+  assert.ok(t.toss, 'grabbed and thrown'); assert.ok(t.max - t.hp >= 3, 'grab feeds');
+  T.keys.hold = 1; for (let i = 0; i < 40; i++) step(1); T.keys.hold = 0;
+  assert.ok(!t.toss && Math.abs(t.x - behind.x) < 6, 'landed on the next animal: ' + (t.x - behind.x).toFixed(1));
+  assert.ok(behind.max - behind.hp >= 4, 'splash feeds the one it hit'); assert.ok(behind.stun > 0, 'and stuns it');
+  assert.equal(far.hp, far.max, 'far ones untouched');
+  T.en.length = 0; T.G.phase = 'boss'; T.spawnBoss('lion'); const b = T.en[0];
+  b.x = T.P.x + 14; b.y = T.P.y; b.lane = T.P.lane; b.hp = b.max = 1e6; g.fire();
+  assert.ok(!b.toss && b.max - b.hp >= 6, 'bosses get a heavy punch, no throw');
+});
+
+test('orangutan: rare barrel roller that feeds every animal in the lane once', () => {
+  const { T, step } = startRun();
+  const o = T.WEAPONS.find(w => w.id === 'orangutan');
+  assert.equal(o.rar, 2); assert.equal(o.grp, 'ranged'); assert.ok(T.finite('orangutan'));
+  assert.ok(T.SPR.orangutan && T.SPR.orangutan_icon && T.SPR.kangaroo, 'has sprites');
+  T.en.length = 0; T.bul.length = 0; T.P.lane = 2; T.P.y = 128;
+  const es = [60, 140, 220].map(dx => { T.mk('bear', 2, 300); const e = T.en[T.en.length - 1]; e.hp = e.max = 1e6; e.sp = 1; e.x = T.P.x + 8 + dx; return e; });
+  T.mk('bear', 3, 300); const other = T.en[T.en.length - 1]; other.hp = other.max = 1e6; other.x = T.P.x + 80;
+  o.fire(); const b = T.bul[T.bul.length - 1]; assert.ok(b.barrel);
+  T.keys.hold = 1; for (let i = 0; i < 120; i++) step(1); T.keys.hold = 0;
+  for (const e of es) assert.ok(Math.abs((e.max - e.hp) - 1) < 0.05, 'each fed once: ' + (e.max - e.hp));
+  assert.equal(other.hp, other.max, 'other lanes untouched');
+});

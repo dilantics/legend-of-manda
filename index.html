@@ -480,6 +480,11 @@ function honk(col){
 }
 // kangaroo kick: 8 food to the kicked animal (16 to a boss), then it flies right at 420 px/s and every animal it passes takes 4 and a 1 s slow
 const ROO_REACH=24,ROO_KICK=8,ROO_PLOW=4,ROO_SPEED=420,ROO_SLOW=1;
+// gorilla: grab 3, then it flies 0.45 s to the next animal behind (within 150 px) or 90 px back; 4 to everything within 22 px of the landing,
+// thrown one included, and a 0.5 s stun. Bosses and shelled turtles: a 6 punch
+const GOR_CD=1,GOR_REACH=22,GOR_GRAB=3,GOR_SPLASH=4,GOR_PUNCH=6,GOR_T=.45,GOR_FAR=150,GOR_BACK=90,GOR_R=22;
+// orangutan: a barrel every 1.1 s rolling at 150 px/s through the whole lane, 1 food (x2 ammo power) to each animal it rolls through
+const ORANG_CD=1.1,ORANG_FOOD=1,ORANG_SPEED=150;
 const SCORP_SLOW=2; // scorpion sting: seconds at 0.6x speed
 const ROOSTER_CD=3,ROOSTER_FOOD=.25,ROOSTER_SLOW=3; // rooster crow: every 3 s, 0.25 food before the x2 ranged ammo power, half speed for 3 s (until the next crow)
 const INK_FEED=.75,INK_TICK=.25; // dung beetle patch: food per second (before ammo and rarity bonuses, about 1.6 in play) and how often it ticks
@@ -683,7 +688,18 @@ const WEAPONS=[
   {id:'mantis',name:'MANTIS',grp:'melee',rar:2,col:'#7fd86a',cd:.4,snd:'swish',desc:'DOUBLE SLASH - CRITS',fire(){const o={reach:20,h:16,dmg:1.5,crit:.15,style:'swipe'};melee(o);later(.08,()=>melee({...o,again:1}))}},
   {id:'scorpion',name:'SCORPION',grp:'melee',rar:1,col:'#b0702a',cd:.55,snd:'snip',desc:'POISON STING - LONG, SLOWS',fire(){melee({reach:34,h:6,dmg:2,dot:1,slow:SCORP_SLOW,style:'stab'})}},
   {id:'armadillo',name:'ARMADILLO',grp:'melee',rar:1,col:'#a89a8a',cd:1.4,snd:'roll',desc:'ROLL - NO BITES WHILE ROLLING',fire(){if(!P.roll)P.roll={t:0,dur:.5,base:P.x,hit:new Set(),dmg:3*S}}},
-  {id:'gorilla',name:'GORILLA',grp:'melee',rar:2,col:'#6a6a7a',cd:.4,snd:'punch',desc:'PUNCH + LANDING POUND',fire(){melee({reach:16,h:12,dmg:1.5,style:'box'})}},
+  {id:'gorilla',name:'GORILLA',grp:'melee',rar:2,col:'#6a6a7a',cd:GOR_CD,snd:'punch',desc:'GRAB AND THROW + LANDING POUND',fire(){
+    // grabs the closest animal in reach and hurls it into the next animal behind it (or 90 px back): a splash where it lands.
+    // Bosses can't be lifted, so they get a heavy punch instead
+    const t=en.filter(e=>solid(e)&&!e.toss&&e.lane===P.lane&&e.x+e.w>=P.x+4&&e.x<=P.x+8+GOR_REACH).sort((a,b)=>a.x-b.x)[0];
+    P.mfx.push({style:'box',t:.12,dur:.12,reach:GOR_REACH,h:12,lanes:[0],dx:8,col:this.col});if(!t)return;
+    if(t.d.boss||shelled(t)){feed(t,GOR_PUNCH*S,{k:'melee'});return}
+    const ok=feed(t,GOR_GRAB*S,{k:'melee'});if(!ok||!solid(t))return;
+    const nx=en.filter(o=>o!==t&&solid(o)&&o.lane===t.lane&&o.x>t.x+8&&o.x<t.x+GOR_FAR).sort((a,b)=>a.x-b.x)[0];
+    t.toss={t:0,x0:t.x,x1:Math.min(W-t.w,nx?nx.x:t.x+GOR_BACK),f:GOR_SPLASH*S};shake=Math.max(shake,.05)}},
+  {id:'orangutan',name:'ORANGUTAN',grp:'ranged',rar:2,col:'#d0702a',cd:ORANG_CD,snd:'thud',desc:'ROLLS BARRELS - HITS EVERY ANIMAL IN THE LANE',fire(){
+    // a barrel rolls along the platform and feeds every animal it rolls through, once each
+    shot({dmg:ORANG_FOOD,vx:ORANG_SPEED,y:P.y-7,w:7,h:7,pierce:999,life:3,special:1,barrel:1,col:'#9a5a2a'})}},
   {id:'swordfish',name:'SWORDFISH',grp:'melee',rar:2,col:'#7aa8d8',cd:.6,snd:'thwip',desc:'LONG STAB - PIERCES LINE',fire(){melee({reach:50,h:6,dmg:3,style:'stab'})}},
   {id:'elephant',name:'ELEPHANT',grp:'melee',rar:3,col:'#9aa0b0',cd:.9,snd:'trumpet',desc:'TRUNK SWEEP - THREE LANES, LONG IN HIS OWN',fire(){melee({reach:60,h:14,dmg:7,style:'box'});melee({reach:30,h:14,dmg:3.5,lanes:[-1,1],style:'box'})}},
   {id:'kangaroo',name:'KANGAROO',grp:'melee',rar:3,col:'#c8865a',cd:2,snd:'thud',desc:'BIG KICK - SENDS IT FLYING DOWN THE LANE',fire(){
@@ -1395,6 +1411,10 @@ function updFoe(e,dt){
   else if(e.beamT>0&&!e.d.boss&&e.x<x0)e.x=x0+(e.x-x0)*.5; // in the anglerfish light: half speed
   else if(e.crowT>0&&!e.d.boss&&e.x<x0)e.x=x0+(e.x-x0)*.5; // rooster crow: half speed
   else if(e.slow>0&&e.x<x0)e.x=x0+(e.x-x0)*.6;
+  if(e.toss){const k=Math.min(1,(e.toss.t+=dt)/GOR_T);e.x=e.toss.x0+(e.toss.x1-e.toss.x0)*k;e.y=L[e.lane]-Math.sin(Math.PI*k)*26; // gorilla throw: in the air
+    if(k>=1){const x1=e.toss.x1,f=e.toss.f;e.toss=null;e.y=L[e.lane];shake=Math.max(shake,.08);burst(x1+e.w/2,L[e.lane]-2,'#b8b8cc',10);
+      for(const o of en)if(solid(o)&&o.lane===e.lane&&Math.abs(o.x+o.w/2-(x1+e.w/2))<GOR_R+o.w/2){feed(o,f,{k:'melee',col:'#b8b8cc'});if(solid(o)&&!o.d.boss)o.stun=Math.max(o.stun,.5)}}
+    return}
   if(e.kickV){e.x=Math.min(W-e.w,x0+e.kickV*dt); // kangaroo kick: flying down the lane, plowing through everyone
     for(const o of en)if(o!==e&&solid(o)&&o.lane===e.lane&&!e.kickHit.has(o)&&o.x<e.x+e.w&&o.x+o.w>x0){e.kickHit.add(o);feed(o,e.kickF,{k:'melee',col:'#c8865a'});o.slow=Math.max(o.slow,ROO_SLOW);burst(o.x,o.y-o.h/2,'#c8865a',4)}
     if(e.x>=W-e.w-1){e.kickV=0;e.slow=Math.max(e.slow,ROO_SLOW)}return}
@@ -2292,7 +2312,7 @@ function upd(dt){
     if(finite(P.w)&&P.ammo[P.w]<=0)clipEmpty(P.w);
     if(payCoin)P.coins=Math.max(0,P.coins-1); // the golden eagle pistol spends a coin per shot
     if(!hasShots(P.w))P.emptyOk=null; // the shot that empties it (the clip moment) still auto-switches
-    if(has('extra')&&real(P.w).grp!=='melee'&&!['bat','eel','chicken','dungbeetle','octopus','anglerfish','jellyfish','rooster','beaver','goose'].includes(real(P.w).id))shot({dmg:.5,col:real(P.w).col});
+    if(has('extra')&&real(P.w).grp!=='melee'&&!['bat','eel','chicken','dungbeetle','octopus','anglerfish','jellyfish','rooster','beaver','goose','orangutan'].includes(real(P.w).id))shot({dmg:.5,col:real(P.w).col});
   }
   if(P.beamT>0)P.beamT-=dt;
   if(P.jellyT>0)P.jellyT-=dt;
@@ -2487,6 +2507,8 @@ const SPR={
   gorilla_icon:{p:{g:'#6a6a7a',d:'#2e2e3e',l:'#b8b8cc',k:'#14111f',w:'#ffffff'},r:['................','.....llllll.....','....lggggggl....','...lggggggggl...','..dggddddddggd..','..dggwggggwggd..','..dggkggggkggd..','..dggllllllggd..','..dgglkllklggd..','.ddggllllllggdd.','.dgggddddddgggd.','.dggggggggggggd.','.ddggggggggggdd.','.ddd.dddddd.ddd.','..dd........dd..','................']},
   swordfish:{p:{b:'#7aa8d8',d:'#365c90',l:'#d4ecff',k:'#14111f',w:'#ffffff'},r:['......dd........','.....dbbd.......','.d...dbbbd......','.dd.dbbbbbb.....','..ddbbbbbwkwwww.','..dbbbbllllb....','.dd.dbllllb.....','.d...ddbbd......','................','................']},
   swordfish_icon:{p:{b:'#7aa8d8',d:'#365c90',l:'#d4ecff',k:'#14111f',w:'#ffffff'},r:['.......dd.......','......dbbd......','.....dbbbbd.....','....dbbbbbbd....','...dbwbbbbwbd...','.d.dbkbbbbkbd.d.','dddbbbbbbbbbbddd','.d.dbbbllbbbd.d.','...ddblwwlbdd...','....ddlwwldd....','.....dlwwld.....','......dwwd......','......dwwd......','.......ww.......','.......ww.......','................']},
+  orangutan:{p:{o:'#d0702a',d:'#8a3e14',l:'#f0b080',k:'#14111f'},r:['................','........oooo....','.......oollkl...','.......oollll...','..ooooooooo.....','.oooooooooooo...','oo.oooooooo.oo..','o..ooooooo...o..','...dd...dd...dd.','................']},
+  orangutan_icon:{p:{o:'#d0702a',d:'#8a3e14',l:'#f0b080',k:'#14111f'},r:['................','.....oooooo.....','...oooooooooo...','.ooollllllllooo.','.oollkllllklloo.','.ooollllllllooo.','..ooollllllooo..','..oollddddlloo..','...oollllllloo..','....oooooooo....','..oooooooooooo..','.oooooooooooooo.','.oo..oooooo..oo.','.dd..dd..dd..dd.','................','................']},
   kangaroo:{p:{b:'#c8865a',d:'#8a5432',l:'#f0c8a0',k:'#14111f'},r:['..........d.d...','..........bdb...','.........bbbbk..','.........bbbbbb.','......bbbbbb....','.....bbllbb.....','d...bbbllbbb....','dd..bbbllbb.....','.ddbbbbbbb......','....dddd.ddd....']},
   kangaroo_icon:{p:{b:'#c8865a',d:'#8a5432',l:'#f0c8a0',k:'#14111f'},r:['................','...dd......dd...','...dbd....dbd...','...dbbd..dbbd...','....dbbbbbbd....','....bbbbbbbb....','...bbkbbbbkbb...','...bbbbbbbbbb...','...bbbbllbbbb...','....bbllllbb....','....bblkklbb....','.....bllllb.....','.....bbllbb.....','....bbbbbbbb....','....dd....dd....','................']},
   elephant:{p:{g:'#9aa0b0',d:'#52586c',l:'#d8dce8',k:'#14111f',w:'#ffffff'},r:['................','......ggggg.....','...ggggdlggg....','..gggggddgwkg...','.dgggggddggggg..','..gggggggggwwg..','...gggggggg..g..','...ggg..ggg..gg.','...ddd..ddd.....','................']},
@@ -2774,6 +2796,7 @@ function drawWorld(){
   for(const a of allies){const y=L[a.lane];box(R(a.x),y-7,8,7,a.col);heart(R(a.x)+2,y-14,C.love)}
   for(const b of bul){
     if(b.dog){const x=R(b.x),y=R(b.y),g=Math.floor(blink*14)%2,k='#2a2a34';c.globalAlpha=.5;box(x-10,y+1,6,1,'#fff');box(x-14,y+4,8,1,'#fff');c.globalAlpha=1;box(x,y,9,1,'#8a8aa4');box(x+8,y-2,4,1,'#8a8aa4');box(x+9,y-3,1,1,'#8a8aa4');box(x,y+1,9,3,k);box(x+8,y-1,4,4,k);box(x+11,y+1,2,1,k);box(x+9,y-2,1,2,k);box(x-2,y,3,1,k);box(x+g,y+4,2,3-g,k);box(x+6-g,y+4,2,2+g,k);box(x+10,y,1,1,'#fff');box(x+12,y+2,1,1,'#ff7fa8');continue}
+    if(b.barrel){const x=R(b.x),y=R(b.y),k=Math.floor(b.trav/5)%3;box(x,y,7,7,b.col);box(x,y+1,7,1,'#5a3418');box(x,y+5,7,1,'#5a3418');box(x+1+k*2,y+2,1,3,'#c8864a');continue} // rolling barrel
     if(b.noodle){for(let k=0;k<4;k++)box(R(b.x)+k*2,R(b.y)+Math.round(Math.sin(b.trav*.25+k*1.4)),2,1,k%2?'#ffe98a':b.col);continue} // a wiggly yellow noodle
     box(R(b.x),R(b.y),b.w,b.h,b.col);if(b.top)box(R(b.x),R(b.y),b.w,1,b.top)}
   for(const b of eb){box(R(b.x),R(b.y),b.w||(b.col?5:4),b.col?4:3,b.col||C.spit);if(b.bee){box(R(b.x)+2,R(b.y),1,4,C.dark);box(R(b.x)+1,R(b.y)-2-(Math.floor(blink*16)%2),3,2,'#e8f4ff')}}
