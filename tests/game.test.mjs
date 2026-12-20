@@ -526,7 +526,7 @@ test('music room: tabs and pages, every theme reachable, the Sky stage keeps its
   const seen = new Set();
   for (let t = 0; t < 3; t++) { const n = T.MUS_TABS[T.mroom.tab].ids().length; for (let i = 0; i < n; i++) { seen.add(T.SONG_IDS[T.MUS.pick]); key('s') } key('e') }
   assert.equal(seen.size, T.SONG_IDS.length, 'every theme is in a tab');
-  assert.deepEqual(T.MUS_TABS[2].ids(), ['boss', 'soar', 'prowl', 'howl', 'bayou', 'sting', 'whiteout', 'inkstorm', 'rootquake']);
+  assert.deepEqual(T.MUS_TABS[2].ids(), ['boss', 'soar', 'prowl', 'howl', 'bayou', 'sting', 'whiteout', 'inkstorm', 'rootquake', 'ashrise', 'undertow', 'threeheads']);
   key('d'); key('a');
   assert.equal(T.SONG_IDS.filter(id => id === 'sky').length, 1);
   key('Escape'); assert.equal(T.st, 'title');
@@ -1696,6 +1696,18 @@ test('giraffe: rare; its head bites on the top platform while the neck is up, bu
   assert.ok(n > 10 && n < 100, 'giraffes are rare: ' + n + ' of 3000');
 });
 
+test('jellyfish: spends no ammo while nothing is in reach, and stings once something comes close', () => {
+  const { T, step } = startRun();
+  T.addWeapon('jellyfish', 'shop'); T.st = 'play'; T.G.quota = 1e9; T.equip('jellyfish');
+  T.en.length = 0; T.mk('crab', T.P.lane, T.P.x + 250); const e = T.en[0]; e.sp = 0; e.max = e.hp = 1e6;
+  const a0 = T.P.ammo.jellyfish;
+  for (let i = 0; i < 60; i++) { e.x = T.P.x + 250; step(1) }
+  assert.equal(T.P.ammo.jellyfish, a0, 'no ammo spent with the only animal far away');
+  for (let i = 0; i < 60; i++) { e.x = T.P.x + 30; step(1) }
+  assert.ok(T.P.ammo.jellyfish < a0, 'ammo spent once it stings');
+  assert.ok(e.hp < e.max, 'the close animal got stung');
+});
+
 test('turtle: hiding in its shell it takes no food but gets knocked back a little by each hit', () => {
   const { T } = startRun();
   T.st = 'play'; T.G.quota = 1e9;
@@ -2595,4 +2607,116 @@ test('giant polar bear: the boss after stage 20 (400 food), runs every attack, e
   // an ice floe stops food
   T.floes.push({ lane: 2, x: 200, t: 3 }); T.bul.push({ x: 190, y: LANES[2] - 9, vx: 300, vy: 0, dmg: 1, col: '#fff', w: 4, h: 2, pierce: 9, life: 1, trav: 0, hit: new Set(), k: 'shot' });
   const bb = T.bul[T.bul.length - 1]; step(4); assert.ok(bb.dead, 'the floe stopped the shot');
+});
+
+// ---------- Tier 5 biomes (stages 21-25): Volcanic Caldera, Abyssal Trench, Skyward Citadel ----------
+const T5_SETS = {
+  'VOLCANIC CALDERA': ['magmanewt', 'ashboar', 'cinderbat', 'obsidiancrab', 'lavabeetle', 'embersalamander', 'magmatoad', 'ashpanther'],
+  'ABYSSAL TRENCH': ['giantisopod', 'barreleye', 'combjelly', 'fangtooth', 'abyssangler', 'deepurchin', 'vampiresquid', 'viperfish'],
+  'SKYWARD CITADEL': ['cloudfinch', 'flyingsquirrel', 'skywasp', 'mountaingoat', 'peregrinefalcon', 'cloudmanta', 'galealbatross', 'osprey']
+};
+const T5_BOSS = { 'VOLCANIC CALDERA': 'firebird', 'ABYSSAL TRENCH': 'leviathan', 'SKYWARD CITADEL': 'chimera' };
+test('tier 5: stages 21-25 are one of three biomes, each with its own 8 enemies, look and song; stage 1 is the easy three', () => {
+  const { T } = startRun();
+  T.st = 'play'; T.G.quota = 1e9;
+  for (const [name, set] of Object.entries(T5_SETS)) {
+    T.G.bio[21] = name;
+    for (let s = 21; s <= 25; s++) { T.G.stage = s; assert.equal(T.TH().name, name) }
+    const types = s => { T.G.stage = s; const seen = new Set(); for (let i = 0; i < 500; i++) { T.en.length = 0; T.spawn(); for (const e of T.en) seen.add(e.type) } return seen };
+    const st = [21, 22, 23, 24].map(types);
+    assert.deepEqual([...st[0]].sort(), set.slice(0, 3).sort(), name + ' stage 1');
+    assert.equal(st[3].size, 8, name + ' all 8 by stage 4');
+    for (const t of st[3]) assert.ok(set.includes(t), t);
+    T.G.stage = 24; T.en.length = 0; for (let i = 0; i < 300; i++) T.spawn(); assert.ok(T.en.filter(e => e.d.ranged).length <= 2, 'ranged cap');
+    assert.equal(T.BIOMES.find(b => b.name === name).boss, T5_BOSS[name]);
+  }
+  for (const k of [...Object.values(T5_SETS).flat(), ...Object.values(T5_BOSS)]) { assert.ok(T.FOES[k], k); assert.ok(T.FOES[k].tip.length <= 36, k) }
+  assert.ok(!T.FOES.phoenix && !T.FOES.anglerfish, 'boss and enemy ids do not clash with the animals');
+  for (const b of Object.values(T5_BOSS)) assert.ok(T.BIOME_BOSSES.has(b));
+});
+
+test('tier 5 enemies: each runs, draws and moves without errors; finches in threes; falcons and ospreys up top', () => {
+  const { T, step } = startRun();
+  T.st = 'play'; T.G.quota = 1e9; T.G.phase = 'reward'; T.P.inv = 99;
+  for (const [name, set] of Object.entries(T5_SETS)) {
+    T.G.bio[21] = name; T.G.stage = 24;
+    for (const k of set) { T.en.length = 0; T.eb.length = 0; T.mk(k, 2, 250); const e = T.en[0]; e.hp = e.max = 99;
+      for (let i = 0; i < 240; i++) { T.P.inv = 9; step(1) }
+      assert.ok(T.en.every(x => Number.isFinite(x.x) && Number.isFinite(x.y)), k) }
+  }
+  T.G.bio[21] = 'SKYWARD CITADEL'; T.G.stage = 21;
+  for (let i = 0; i < 80 && !T.en.some(e => e.type === 'cloudfinch'); i++) { T.en.length = 0; T.spawn() }
+  assert.equal(T.en.filter(e => e.type === 'cloudfinch').length, 3);
+  T.G.stage = 24; for (let i = 0; i < 200; i++) { T.en.length = 0; T.spawn(); for (const e of T.en) if (e.type === 'osprey' || e.type === 'peregrinefalcon') assert.equal(e.lane, 0) }
+});
+
+test('caldera: obsidian crab cools into a wall, isopod and vampire squid shut when fed, ash panther cannot be fed in its cloud, lava vents burn a platform', () => {
+  const { T, step } = startRun();
+  T.st = 'play'; T.G.quota = 1e9; T.G.phase = 'reward'; T.G.bio[21] = 'VOLCANIC CALDERA'; T.G.stage = 23;
+  T.P.lane = T.P.from = T.P.to = 4; T.P.y = LANES[4]; T.P.x = 60; T.P.inv = 99;
+  T.en.length = 0; T.mk('obsidiancrab', 1, 300); const cr = T.en[0]; cr.hp = cr.max = 99;
+  for (let i = 0; i < 60 * 5; i++) step(1); assert.ok(cr.rock, 'cooled into rock');
+  T.en.length = 0; T.mk('ashpanther', 0, 360); const pn = T.en[0]; pn.hp = pn.max = 99; step(1);
+  assert.ok(pn.hidden && T.feed(pn, 1, { k: 'misc' }) === false, 'hidden in its ash cloud');
+  for (let i = 0; i < 60 * 6 && pn.ph < 2; i++) step(1); assert.equal(pn.lane, 4, 'pounced onto your platform');
+  T.en.length = 0; T.mk('giantisopod', 2, 250); const iso = T.en[0]; iso.hp = iso.max = 99;
+  assert.ok(T.feed(iso, 1, { k: 'misc' })); assert.ok(iso.curl > 0); assert.equal(T.feed(iso, 1, { k: 'misc' }), false, 'curled: no food');
+  T.en.length = 0; T.mk('vampiresquid', 2, 250); const sq = T.en[0]; sq.hp = sq.max = 99;
+  T.feed(sq, 1, { k: 'misc' }); assert.ok(sq.cloak > 0); assert.equal(T.feed(sq, 1, { k: 'misc' }), false, 'cloaked: no food');
+  for (let i = 0; i < 60 * 3; i++) step(1); assert.notEqual(sq.lane, 2, 'darted a platform');
+  // lava vents (biome stage 2-4, not boss): warn, then the platform burns
+  T.en.length = 0; T.G.phase = 'fight'; T.setBfx([{ k: 'burn', lane: 4, t: 0, warn: 1, on: 2, vent: 1 }]); T.P.inv = 0; T.P.hp = T.P.max;
+  step(30); assert.equal(T.P.hp, T.P.max, 'safe during the warning'); step(60); assert.ok(T.P.hp < T.P.max, 'burned');
+});
+
+test('citadel and trench: gusts and albatross shots push Manda a platform, goat knocks her down, coil and manta cloud stop shots, darkness in the trench', () => {
+  const { T, step } = startRun();
+  T.st = 'play'; T.G.quota = 1e9; T.G.phase = 'fight'; T.G.bio[21] = 'SKYWARD CITADEL'; T.G.stage = 22;
+  const put = l => { T.P.lane = T.P.from = T.P.to = l; T.P.y = LANES[l]; T.P.x = 80 };
+  put(2); T.en.length = 0; T.setBfx([{ k: 'gust', dir: 1, t: 0, warn: .5 }]); step(40); for (let i = 0; i < 30; i++) step(1); assert.equal(T.P.lane, 3, 'gust pushed her down');
+  put(2); T.P.inv = 99; T.eb.length = 0; T.eb.push({ by: null, x: T.P.x + 2, y: T.P.y - 9, vx: 0, t5: 'gustshot', gust: 1, w: 10 }); step(2); for (let i = 0; i < 30; i++) step(1); assert.equal(T.P.lane, 3, 'albatross gust pushed her');
+  put(1); T.P.inv = 0; T.P.hp = T.P.max; T.en.length = 0; T.mk('mountaingoat', 1, 140); const g = T.en[0]; g.hp = g.max = 99;
+  for (let i = 0; i < 120 && !g.knocked; i++) { put(1); step(1) } for (let i = 0; i < 30; i++) step(1);
+  assert.ok(g.knocked && T.P.lane === 2, 'headbutted down a platform');
+  // a manta's cloud soaks up straight shots
+  put(2); T.P.inv = 99; T.en.length = 0; T.mk('cloudmanta', 2, 250); const m = T.en[0]; m.hp = m.max = 99; m.sp = 0; step(1);
+  T.bul.push({ x: 200, y: LANES[2] - 9, vx: 300, vy: 0, dmg: 1, col: '#fff', w: 4, h: 2, pierce: 0, life: 1, trav: 0, hit: new Set(), k: 'shot' });
+  const b1 = T.bul[T.bul.length - 1]; step(6); assert.ok(b1.dead && m.hp === 99, 'the cloud stopped the shot');
+  // a Leviathan coil stops shots too
+  T.en.length = 0; T.spawnBoss('leviathan'); const lv = T.en.find(e => e.d.boss); lv.gap = 99; lv.x = lv.home; T.setBfx([{ k: 'coil', lane: 2, x: 200, t: 1, warn: .6, on: 4 }]);
+  T.bul.push({ x: 180, y: LANES[2] - 9, vx: 300, vy: 0, dmg: 1, col: '#fff', w: 4, h: 2, pierce: 9, life: 1, trav: 0, hit: new Set(), k: 'shot' });
+  const b2 = T.bul[T.bul.length - 1]; step(6); assert.ok(b2.dead, 'the coil stopped the shot');
+  // the trench is dark; glowing animals light it
+  T.G.bio[21] = 'ABYSSAL TRENCH'; T.G.stage = 21; for (let i = 0; i < 120; i++) step(1); assert.ok(T.abyss > .9, 'dark in the trench');
+  T.en.length = 0; T.mk('barreleye', 1, 200); assert.ok(T.abyssLights().length >= 2, 'barreleye lights the dark');
+  T.G.bio[21] = 'VOLCANIC CALDERA'; for (let i = 0; i < 120; i++) step(1); assert.ok(T.abyss < .1, 'not dark elsewhere');
+});
+
+for (const [name, boss] of Object.entries(T5_BOSS)) test('tier 5 boss ' + boss + ': the boss after stage 25 (480 food), runs every attack and gets dazed', () => {
+  const { T, step } = startRun();
+  T.st = 'play'; T.G.quota = 1e9; T.G.bio[21] = name; T.G.stage = 25; T.G.lap = 5; T.G.phase = 'fight'; T.en.length = 0;
+  T.spawnBoss();
+  const b = T.en.find(e => e.d.boss); assert.equal(b.type, boss); assert.equal(b.max, 480);
+  const seen = new Set(); let dazed = false, egg = false;
+  for (let i = 0; i < 60 * 150 && !(seen.size === 4 && dazed && !b.atk); i++) {
+    if (i % 90 === 0) { const l = (i / 90) % 5; T.P.lane = T.P.from = T.P.to = l; T.P.y = LANES[l] }
+    T.P.hp = T.P.max; T.P.inv = 5; step(1);
+    assert.ok(Number.isFinite(b.x) && Number.isFinite(b.y));
+    if (b.atk) seen.add(b.atk.id); if (b.daze > 0) dazed = true; if (b.egg) egg = true;
+    if (boss === 'firebird' && i === 600) b.hp = b.max * .45;
+  }
+  assert.deepEqual([...seen].sort(), ['a1', 'a2', 'a3', 'r1']);
+  if (boss === 'firebird') assert.ok(egg && b.reborn, 'burned to an ash egg at half food and came back');
+  else assert.ok(dazed, 'dazed after its rare move');
+});
+
+test('phoenix rebirth: the ash egg eats double; break it and the phoenix comes back dazed, let it hatch and it takes food back', () => {
+  const { T, step } = startRun();
+  T.st = 'play'; T.G.quota = 1e9; T.G.bio[21] = 'VOLCANIC CALDERA'; T.G.stage = 25; T.G.lap = 5; T.G.phase = 'fight'; T.en.length = 0;
+  T.spawnBoss(); let b = T.en.find(e => e.d.boss); b.x = b.home; b.hp = b.max * .5 - 1; T.P.inv = 99; step(2);
+  assert.ok(b.egg, 'egg at half food'); const h = b.hp; T.feed(b, 10, { k: 'misc' }); assert.ok(h - b.hp >= 20, 'double food');
+  T.feed(b, 40, { k: 'misc' }); step(2); assert.ok(!b.egg && b.reborn && b.daze > 0, 'broke the egg: dazed');
+  T.en.length = 0; T.spawnBoss('firebird'); b = T.en.find(e => e.d.boss); b.x = b.home; b.hp = b.max * .5 - 1; step(2);
+  const h2 = b.hp; for (let i = 0; i < 60 * 5; i++) { T.P.inv = 99; step(1) }
+  assert.ok(b.reborn && b.hp > h2, 'hatched and took food back');
 });
