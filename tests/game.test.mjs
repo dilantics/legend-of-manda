@@ -3065,6 +3065,22 @@ test('iron badlands enemies: gila ignores small bites, badger rushes, warthog ho
   const fr0 = T.G.friends; sp.hp = .5; T.feed(sp, 1, { k: 'misc' }); assert.equal(T.G.friends, fr0, 'a broken spike gives no credit');
 });
 
+test('roadrunner raises a breakable rock wall on every other shot, starting with the first', () => {
+  const { T, step } = startRun();
+  T.st = 'play'; T.G.quota = 1e9; T.G.stage = 16; T.G.phase = 'fight'; T.en.length = 0; T.setBfx([]); T.G.bio[16] = 'IRON BADLANDS';
+  T.P.inv = 99; T.P.lane = 4; T.P.y = LANES[4]; T.P.x = 20;
+  T.mk('roadrunner', 1, 250); const rr = T.en[T.en.length - 1];
+  const made = new Set(), walls = () => { for (const e of T.en) if (e.type === 'rockwall') made.add(e); return made.size }; let shots = 0, seen = [];
+  for (let i = 0; i < 60 * 8 && shots < 4; i++) { for (let k = T.en.length - 1; k >= 0; k--) if (T.en[k] !== rr && T.en[k].type !== 'rockwall') T.en.splice(k, 1);
+    rr.x = Math.max(rr.x, 200); const was = rr.spit; step(1); if (rr.spit && !was) { shots++; seen.push(walls()) } }
+  assert.deepEqual(seen, [1, 1, 2, 2], 'walls after shots 1-4');
+  assert.ok(!T.bfx.some(f => f.k === 'dust'), 'no old dust puff');
+  assert.equal(T.FOES.rockwall.hp, T.FOES.ironspike.hp, 'same base HP as an iron spike');
+  const w = [...made].pop(); T.mk('ironspike', 2, 300); assert.equal(w.max, T.en[T.en.length - 1].max, 'same real HP as a spike');
+  const fr0 = T.G.friends; T.feed(w, w.hp, { k: 'misc' }); assert.ok(w.fed, 'it breaks'); assert.equal(T.G.friends, fr0, 'a broken wall gives no credit');
+  assert.ok(T.FOES.rockwall.tip.length <= 32);
+});
+
 test('ironhorn ram: Iron Badlands boss runs ledge break, rockslide, horn hook and dust squall; enrages; squall leaves it winded', () => {
   const { T, step } = startRun();
   T.st = 'play'; T.G.quota = 1e9; T.G.stage = 20; T.G.lap = 4; T.G.phase = 'fight'; T.en.length = 0; T.G.bio[16] = 'IRON BADLANDS';

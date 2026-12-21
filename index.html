@@ -192,6 +192,7 @@ const FOES={
   warthog: {name:'WARTHOG',tip:'CHARGES, HOOKS YOU UP',w:16,h:11,hp:6,sp:[40,48],pts:60,col:'#6e6058',from:99,wt:1.3},
   jackal:  {name:'JACKAL',tip:'HUNTS IN PAIRS - ONE BEHIND',w:13,h:11,hp:4,sp:[55,65],pts:45,col:'#d49c54',from:99,wt:1.2},
   vulture: {name:'CINEREOUS VULTURE',tip:'DROPS BONES THAT STAY',w:20,h:10,hp:5,sp:[30,36],pts:70,col:'#383036',from:99,wt:1,ranged:1},
+  rockwall:{name:'ROCK WALL',tip:'BLOCKS SHOTS - FEED IT TO BREAK',w:10,h:12,hp:3,sp:[0,0],pts:0,col:'#9c8276',from:99,wt:0},
   ironspike:{name:'IRON SPIKE',tip:'JUTS UP - FEED IT TO BREAK',w:8,h:14,hp:3,sp:[0,0],pts:0,col:'#6a5a58',from:99,wt:0},
   ironram: {name:'IRONHORN RAM',tip:'LEDGE BREAK, ROCKSLIDE, HORN HOOK',w:44,h:28,hp:160,sp:[40,40],pts:3600,col:'#5a5258',from:99,wt:0,boss:1,big:1,hl:4,song:'rootquake'},
   // ---- Tier 5 biomes (stages 21-25), only spawn through BIOMES ----
@@ -1586,7 +1587,7 @@ function befriend(e,credit){
   if(e.fed)return;
   e.fed=.001;burst(e.x+e.w/2,e.y-e.h,C.love,8);sfx('friend');
   if(e.d.boss){bossDone(e);return}
-  if(e.type==='ironspike')return; // a broken spike gives nothing
+  if(e.type==='ironspike'||e.type==='rockwall')return; // a broken spike or rock wall gives nothing
   if(e.type==='crystal'){burst(e.x+5,e.y-8,'#68f0e8',10);return} // a shattered crystal gives nothing
   if(!credit||G.phase!=='fight')return;
   const n=has('wild')?2:1;
@@ -1812,7 +1813,7 @@ function updFoe(e,dt){
     case 'leafbeetle':case 'redpanda':case 'partridge':case 'bamboorat':case 'pangolin':case 'muntjac':case 'civet':case 'myna':case 'giantpanda':t2Foe(e,dt);break;
     case 'lemming':case 'snowshoehare':case 'shrike':case 'pinemarten':case 'capercaillie':case 'lynx':case 'wolverine':case 'greatgreyowl':case 'wolfpup':case 'wolfalpha':case 'glowbeetle':case 'cavecricket':case 'cavetetra':case 'oilbird':case 'crystal':case 'pseudoscorpion':case 'cavegecko':case 'whipscorpion':case 'crystalbat':case 'centipede':t3Foe(e,dt);break;
     case 'pika':case 'marmot':case 'alpinechough':case 'ibex':case 'snowcock':case 'yak':case 'goldeneagle':case 'snowleopard':
-    case 'barkscorpion':case 'gilamonster':case 'roadrunner':case 'honeybadger':case 'komodo':case 'warthog':case 'jackal':case 'vulture':case 'ironspike':case 'ironram':t4Foe(e,dt);break;
+    case 'barkscorpion':case 'gilamonster':case 'roadrunner':case 'honeybadger':case 'komodo':case 'warthog':case 'jackal':case 'vulture':case 'ironspike':case 'rockwall':case 'ironram':t4Foe(e,dt);break;
     case 'magmanewt':case 'ashboar':case 'cinderbat':case 'obsidiancrab':case 'lavabeetle':case 'embersalamander':case 'magmatoad':case 'ashpanther':case 'firebird':case 'giantisopod':case 'barreleye':case 'combjelly':case 'fangtooth':case 'abyssangler':case 'deepurchin':case 'vampiresquid':case 'viperfish':case 'leviathan':case 'cloudfinch':case 'flyingsquirrel':case 'skywasp':case 'mountaingoat':case 'peregrinefalcon':case 'cloudmanta':case 'galealbatross':case 'osprey':case 'chimera':t5Foe(e,dt);break; // tier 5 biomes
     case 'catfishwhisker': // stops and lobs a bubble onto your platform every 2.4 s
       if(!e.leave&&e.x<=e.stop){e.life-=dt;e.cd-=dt;if(e.cd<=0){e.cd=2.4;lob(e,P.lane,'bubble')}if(e.life<=0)e.leave=1}
@@ -3072,10 +3073,10 @@ function t4Foe(e,dt){
     // ---- Iron Badlands ----
     case 'barkscorpion':e.x-=e.sp*dt;break;
     case 'gilamonster':e.x-=e.sp*dt;if(e.tink>0)e.tink=Math.max(0,e.tink-dt);break;
-    case 'roadrunner': // dashes, stops, kicks up a dust puff (soaks shots) and spits grit, dashes on
+    case 'roadrunner': // dashes, stops, spits grit, dashes on; every other shot (from the first) it kicks up a breakable ROCK WALL (Roger 2026-12-21)
       if(e.rr==null)e.rr=T4.rrDash;
       if(e.spit){if((e.rr-=dt)<=0){e.spit=0;e.rr=T4.rrDash}}
-      else{e.x-=e.sp*dt;if((e.rr-=dt)<=0){if(e.x<W-10&&e.x>P.x+20){e.spit=1;e.rr=T4.rrStop;bfx.push({k:'dust',lane:e.lane,x:e.x-8,t:0});eb.push({by:e,x:e.x-4,y:e.y-6,vx:T4.gritV,w:3,t5:'grit'});sfx('spit')}else e.rr=T4.rrDash}}
+      else{e.x-=e.sp*dt;if((e.rr-=dt)<=0){if(e.x<W-10&&e.x>P.x+20){e.spit=1;e.rr=T4.rrStop;if((e.shots=(e.shots||0)+1)%2===1){mk('rockwall',e.lane,e.x-14);burst(e.x-9,e.y-6,'#c8b0a2',6)}eb.push({by:e,x:e.x-4,y:e.y-6,vx:T4.gritV,w:3,t5:'grit'});sfx('spit')}else e.rr=T4.rrDash}}
       break;
     case 'honeybadger':if(e.rushCd>0)e.rushCd-=dt;
       if(e.rush>0){e.rush-=dt;e.x-=e.sp*3*dt;if(e.rush<=0)e.rush=0}else e.x-=e.sp*dt;break;
@@ -3095,7 +3096,7 @@ function t4Foe(e,dt){
     case 'vulture':e.hop=8; // circles over the top, drops bones that sit on your platform
       if(!e.leave&&e.x<=e.stop){e.life-=dt;e.cd-=dt;e.drop=e.cd<.4;if(e.cd<=0){e.cd=T4.vultureCd;e.drop=0;lob(e,P.lane,'bone')}if(e.life<=0){e.leave=1;e.drop=0}}
       else e.x-=e.sp*dt;break;
-    case 'ironspike':e.x-=spd*dt;break; // juts out of the rock and rides the ground
+    case 'ironspike':case 'rockwall':e.x-=spd*dt;break; // juts out of the rock and rides the ground
     case 'ironram':ramUpd(e,dt);break;
     default:return false;
   }
@@ -4225,7 +4226,7 @@ function upd(dt){
   for(const e of en)if(solid(e)&&!e.swoop&&(e.type==='giraffe'?giraffeTouch(e,px,py):ov(px,py,7,18,e.x,e.y-e.h,e.w,e.h))){
     if(P.hug&&P.hug.e===e)continue;
     hurt(e);
-    if((e.max<=2&&e.type!=='boar')||e.type==='log'||e.type==='ironspike'){e.dead=1;burst(e.x+e.w/2,e.y-e.h/2,'#888',6)}
+    if((e.max<=2&&e.type!=='boar')||e.type==='log'||e.type==='ironspike'||e.type==='rockwall'){e.dead=1;burst(e.x+e.w/2,e.y-e.h/2,'#888',6)}
   }
   for(const b of eb){
     if(b.dead)continue;
@@ -5241,6 +5242,9 @@ case 'vulture':{const D='#14111f',fl=Math.floor(e.t*8)%2,b=f||'#383036',dk=f||'#
     case 'ironspike':{const ir=f||'#5a4c48',ru=f||'#b8643a',hi=f||'#c8b4a8',cr=e.hp<e.max/2;
       box(x,y-3,8,3,f||'#7a6458');box(x+1,y-9,6,6,ir);box(x+2,y-12,4,3,ir);box(x+3,y-14,2,2,hi);box(x+1,y-8,1,5,ru);box(x+5,y-11,1,4,ru);
       if(cr){box(x+3,y-10,1,4,D);box(x+4,y-7,1,2,D)}break}
+    case 'rockwall':{const ro=f||'#9c8276',li=f||'#c8b0a2',dk=f||'#6e5a50',cr=e.hp<e.max/2;
+      box(x,y-6,10,6,ro);box(x+1,y-11,8,5,li);box(x+3,y-12,4,1,li);box(x,y-2,10,2,dk);box(x+6,y-9,2,2,dk);
+      if(cr){box(x+4,y-10,1,5,D);box(x+5,y-5,1,3,D)}break}
     case 'ironram':drawIronRam(e,x,y,f);break;
     case 'giraffe':{const k=f||e.d.col,sp=f||'#9a5a2a',n=R(e.neck||0),fl=Math.floor(e.t*6)%2;
       box(x+3,y-6,2,6,k);box(x+12,y-6,2,6,k);box(x+5+fl,y-6,2,6,k);box(x+10-fl,y-6,2,6,k); // legs
