@@ -232,7 +232,7 @@ test('two hearts in halves, shields block a hit and are used up', () => {
   assert.equal(T.st, 'over');
 });
 
-test('carry limit is 5; the replace screen swaps animals and active items or keeps them for coins', () => {
+test('carry limit is 5; the replace screen swaps animals and active items or skips the new one for nothing', () => {
   const { T, key, step } = boot();
   step(2); for (const k of ['s', 's', 's', 's', 's', 's', 'Enter']) key(k);
   for (const id of ['archerfish', 'cat', 'owl', 'beaver']) { T.addWeapon(id, 'shop'); T.st = 'play' }
@@ -242,7 +242,7 @@ test('carry limit is 5; the replace screen swaps animals and active items or kee
   assert.deepEqual(T.P.own, ['piper', 'eel', 'cat', 'owl', 'beaver']);
   T.st = 'play'; const coins = T.P.coins;
   T.addWeapon('bat', 'shop'); for (let i = 0; i < 5; i++) key('ArrowRight'); key('Enter');
-  assert.equal(T.P.coins, coins + T.sellPrice({ t: 'weapon', id: 'bat' })); assert.ok(!T.P.own.includes('bat'));
+  assert.equal(T.P.coins, coins, 'skipping pays nothing'); assert.ok(!T.P.own.includes('bat'));
   T.st = 'play'; T.P.act = 'picnic';
   T.applyRes({ type: 'active', id: 'net' }, 'shop'); assert.equal(T.st, 'swap');
   key('Enter'); assert.equal(T.P.act, 'net');
@@ -2756,15 +2756,13 @@ test('item slots full: the KEEP tile is now SKIP, and skipping sells the new ani
   T.addWeapon('elephant', 'play');
   assert.equal(T.st, 'swap');
   assert.match(html, /big red X/);
-  const want = T.sellPrice({ t: 'weapon', id: 'elephant' });
   T.swap.cur = T.P.own.length;                                // the SKIP tile
   key('Enter');
-  assert.ok(want >= 1);
-  assert.equal(T.P.coins, want, 'paid the sell price');
+  assert.equal(T.P.coins, 0, 'no coins for skipping (selling is only in the shop)');
   assert.ok(!T.P.own.includes('elephant'), 'did not take it');
 });
 
-test('shop sell menu: pick something, confirm YES to sell it for half its price, NO keeps it', () => {
+test('shop sell menu: pick something, confirm YES to sell it for 30% of its price, NO keeps it', () => {
   const { T } = startRun();
   T.st = 'play'; T.addItem('honey'); T.P.own = ['frog', 'dex']; T.P.coins = 0;
   T.openShop();
@@ -3320,4 +3318,10 @@ test('desert eagle and golden eagle with LONG DELIVERY feed a real number (no Na
   }
   const { T } = startRun(); T.G.phase = 'fight'; T.mk('bunny', 2, 200); const e = T.en[T.en.length - 1]; const h = e.hp;
   T.feed(e, NaN, { k: 'misc' }); assert.equal(e.hp, h, 'a NaN feed does nothing');
+});
+
+test('selling pays 30% of the shop price', () => {
+  const { T } = startRun();
+  assert.equal(T.SELL_CUT, .3);
+  for (const r of [{ t: 'item', id: 'honey' }, { t: 'weapon', id: 'elephant' }, { t: 'active', id: 'net' }]) assert.equal(T.sellPrice(r), Math.max(1, Math.floor(T.priceOf(r) * .3)), r.id);
 });

@@ -3924,7 +3924,8 @@ function priceOf(row){
   return row.t==='leave'||row.t==='sell'?0:p;
 }
 // ---------- selling: half the shop price (at least 1 coin). Items, animals (keep at least one) and the active item ----------
-const sellPrice=r=>Math.max(1,Math.floor(priceOf(r)/2));
+const SELL_CUT=.3; // selling pays 30% of the shop price (Roger: was 50%, too strong); only the shop buys things
+const sellPrice=r=>Math.max(1,Math.floor(priceOf(r)*SELL_CUT));
 function sellList(){
   const out=P.list.filter(id=>ID[id]).map(id=>({t:'item',id}));
   if(P.own.length>1)for(const id of P.own)out.push({t:'weapon',id});
@@ -6287,8 +6288,7 @@ function drawSell(){
   }
 }
 // ---------- replace screen: hands full (5 animals) or active slot taken ----------
-// options: each animal you hold (or your active item), then SKIP: pass on the new one and sell it for coins
-const skipCoins=()=>sellPrice({t:swap.kind,id:swap.id});
+// options: each animal you hold (or your active item), then SKIP: pass on the new one (no coins: selling is only in the shop)
 const swapOpts=()=>swap.kind==='weapon'?P.own.concat(['keep']):[P.act,'keep'];
 const swapDef=id=>swap.kind==='weapon'?WD[id]:AD[id];
 const SW_Y=50,SW_DX=42;
@@ -6318,7 +6318,7 @@ function drawSwap(){
   const lines=id=>wep?weaponLines(id):activeLines(id);
   if(keep){
     drawCard(98,'SKIP',C.hp,nd,wep?nd.col:nd.col,lines(swap.id));
-    drawCard(146,'GET',C.gold,null,null,[['+'+skipCoins()+' COINS',C.gold],['YOU KEEP WHAT YOU HAVE']]);
+    drawCard(146,'KEEP',C.gold,null,null,[['YOU KEEP WHAT YOU HAVE'],['SELL THINGS IN THE SHOP',C.dim]]);
   }else{
     const od=swapDef(pick);
     drawCard(98,'OUT',C.hp,od,od.col,lines(pick));
@@ -6688,7 +6688,7 @@ function menuOK(){
   else if(st==='wheel')wheelPick(wheel.cur);
   else if(st==='swap'){
     const opts=swapOpts(),pick=opts[swap.cur],ret=swap.ret,id=swap.id,kind=swap.kind;swap=null;
-    if(pick==='keep'){gain(sellPrice({t:kind,id}));sfx('coin')}
+    if(pick==='keep')sfx('ui'); // skipped: nothing gained
     else if(kind==='active'){const old=P.act;setActive(id);if(old&&AD[old])say('SENT '+AD[old].name+' HOME','',AD[id].col);sfx('buy')}
     else{const i=P.own.indexOf(pick),old=pick;P.own[i]=id;giveAmmo(id);delete P.ammo[old];if(P.w===old)P.w=id;else equip(id);P.prevW=old;say('NEW FRIEND: '+WD[id].name,'SENT '+WD[old].name+' HOME',RCOL[WD[id].rar]);checkSyn();sfx('buy')}
     cont(ret);
@@ -6916,7 +6916,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&st==='play
 
 newSetup();reset();
 // test hook: the automated tests (tests/game.test.mjs) set __MANDA_TEST__ to drive the game without a screen
-if(globalThis.__MANDA_TEST__)globalThis.__MANDA__={get P(){return P},clearStage,MELEE_ANIM,ALL_BOSSES,endlessBossHp,bossHP,SPIT_V,PUFF_SPINE_CD,INK_BIG,drawShallowsFX,BADGER_HEAL,CITY_PLAINS,stripOneLine,CAT_COCOON,CAT_FLY,COCOON_HIT,CAT_WING,cocoon,BACKDROPS,BACKDROP_VEIL,drawWorld,TOP,CVH,drawFrame,quotaOf,shieldDrop,SHOP_MUL,shopMul,ammoDrop,DROP_CUT,dropMul,RELIC_POW,RELIC_TAX,beginStage,FIRST_DATE,SYNS,BOBA_SPD,vinylStep,VINYL_T,VINYL_CD,stripInfo,HAZ_TXT,shopBuy,sellList,sellPrice,sellOK,sellNav,removeItem,get shop(){return shop},get swap(){return swap},HAMMER_KNOCK,QUEEN_BEE_VX,OCT,get swells(){return swells},WALK_MIN,groundSpd,GROUND_RAMP,get spd(){return spd},chimeStep,chimeNext,CHIME_STEP,CHIME_MAX,METRO_BEAT,METRO_WIN,onBeat,SPRING_HOP,get dams(){return dams},DAM_HP,DAM_FOOD,get eb(){return eb},BEAN_BOX,get bul(){return bul},shot,keys,endlessTier,endlessSp,say,SPR,SPR_ALIAS,iconOf,sprite,drawGirl,collIcon,drawSlotTok,get c(){return c},SFX_BASE,MUS_BASE,get mines(){return mines},get overTab(){return overTab},get overSel(){return overSel},OV_LIST_Y,OV_ROWH,hurt,overTap,OV_NEXT,OV_X,OV_W,OV_TAB_Y,get nameTap(){return nameTap},get nameOpen(){return nameOpen},get menu(){return menu},MENU_ROWS,get OPT(){return OPT},get holdFire(){return holdFire},layout,get G(){return G},get st(){return st},set st(v){st=v},get en(){return en},get chest(){return chest},get slot(){return slot},get shop(){return shop},get setup(){return setup},
+if(globalThis.__MANDA_TEST__)globalThis.__MANDA__={get P(){return P},clearStage,MELEE_ANIM,SELL_CUT,ALL_BOSSES,endlessBossHp,bossHP,SPIT_V,PUFF_SPINE_CD,INK_BIG,drawShallowsFX,BADGER_HEAL,CITY_PLAINS,stripOneLine,CAT_COCOON,CAT_FLY,COCOON_HIT,CAT_WING,cocoon,BACKDROPS,BACKDROP_VEIL,drawWorld,TOP,CVH,drawFrame,quotaOf,shieldDrop,SHOP_MUL,shopMul,ammoDrop,DROP_CUT,dropMul,RELIC_POW,RELIC_TAX,beginStage,FIRST_DATE,SYNS,BOBA_SPD,vinylStep,VINYL_T,VINYL_CD,stripInfo,HAZ_TXT,shopBuy,sellList,sellPrice,sellOK,sellNav,removeItem,get shop(){return shop},get swap(){return swap},HAMMER_KNOCK,QUEEN_BEE_VX,OCT,get swells(){return swells},WALK_MIN,groundSpd,GROUND_RAMP,get spd(){return spd},chimeStep,chimeNext,CHIME_STEP,CHIME_MAX,METRO_BEAT,METRO_WIN,onBeat,SPRING_HOP,get dams(){return dams},DAM_HP,DAM_FOOD,get eb(){return eb},BEAN_BOX,get bul(){return bul},shot,keys,endlessTier,endlessSp,say,SPR,SPR_ALIAS,iconOf,sprite,drawGirl,collIcon,drawSlotTok,get c(){return c},SFX_BASE,MUS_BASE,get mines(){return mines},get overTab(){return overTab},get overSel(){return overSel},OV_LIST_Y,OV_ROWH,hurt,overTap,OV_NEXT,OV_X,OV_W,OV_TAB_Y,get nameTap(){return nameTap},get nameOpen(){return nameOpen},get menu(){return menu},MENU_ROWS,get OPT(){return OPT},get holdFire(){return holdFire},layout,get G(){return G},get st(){return st},set st(v){st=v},get en(){return en},get chest(){return chest},get slot(){return slot},get shop(){return shop},get setup(){return setup},
   MUS,SONG_IDS,WEAPONS,ITEMS,ACTIVES,addItem,addWeapon,applyRes,befriend,spawnBoss,get mroom(){return mroom},MUS_TABS,saveRun,loadRun,continueRun,setRaw:v=>localStorage.setItem('fl-run',v),get bul(){return bul},get pk(){return pk},get lbv(){return lbv},LB,lbRuns,localRuns,setName,get NAME(){return NAME},boardOf,openBoard,LB_CATS,ASC,AL,unlockAsc,ascOpen,rollItem,tapMenu,SHOP,setChest:c=>{chest=c},TIERS,RAR_POW,rollTier,rollWeapon,openShop,get cn(){return cn},get scents(){return scents},get lionW(){return lionW},get night(){return night},get coll(){return COLL},BOSS_ORDER,get dropped(){return dropped},hurt,equip,takePickup,finite,mk,feed,bearRage,BEAR_SPD,get snacks(){return snacks},CLOV,clovCard,openChest,chamTarget,finite,crownPals,shieldMax,ammoMax,clipEmpty,serpentBonus,dmgMul,goEndless,endBtns,get endSel(){return endSel},get SHIELD_MAX(){return shieldMax()},HEART_ROW,bossChest,get chestS(){return chest},beginStage,priceOf,devStage,neckOf,neckLane,NECK_MAX,spawn,FOES,BIOMES,octoUpd,polarUpd,BEAR,get pwaves(){return pwaves},get floes(){return floes},get bearRush(){return bearRush},get whiteout(){return whiteout},get inks(){return inks},get swells(){return swells},get surge(){return surge},get jetWarn(){return jetWarn},groundSpd,tierOf,foeSpdMul,foeHpAdd,spawnGap,hbox,HIT_H,straightShot,biomeOf,bioTier,rollBiomes,BIOME_BOSSES,devBiome,TH,lob,get lobs(){return lobs},get rwaves(){return rwaves},get caveIn(){return caveIn},get dev(){return dev},shopMul,setChestRaw:c=>{chest=c},get slotS(){return slot},migClassic,setLS:(k,v)=>localStorage.setItem(k,v),copyTarget,get bfx(){return bfx},T4,RAM,T2,PANDA,T3,WOLF,CEN,get moon(){return moon},bioTier,get squall(){return squall},get twister(){return twister},get abyss(){return abyss},updTier5,pushLane,abyssLights,T5,PHX,LEV,CHI,setBfx:v=>{bfx=v}};
 document.fonts?.load('8px "Press Start 2P"');
 const hot=window.claude?.hot;
