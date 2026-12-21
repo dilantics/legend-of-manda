@@ -2012,8 +2012,8 @@ const SWAP_DELAY=.05;
 function equip(id){giveAmmo(id);P.emptyOk=hasShots(id)?null:id;if(id===P.w)return; // picked while empty: stays held (see the out-of-ammo switch)
   // each animal keeps its own cooldown, and it keeps counting down on the bench, so a swap never gives a free attack (Roger 2026-12-21).
   // Copiers (parrot, chameleon) share the cooldown of the animal they copy.
-  const cd=P.cdW||(P.cdW={});cd[real(P.w).id]=P.fire;
-  P.prevW=P.w;P.w=id;P.fire=Math.max(SWAP_DELAY,cd[real(id).id]||0);sfx('swap')}
+  const cd=P.cdW||(P.cdW={}),ck=w=>WD[w]?real(w).id:w;cd[ck(P.w)]=P.fire;
+  P.prevW=P.w;P.w=id;P.fire=Math.max(SWAP_DELAY,cd[ck(id)]||0);sfx('swap')}
 function cycleW(dir){const o=P.own,k=o.indexOf(P.w);equip(o[(k+dir+o.length)%o.length])}
 function pickW(i){if(P.own[i])equip(P.own[i])}
 function useActive(){
@@ -3028,7 +3028,7 @@ function cenUpd(e,dt){
   }
 }
 // ---------- TIER 4: Mountain Peak + Iron Badlands enemies (Roger 2026-12-21; specs in biomes/mountain-peak.js, iron-badlands.js) ----------
-const T4={rockGap:9,rockWarn:.9,rockAim:.6,spikeGap:10,jackalWarn:.8,boneT:4,dustT:1.5,frostT:1.5,frostSlow:1.5,devilV:160,
+const T4={rockGap:9,rockWarn:1,rockAim:.6,spikeGap:10,jackalWarn:.8,boneT:4,dustT:1.5,frostT:1.5,frostSlow:1.5,devilV:160,
   squeakGap:[1.2,2.2],squeakT:.4,marmotDown:1.5,marmotUp:1.2,choughCd:2.4,ibexCrouch:.4,ibexLeap:.45,flushT:.5,yakGap:3,yakSnort:.5,
   eagleAim:.7,eagleDive:.3,eagleV:260,leoCrouch:.6,leoLeap:.45,gilaMin:1.5,badgerMin:2,badgerRush:.6,badgerCd:2,
   rrDash:.6,rrStop:.5,gritV:200,komodoReach:60,komodoGape:.5,komodoCd:2.5,hogScrape:.5,vultureCd:3};
@@ -3378,7 +3378,8 @@ function drawTier5Fx(){
           box(x-6,y-R(h*.55)+1,12,R(h*.55)-1,'#bfe8ff');box(x-4,y-R(h*.85)+1,8,R(h*.3),'#e6f7ff');box(x-1,y-h+1,2,R(h*.15),'#ffffff');box(x-4,y-R(h*.55)+2,2,R(h*.55)-2,'#ffffff');box(x+2,y-R(h*.5),2,R(h*.5),'#7fd4ff');
           box(x-11,y-3,4,3,'#e6f7ff');box(x+7,y-3,4,3,'#e6f7ff')}}}
     else if(f.k==='rock'){const x=R(f.x),y=L[f.lane];
-      if(f.t<f.warn){drawPeakFX({kind:'rockshadow',t:f.t},x,y);const k=(f.t-(f.warn-.35))/.35;if(k>0)drawPeakFX({kind:'rock',t:f.t},x,R(24+(y-24)*k))}
+      if(f.t<f.warn){drawPeakFX({kind:'rockshadow',t:f.t},x,y);drawBadlandsFX({kind:'alert',t:f.t},x,y-6);f.bang=1; // red ! over the spot for the whole warning (Roger)
+const k=(f.t-(f.warn-.35))/.35;if(k>0)drawPeakFX({kind:'rock',t:f.t},x,R(24+(y-24)*k))}
       else{drawPeakFX({kind:'rock',t:f.t},x-R((f.t-f.warn)*30),y);if(f.t<f.warn+.3)drawPeakFX({kind:'rockdust',t:f.t},x,y)}}
     else if(f.k==='seed'){if(f.t<f.warn)drawBambooFX({kind:'seedmark',t:f.t},R(f.x),L[f.lane]);else drawBambooFX({kind:'seed',t:f.t},R(f.x),L[f.lane])}
     else if(f.k==='sweep')drawBambooFX({kind:'sweep',t:f.t},R(f.x),L[f.lane]);

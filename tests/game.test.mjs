@@ -3381,3 +3381,11 @@ test('each animal keeps its own cooldown on the bench, so swapping gives no free
   const { T, step } = startRun(); T.P.own = ['kangaroo', 'piper']; T.st = 'play'; T.equip('kangaroo'); T.P.fire = 1.5;
   T.equip('piper'); step(30); T.equip('kangaroo'); assert.ok(Math.abs(T.P.fire - 1) < .05, 'the bench kept counting down (' + T.P.fire + ')');
 });
+
+test('falling rocks show a red ! over the spot for 1 s before they land', () => {
+  const { T, step } = startRun();
+  assert.equal(T.T4.rockWarn, 1);
+  T.st = 'play'; T.G.quota = 1e9; T.G.phase = 'fight'; T.en.length = 0;
+  const f = { k: 'rock', lane: 2, x: 200, t: 0, warn: T.T4.rockWarn }; T.setBfx([f]); step(2);
+  assert.ok(f.bang, 'the ! is drawn during the warning');
+});
