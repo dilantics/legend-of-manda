@@ -2845,3 +2845,12 @@ test('first date (lychee boba + signed vinyl): the first bite on each animal fee
 });
 
 test('first date is 2x', () => { const { T } = startRun(); assert.equal(T.FIRST_DATE, 2); });
+
+test('sheet music plays C-G-C (two hops one way from the top, middle or bottom) and says so; vinyl stays on full staff', () => {
+  const { T } = startRun();
+  const sh = T.ITEMS.find(i => i.id === 'sheet'), vi = T.ITEMS.find(i => i.id === 'vinyl');
+  assert.ok(sh.desc.length <= 32 && /C-G-C/.test(sh.desc), sh.desc);
+  assert.ok(vi.desc.length <= 32 && /FULL STAFF/.test(vi.desc), vi.desc);
+  assert.match(html, /MELODY! C - G - C/); assert.match(html, /Math\.abs\(b-a\)===1&&a%2===0/);
+  assert.match(html, /txt\(i%2\?'G':'C'/, 'note letters on the platforms');
+});

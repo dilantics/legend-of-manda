@@ -994,8 +994,8 @@ const ITEMS=[
   {id:'metronome',name:'METRONOME',rar:3,cat:'lane',desc:'HOP ON THE TICK TO STACK FOOD'},
   {id:'chime',name:'WIND CHIME',rar:2,cat:'lane',desc:'FULL SWEEPS STACK FOOD'},
   {id:'boba',name:'LYCHEE BOBA',rar:0,cat:'food',desc:'+12% ATTACK SPEED'},
-  {id:'vinyl',name:'SIGNED VINYL',rar:1,cat:'lane',desc:'FULL SWEEP: 4 S RAPID FIRE'},
-  {id:'sheet',name:'SHEET MUSIC',rar:3,cat:'lane',desc:'A MELODY FEEDS EVERYONE'},
+  {id:'vinyl',name:'SIGNED VINYL',rar:1,cat:'lane',desc:'FULL STAFF: 4 S RAPID FIRE'},
+  {id:'sheet',name:'SHEET MUSIC',rar:3,cat:'lane',desc:'HOP C-G-C ON THE STAFF: FEED ALL'},
   {id:'shoes',name:'RUNNING SHOES',rar:0,cat:'move',desc:'FASTER SIDEWAYS'},
   {id:'rabbit',name:"RABBIT'S FOOT",rar:3,cat:'move',desc:'DOUBLE-TAP OR FLICK TO DASH'},
   {id:'skates',name:'ROLLER SKATES',rar:2,cat:'move',desc:'BUILD SPEED THE LONGER YOU RUN'},
@@ -1852,12 +1852,16 @@ function drawChimeArrow(){
 // Signed Vinyl: hop top-to-bottom or bottom-to-top without turning back and you get the rapid fire powerup for 4 s.
 // The run starts over on any turn; reaching the end starts the next run back the other way.
 const FIRST_DATE=2,VINYL_T=4,BOBA_SPD=1.12; // lychee boba: attacks come 12% faster, all the time
-function vinylStep(from,to){
-  const d=Math.sign(to-from),v=G.vinyl||(G.vinyl={dir:0,from});if(!d)return;
+// a "full staff": every platform from the top to the bottom (or back up) without turning back. Signed Vinyl pays out on it. staffStep returns true on the landing that finishes one.
+function staffStep(from,to){
+  const d=Math.sign(to-from),v=G.vinyl||(G.vinyl={dir:0,from});if(!d)return false;
   if(d!==v.dir){v.dir=d;v.from=from}
-  if((to===0||to===4)&&Math.abs(to-v.from)===4){
-    P.rapid=Math.max(P.rapid,VINYL_T);P.rapidMax=Math.max(P.rapid,VINYL_T);
-    v.dir=0;v.from=to;sfx('chord');burst(P.x+4,L[to]-14,'#ff5a8a',10);say('SIGNED VINYL!','RAPID FIRE '+VINYL_T+' S',C.gold,1)}
+  if((to===0||to===4)&&Math.abs(to-v.from)===4){v.dir=0;v.from=to;return true}
+  return false;
+}
+function vinylStep(from,to){if(staffStep(from,to))fullStaff(to)}
+function fullStaff(to){
+  if(has('vinyl')){P.rapid=Math.max(P.rapid,VINYL_T);P.rapidMax=Math.max(P.rapid,VINYL_T);sfx('chord');burst(P.x+4,L[to]-14,'#ff5a8a',10);say('FULL STAFF! SIGNED VINYL','RAPID FIRE FOR '+VINYL_T+' S',C.gold,1)}
 }
 function onLand(from,to){
   sfx('land',to);
@@ -1874,10 +1878,12 @@ function onLand(from,to){
   if(cur()==='songbird')G.song=Math.min(3,G.song+1);
   G.lands.push(to);if(G.lands.length>3)G.lands.shift();
   const [a,b,c3]=G.lands;
+  // a C-G-C melody: the platforms are notes (C G C G C, top to bottom), so it's two hops one way starting on a C
+  // (the top, middle or bottom platform): top-down to the middle, middle to either end, or either end to the middle
   if(G.lands.length===3&&b-a===c3-b&&Math.abs(b-a)===1&&a%2===0){
     const k=syn('duet')?2:1;
-    if(has('sheet')&&G.sheetCd<=0){G.sheetCd=5;chord(2*k);say('MELODY!','C - G - C',C.gold)}
-    if(cur()==='songbird'&&G.songCd<=0){G.songCd=5;chord(3*k);say('SONGBIRD MELODY!','',C.gold)}
+    if(has('sheet')&&G.sheetCd<=0){G.sheetCd=5;chord(2*k);G.lands.length=0;say('MELODY! C - G - C','EVERY ANIMAL ON SCREEN GETS FED',C.gold)}
+    if(cur()==='songbird'&&G.songCd<=0){G.songCd=5;chord(3*k);G.lands.length=0;say('SONGBIRD MELODY! C - G - C','EVERY ANIMAL ON SCREEN GETS FED',C.gold)}
   }
 }
 function takePickup(p){
@@ -4333,6 +4339,7 @@ function drawWorld(){
   if(has('bodyguard')){const x=R(P.x+15),y=R(P.y);box(x,y-7,7,5,'#4f9a5a');box(x+6,y-6,2,2,'#b6d77a')}
   if(show)drawGirl(R(P.x),R(P.y));
   if(show&&has('chime'))drawChimeArrow();
+  if(has('sheet')||cur()==='songbird')for(let i=0;i<5;i++)txt(i%2?'G':'C',14,L[i]-10,i%2?C.dim:C.gold); // the staff's notes, for C-G-C
   drawBeam();drawJelly();drawOcto();drawMelee(R(P.x),R(P.y));
   for(const p of pt)box(R(p.x),R(p.y),2,2,p.col);
   // owl scout: mark the next animal's platform
