@@ -887,7 +887,7 @@ const WEAPONS=[
     const t=en.filter(e=>solid(e)&&e.lane===P.lane&&e.x+e.w>=P.x+4&&e.x<=P.x+8+ROO_REACH).sort((a,b)=>a.x-b.x)[0];
     P.mfx.push({style:'stab',t:.15,dur:.15,reach:ROO_REACH,h:8,lanes:[0],dx:8,col:this.col});if(!t)return;
     if(t.d.boss){feed(t,ROO_KICK*2*S,{k:'melee'});burst(t.x,t.y-t.h/2,this.col,8);return}
-    const ok=feed(t,ROO_KICK*S,{k:'melee'});if(ok&&solid(t)&&!shelled(t)){t.kickV=ROO_SPEED;t.kickHit=new Set([t]);t.kickF=ROO_PLOW*S}shake=Math.max(shake,.06)}},
+    const ok=feed(t,ROO_KICK*S,{k:'melee'});if(ok&&solid(t)&&!shelled(t)&&!t.d.boss){t.kickV=ROO_SPEED;t.kickHit=new Set([t]);t.kickF=ROO_PLOW*S}shake=Math.max(shake,.06)}},
   {id:'hammerhead',name:'HAMMERHEAD',grp:'melee',rar:3,col:'#7a8a9a',cd:1.1,snd:'thud',desc:'HEAVY SMASH - KNOCKBACK + STUN',fire(){melee({reach:22,h:16,dmg:6,stun:.8,knock:HAMMER_KNOCK,style:'smash',dur:.3});shake=Math.max(shake,.08)}},
   {id:'shrimp',name:'MANTIS SHRIMP',grp:'melee',rar:2,col:'#ff8a6a',cd:.5,snd:'punch',desc:'PUNCH + SHOCKWAVE',fire(){melee({reach:18,h:12,dmg:3.5,style:'punch',dur:.22});shot({dmg:.8,vx:300,life:.3,pierce:999,w:6,h:8,y:P.y-12,special:1,nomod:1,col:'#ffd0c0'})}},
   {id:'bearcub',name:'BEAR CUB',grp:'melee',rar:3,col:'#a0703a',cd:1.2,snd:'hug',desc:'BEAR HUG - FEEDS 8',fire(){
@@ -896,7 +896,7 @@ const WEAPONS=[
   // oddballs
   {id:'luckycat',name:'LUCKY CAT',grp:'odd',rar:4,col:'#ffd0a0',cd:.3,snd:'chirp',desc:'PAWS - HITS DROP COINS',fire(){shot({dmg:.4,coin:.06,col:this.col})}},
   {id:'hermit',name:'HERMIT CRAB',grp:'odd',rar:2,col:'#e0a070',dele:()=>G.hermit,scale:1,desc:'NEW SHELL EVERY STAGE'},
-  {id:'parrot',name:'PARROT',grp:'odd',rar:1,col:'#4fd05a',dele:()=>P.prevW||'archerfish',scale:.8,desc:'REPEATS LAST ANIMAL'},
+  {id:'parrot',name:'PARROT',grp:'odd',rar:1,col:'#4fd05a',dele:()=>copyTarget('parrot'),scale:1,desc:'COPIES THE ANIMAL TO ITS RIGHT'},
   {id:'rooster',name:'ROOSTER',grp:'ranged',rar:0,col:'#e04a3a',cd:ROOSTER_CD,snd:'crow',desc:'CROW - FEEDS ALL, SLOWS',fire(){
     // feeds ROOSTER_FOOD (x2 ammo power = half a stage-1 bunny) to every animal on screen and slows them to half speed
     fx.push({k:'crow',t:.4});
@@ -926,9 +926,12 @@ WEAPONS.forEach(w=>{
 WD.bearcub.ammo=15;WD.beaver.ammo=10;WD.goose.ammo=20;WD.hammerhead.ammo=40;WD.caterpillar.ammo=90; // 60% of the 150 it got from its fast cooldown
 WEAPONS.forEach(w=>{if(w.start||w.coinAmmo)w.ammo=0});
 // chameleon: the animal one slot to its left on the wheel (the first slot wraps to the last), copied whole
-function chamTarget(){const o=P&&P.own||[],i=o.indexOf('chameleon');if(i<0||o.length<2)return 'archerfish';return o[(i-1+o.length)%o.length]}
-const stats=id=>id==='chameleon'?real(id):WD[id]; // what an animal's rarity, type, ammo and coin cost come from
-const magOf=id=>{if(id!=='chameleon')return WD[id].ammo;const t=chamTarget();if(t==='chameleon'||t===P.starter)return 0;const w=WD[t];return w.coinAmmo?0:(w.dele?w.ammo:(w.ammo||0))};
+// parrot: the mirror image, the animal one slot to its RIGHT (the last slot wraps to the first), copied the same way
+const COPY={chameleon:-1,parrot:1};
+function copyTarget(id){const o=P&&P.own||[],i=o.indexOf(id);if(i<0||o.length<2)return 'archerfish';return o[(i+COPY[id]+o.length)%o.length]}
+const chamTarget=()=>copyTarget('chameleon');
+const stats=id=>COPY[id]?real(id):WD[id]; // what an animal's rarity, type, ammo and coin cost come from
+const magOf=id=>{if(!COPY[id])return WD[id].ammo;const t=copyTarget(id);if(COPY[t]||t===P.starter)return 0;const w=WD[t];return w.coinAmmo?0:(w.dele?w.ammo:(w.ammo||0))};
 const finite=id=>magOf(id)&&id!==P.starter;
 const ammoMax=id=>magOf(id)*(has('sushi')?2:1); // sushi membership doubles every animal's ammo space
 const ammoFrac=id=>finite(id)?P.ammo[id]/ammoMax(id):1;
@@ -990,6 +993,8 @@ const ITEMS=[
   {id:'fork',name:'TUNING FORK',rar:2,cat:'lane',desc:'LANDING SENDS A WAVE'},
   {id:'metronome',name:'METRONOME',rar:3,cat:'lane',desc:'HOP ON THE TICK TO STACK FOOD'},
   {id:'chime',name:'WIND CHIME',rar:2,cat:'lane',desc:'FULL SWEEPS STACK FOOD'},
+  {id:'boba',name:'LYCHEE BOBA',rar:0,cat:'food',desc:'+12% ATTACK SPEED'},
+  {id:'vinyl',name:'SIGNED VINYL',rar:1,cat:'lane',desc:'FULL SWEEP: 4 S RAPID FIRE'},
   {id:'sheet',name:'SHEET MUSIC',rar:3,cat:'lane',desc:'A MELODY FEEDS EVERYONE'},
   {id:'shoes',name:'RUNNING SHOES',rar:0,cat:'move',desc:'FASTER SIDEWAYS'},
   {id:'rabbit',name:"RABBIT'S FOOT",rar:3,cat:'move',desc:'DOUBLE-TAP OR FLICK TO DASH'},
@@ -1023,7 +1028,7 @@ const ITEMS=[
   {id:'locket',name:"MISER'S LOCKET",rar:3,cat:'econ',desc:'+2 HEARTS UNTIL YOU SPEND'},
   {id:'dog',name:'FETCH DOG',rar:1,cat:'pal',desc:'FETCHES COINS'},
   {id:'silver',name:'SILVER BITES',rar:0,cat:'food',desc:'EVERY 3RD ATTACK +50% FOOD'},
-  {id:'bodyguard',name:'TURTLE BODYGUARD',rar:1,cat:'pal',desc:'BLOCKS SPIT IN FRONT'},
+  {id:'bodyguard',name:'TURTLE BODYGUARD',rar:3,cat:'pal',desc:'BLOCKS ALL NON-BOSS SHOTS'},
   {id:'whistle',name:'HERDING WHISTLE',rar:3,cat:'pal',desc:'EVERY 10TH FRIEND FOLLOWS'},
   {id:'wild',name:'WILD WHISTLE',rar:2,cat:'risk',desc:'MORE ANIMALS, FRIENDS X2'},
   {id:'peppercorn',name:'PEPPERCORN',rar:3,cat:'risk',desc:'FOOD +50%, HITS COST A HEART'},
@@ -1042,7 +1047,7 @@ const ACTIVES=[
     const id=fin.includes(P.w)?P.w:fin.sort((a,b)=>ammoFrac(a)-ammoFrac(b))[0];P.ammo[id]=ammoMax(id);say('SNACK PACK','REFILLED '+WD[id].name,'#5fd35f');sfx('ammo')}},
   {id:'petsupply',name:'PET SUPPLY',rar:0,once:1,col:'#c89a5a',desc:'ONE USE: BOTH AMMO BOXES',use(){pk.push({x:clamp(P.x+40,0,W-20),lane:P.lane,kind:'green'},{x:clamp(P.x+64,0,W-10),lane:P.lane,kind:'brown'});sfx('pickup')}},
   {id:'snackbag',name:'SNACK BAG',rar:1,charge:20,col:'#ffd08a',desc:'SNACKS AT EVERY PLATFORM END',use(){for(let i=0;i<5;i++)snacks.push({x:W-14,lane:i,food:2,fixed:1,drop:.35});sfx('ui')}},
-  {id:'stampede',name:'STAMPEDE WHISTLE',rar:1,charge:25,col:'#c0e0ff',desc:'FEED ALL 2, PUSH BACK',use(){for(const e of en)if(solid(e)){feed(e,2,{k:'misc'});e.x+=30}shake=.15}},
+  {id:'stampede',name:'STAMPEDE WHISTLE',rar:1,charge:25,col:'#c0e0ff',desc:'FEED ALL 2, PUSH BACK',use(){for(const e of en)if(solid(e)){feed(e,2,{k:'misc'});if(!e.d.boss)e.x+=30}shake=.15}},
   {id:'net',name:'BUTTERFLY NET',rar:3,charge:5,col:'#a8ffd8',desc:'NETS THE LEAST HUNGRY, NOT BOSSES',use(){
     // the animal with the least food left to go; ties are picked at random
     const c=en.filter(e=>solid(e)&&!e.d.boss&&e.x<W&&isFinite(e.hp));if(!c.length)return false;
@@ -1063,6 +1068,7 @@ const SYNS=[
   {id:'tempered',name:'TEMPERED GLASS',need:['glassfrog','acorn'],kind:'always',desc:'GLASS FROG SURVIVES A BITE'},
   {id:'sleighteam',name:'SLEIGH TEAM',need:['dex','reindeer'],kind:'always',desc:'DEX + SLEIGH FEED DOUBLE'},
   {id:'snowsleigh',name:'SNOW SLEIGH',need:['mrfreeze','reindeer'],kind:'always',desc:'FREEZE + SLEIGH FEED DOUBLE'},
+  {id:'firstdate',name:'FIRST DATE',need:['boba','vinyl'],kind:'always',desc:'FIRST BITE ON EACH ANIMAL: 2X'},
   {id:'twinear',name:'TWIN EARRINGS',need:['serpentear','dragonear'],kind:'always',desc:'BOTH EARRING BONUSES DOUBLED'},
   {id:'family',name:'FAMILY',need:['pipaw','mrfreeze'],kind:'once',desc:'+1 MAX HEART',
     on(){if(P.max<12){P.max+=2;P.hp=Math.min(P.max,P.hp+2)}else P.hp=P.max}}
@@ -1126,6 +1132,11 @@ let NAME='';try{NAME=cleanName(localStorage.getItem('fl-name'))}catch(e){}
 function setName(n){NAME=cleanName(n);try{localStorage.setItem('fl-name',NAME)}catch(e){}}
 const boardOf=g=>g.classic?'classic':g.endless?'endless':g.rush?'rush':g.daily?'daily-'+(g.day||dayKey()):'a'+(g.asc||0);
 const LB={sb:null,cache:{},loading:0,err:0};
+// one-time fix (Roger, 2026-12-20): DILANTICS's first two wins were played before the stages rework, so on this device
+// they move from the normal board (a0) to Classic. The online copies move with supabase/add-classic.sql.
+function migClassic(){try{if(localStorage.getItem('fl-mig-classic'))return;const a=localRuns();
+  a.filter(r=>r&&String(r.name||'').toUpperCase()==='DILANTICS'&&r.win&&r.board==='a0').sort((x,y)=>(x.t||0)-(y.t||0)).slice(0,2).forEach(r=>{r.board='classic'});
+  localStorage.setItem('fl-runs',JSON.stringify(a));localStorage.setItem('fl-mig-classic','1')}catch(e){}}
 function localRuns(){try{const a=JSON.parse(localStorage.getItem('fl-runs')||'[]');return Array.isArray(a)?a:[]}catch(e){return[]}}
 // keeps the best 10 runs per board (per player), so documents stay small
 function pruneRuns(a){const by={};for(const r of a)(by[r.board]=by[r.board]||[]).push(r);const out=[];for(const k in by)out.push(...by[k].sort(cmpRuns).slice(0,10));return out}
@@ -1156,7 +1167,7 @@ function lbFetch(board){
     LB.cache[board]=[...m.values()];LB.loading=0;LB.err=0;
   }).catch(()=>{LB.loading=0;LB.err=1});
 }
-async function lbInit(){try{await sbInit()}catch(e){}}
+async function lbInit(){migClassic();try{await sbInit()}catch(e){}}
 function submitRun(r){
   r.name=NAME||'PLAYER';
   try{localStorage.setItem('fl-runs',JSON.stringify(pruneRuns(localRuns().concat([r]))))}catch(e){}
@@ -1439,6 +1450,7 @@ function feed(e,amt,src){
     if(e.type==='beetle'&&src.k==='shot'&&!(e.bcd>0)){e.bcd=.3;eb.push({by:e,x:e.x-4,y:e.y-7,vx:90,col:'#ffd84a'})}
     return false}
   let a=amt;
+  if(syn('firstdate')&&!e.dated&&a>0){e.dated=1;a*=FIRST_DATE;burst(e.x+e.w/2,e.y-e.h,'#ff9ab8',6)} // first date: the first bite always counts most
   if(e.type==='firebird'&&e.egg){a*=2;e.eggFed=(e.eggFed||0)+a} // the ash egg eats double
   t5Fed(e,a);
   if(e.type==='weddellseal'&&e.asleep){a*=2;e.asleep=0;e.roll=1;e.sp*=3;sfx('growl')} // a napping seal eats double, wakes and rolls
@@ -1837,6 +1849,16 @@ function drawChimeArrow(){
   for(let i=0;i<4;i++){const ry=nx.up?y+i:y+3-i;box(6-i,ry,1+2*i,1,col)}
   box(5,nx.up?y+4:y-3,3,4,col);
 }
+// Signed Vinyl: hop top-to-bottom or bottom-to-top without turning back and you get the rapid fire powerup for 4 s.
+// The run starts over on any turn; reaching the end starts the next run back the other way.
+const FIRST_DATE=2,VINYL_T=4,BOBA_SPD=1.12; // lychee boba: attacks come 12% faster, all the time
+function vinylStep(from,to){
+  const d=Math.sign(to-from),v=G.vinyl||(G.vinyl={dir:0,from});if(!d)return;
+  if(d!==v.dir){v.dir=d;v.from=from}
+  if((to===0||to===4)&&Math.abs(to-v.from)===4){
+    P.rapid=Math.max(P.rapid,VINYL_T);P.rapidMax=Math.max(P.rapid,VINYL_T);
+    v.dir=0;v.from=to;sfx('chord');burst(P.x+4,L[to]-14,'#ff5a8a',10);say('SIGNED VINYL!','RAPID FIRE '+VINYL_T+' S',C.gold,1)}
+}
 function onLand(from,to){
   sfx('land',to);
   const drop=to-from;
@@ -1848,6 +1870,7 @@ function onLand(from,to){
     fx.push({k:'pound',x:P.x,y:L[to],all:lanes.length>1,t:.25});shake=Math.max(shake,.1);sfx('thud');
   }
   if(has('chime'))chimeStep(from,to);
+  if(has('vinyl'))vinylStep(from,to);
   if(cur()==='songbird')G.song=Math.min(3,G.song+1);
   G.lands.push(to);if(G.lands.length>3)G.lands.shift();
   const [a,b,c3]=G.lands;
@@ -1968,7 +1991,7 @@ function applyRes(r,ret){
 
 // ---------- stages, chests, shop ----------
 function clearStage(){
-  G.phase='reward';sfx('clear');
+  G.phase='reward';sfx('clear');bul=bul.filter(b=>!b.bk); // bouncing beans go away when the stage ends
   for(const e of en)if(!e.fed)befriend(e,false);
   eb=[];hz=[];
   if(has('piggy')){const k=Math.min(PIGGY_MAX,Math.floor(P.coins/PIGGY_PER));if(k){gain(k);say('PIGGY BANK','+'+k+' COINS',C.gold)}}
@@ -2286,13 +2309,15 @@ const LOB_T=.9,BADGER_DIG=1.2,BEETLE_CYC=4,BEETLE_GOLD=1.5;
 const PENG_CYC=4,PENG_SLIDE=1.5,SEAL_NAP=6,NAR_GLINT=.5,NAR_CHARGE=280,FOX_TROT=1.6,FOX_LEAP=.35,FOX_UNDER=.7,SKUA_MARK=.8,SKUA_DIVE=.5;
 const PUFF_CYC=4,PUFF_SWELL=1.6,EEL_WARN=.5,EEL_LUNGE=300,INK_SLOW=2,INK_PUDDLE=3,SHRIMP_AIM=.4;
 const SNAIL_TUCK=1.4,FROG_CYC=2.6,FROG_DUCK=.8,BULL_CROUCH=.7,BULL_LEAP=.5,HERON_GLINT=.7,FISH_AIM=.5;
+// turtle bodyguard (epic): any shot or lob from a non-boss animal can't hurt you; boss shots are only blocked in front
+const guarded=b=>has('bodyguard')&&!!(b.by&&b.by.d&&!b.by.d.boss);
 function lob(e,lane,kind,x){lobs.push({by:e,kind,x0:e.x,y0:e.y-e.h,lane,x:clamp(x==null?P.x+4:x,8,W-8),t:0});sfx('spit')}
 function updLobs(dt){
   for(const b of lobs){b.t+=dt;if(b.t>=LOB_T&&!b.done){b.done=1;burst(b.x,L[b.lane]-3,b.kind==='seed'?'#9ab46a':b.kind==='bubble'?'#c4ecff':b.kind==='inkblob'?'#481c68':b.kind==='iceblock'?'#bce8ff':'#8a6444',6);sfx('thud');
     if(b.kind==='iceblock')floes.push({lane:b.lane,x:b.x,t:BEAR.floeT});
     if(b.kind==='inkblob')inks.push({lane:b.lane,x:b.x,t:INK_PUDDLE});
     t5Land(b);
-    if(P.lane===b.lane&&P.jt>=1&&Math.abs(P.x+4-b.x)<9)hurt(b.by)}}
+    if(P.lane===b.lane&&P.jt>=1&&Math.abs(P.x+4-b.x)<9){if(guarded(b)){burst(P.x+4,P.y-12,'#4f9a5a',4);sfx('tink')}else hurt(b.by)}}}
   lobs=lobs.filter(b=>!b.done);
 }
 function queenUpd(e,dt){
@@ -3212,23 +3237,60 @@ function priceOf(row){
   p=Math.round(p*shopMul());
   if(asc(AL.prices))p=Math.ceil(p*1.25);
   if(has('coupon'))p=Math.max(1,Math.round(p*.75));
-  return row.t==='leave'?0:p;
+  return row.t==='leave'||row.t==='sell'?0:p;
 }
+// ---------- selling: half the shop price (at least 1 coin). Items, animals (keep at least one) and the active item ----------
+const sellPrice=r=>Math.max(1,Math.floor(priceOf(r)/2));
+function sellList(){
+  const out=P.list.filter(id=>ID[id]).map(id=>({t:'item',id}));
+  if(P.own.length>1)for(const id of P.own)out.push({t:'weapon',id});
+  if(P.act&&AD[P.act])out.push({t:'active',id:P.act});
+  return out.concat([{t:'back'}]);
+}
+// takes an item away again, undoing what picking it up did
+function removeItem(id){
+  if(!P.items.has(id))return;
+  P.items.delete(id);P.list=P.list.filter(x=>x!==id);
+  if(id==='lunchbox'||id==='choco'){P.max=Math.max(2,P.max-2);P.hp=Math.min(P.hp,P.max)}
+  if(id==='locket'){P.max=Math.max(2,P.max-4);P.hp=Math.min(P.hp,P.max)}
+  if(id==='sushi')for(const w of P.own)if(finite(w))P.ammo[w]=Math.min(P.ammo[w]||0,ammoMax(w));
+  checkSyn();
+}
+function sellRow(r){
+  const p=sellPrice(r);
+  if(r.t==='item')removeItem(r.id);
+  else if(r.t==='weapon'){if(P.own.length<2)return false;const i=P.own.indexOf(r.id);if(i<0)return false;P.own.splice(i,1);delete P.ammo[r.id];if(P.w===r.id){P.w=null;equip(P.own[Math.min(i,P.own.length-1)])}checkSyn()}
+  else if(r.t==='active'){if(P.act!==r.id)return false;P.act=null;P.actC=0;checkSyn()}
+  else return false;
+  gain(p);return true;
+}
+function sellNav(d){const sl=shop.sell;if(sl.ask){sl.ask.yes=!sl.ask.yes;sfx('rtick');return}const n=sellList().length;sl.cur=(sl.cur+d+n)%n;sfx('rtick')}
+function sellOK(i){
+  const sl=shop.sell,list=sellList();
+  if(sl.ask){const r=sl.ask.r,yes=sl.ask.yes,p=sl.ask.p;sl.ask=null;
+    if(yes&&sellRow(r)){shop.msg='SOLD '+sellName(r)+' FOR '+p+' COINS';shop.mt=1.6;sfx('coin');sl.cur=Math.min(sl.cur,sellList().length-1)}else sfx('ui');return}
+  if(i!=null)sl.cur=i;
+  const r=list[sl.cur];
+  if(r.t==='back'){shop.sell=null;sfx('ui');return}
+  sl.ask={r,p:sellPrice(r),yes:false};sfx('ui');
+}
+const sellName=r=>r.t==='item'?ID[r.id].name:r.t==='weapon'?WD[r.id].name:AD[r.id].name;
 function openShop(){
   if(has('basket')&&P.hp<P.max){P.hp=P.max;say('PICNIC BASKET','FULL HEAL')}
   const odds=floorOdds(),w1=rollWeapon(odds),w2=rollWeapon(odds,[w1.id]),i1=rollItem(odds),i2=rollItem(odds,[i1.id]);
   const rows=[];
   for(const r of[w1,w2,i1,i2])if(r.type!=='heal')rows.push({t:r.type,id:r.id});
-  rows.push({t:'half'},{t:'full'},{t:'shield'},{t:'leave'});
+  rows.push({t:'half'},{t:'full'},{t:'shield'},{t:'sell'},{t:'leave'});
   shop={cur:0,msg:'',mt:0,rows};st='shop';sfx('chest');
 }
-const rowName=r=>r.t==='item'?ID[r.id].name:r.t==='weapon'?WD[r.id].name:r.t==='active'?AD[r.id].name:r.t==='heal'?'HEAL 1 HEART':r.t==='slot'?'EXTRA HEART SLOT':r.t==='ammo'?'AMMO REFILL':r.t==='half'?'HALF HEART':r.t==='full'?'FULL HEART':r.t==='shield'?'SHIELD':'LEAVE SHOP';
-const rowDesc=r=>r.t==='item'?ID[r.id].desc:r.t==='weapon'?WD[r.id].desc+' ('+WD[r.id].grp.toUpperCase()+')':r.t==='active'?AD[r.id].desc:r.t==='heal'?'RESTORE ONE HEART':r.t==='ammo'?'FILL EVERY ANIMAL TO FULL':r.t==='half'?'RESTORE HALF A HEART':r.t==='full'?'RESTORE ONE HEART - SAVES 2 COINS':r.t==='shield'?'BLOCKS THE NEXT HIT (MAX 3)':r.t==='slot'?'+1 MAX HEART (UP TO 6)':'ON TO STAGE '+(G.stage+1);
+const rowName=r=>r.t==='item'?ID[r.id].name:r.t==='weapon'?WD[r.id].name:r.t==='active'?AD[r.id].name:r.t==='heal'?'HEAL 1 HEART':r.t==='slot'?'EXTRA HEART SLOT':r.t==='ammo'?'AMMO REFILL':r.t==='half'?'HALF HEART':r.t==='full'?'FULL HEART':r.t==='shield'?'SHIELD':r.t==='sell'?'SELL YOUR STUFF':'LEAVE SHOP';
+const rowDesc=r=>r.t==='sell'?'SELL ITEMS OR ANIMALS FOR COINS':r.t==='item'?ID[r.id].desc:r.t==='weapon'?WD[r.id].desc+' ('+WD[r.id].grp.toUpperCase()+')':r.t==='active'?AD[r.id].desc:r.t==='heal'?'RESTORE ONE HEART':r.t==='ammo'?'FILL EVERY ANIMAL TO FULL':r.t==='half'?'RESTORE HALF A HEART':r.t==='full'?'RESTORE ONE HEART - SAVES 2 COINS':r.t==='shield'?'BLOCKS THE NEXT HIT (MAX 3)':r.t==='slot'?'+1 MAX HEART (UP TO 6)':'ON TO STAGE '+(G.stage+1);
 const rowRar=r=>r.t==='item'?ID[r.id].rar:r.t==='weapon'?WD[r.id].rar:r.t==='active'?AD[r.id].rar:-1;
 function shopBuy(i){
   if(i!=null)shop.cur=i;
   const row=shop.rows[shop.cur];
   if(row.t==='leave'){sfx('ui');shop=null;beginStage();return}
+  if(row.t==='sell'){shop.sell={cur:0,ask:null};sfx('ui');return}
   const msg=(m,s)=>{shop.msg=m;shop.mt=1.6;sfx(s)};
   if(row.sold)return msg('SOLD OUT','deny');
   if((row.t==='heal'||row.t==='half'||row.t==='full')&&P.hp>=P.max)return msg('ALREADY FULL','deny');
@@ -3257,7 +3319,7 @@ function beginStage(){
   G.acorn=0;G.hitStage=0;G.anyHit=0;G.stageFood=0;G.bclip=0;G.howls=0;
   if(has('max30102'))P.shield++; // a shield every stage
   G.glass={bites:0,broken:0};G.hermit=pick(WEAPONS.filter(w=>w.grp!=='odd'&&!w.start)).id;
-  chest=null;slot=null;shop=null;swap=null;spawnT=1.5;pk=[];cn=[];mines=[];snacks=[];puddles=[];dams=[];allies=[];P.inv=1;P.hug=null;st='play';
+  chest=null;slot=null;shop=null;swap=null;spawnT=1.5;pk=[];bul=bul.filter(b=>!b.bk);cn=[];mines=[];snacks=[];puddles=[];dams=[];allies=[];P.inv=1;P.hug=null;st='play';
   P.fol=[]; // whistle followers leave at the end of each stage
   if(owns('hermit'))say('HERMIT CRAB','NEW SHELL: '+WD[G.hermit].name,WD.hermit.col);
   saveRun('stage');
@@ -3314,7 +3376,7 @@ function updShots(dt){
       if(ok&&solid(e)){
         if(b.dot)e.dot.push({r:b.dot,t:3});
         if(b.freeze){e.stun=Math.max(e.stun,1);e.frozen=1}
-        if(b.knock&&!shelled(e)&&e.type!=='bear')e.x+=b.knock;
+        if(b.knock&&!shelled(e)&&e.type!=='bear'&&!e.d.boss)e.x+=b.knock; // bosses stand firm (a pushed-back boss walks home and never attacks)
       }
       if(ok&&b.coin&&rng()<b.coin)dropCoin(e.x,e.lane);
       if(ok)beanKid(b,e);
@@ -3374,7 +3436,7 @@ function upd(dt){
   // the animal friend attacks on its own
   const tw=real(P.w);if(tw.tick)tw.tick(dt);
   P.fire-=dt;
-  if(P.ammo.chameleon!=null&&finite('chameleon')&&P.ammo.chameleon>ammoMax('chameleon'))P.ammo.chameleon=ammoMax('chameleon');
+  for(const id in COPY)if(P.ammo[id]!=null&&finite(id)&&P.ammo[id]>ammoMax(id))P.ammo[id]=ammoMax(id); // a copier's magazine follows what it copies
   if(P.irishT>0){P.irishT-=dt;if(Math.random()<.3)pt.push({x:P.x+mr(0,8),y:P.y-mr(4,18),vx:mr(-10,10),vy:-20,l:.4,col:'#e8d8b0'})}
   giveAmmo(P.w);if(P.emptyOk&&hasShots(P.w))P.emptyOk=null; // refilled: the next empty clip auto-switches again
   // hold fire when there's nothing to feed (between stages, chests, before a wave, a boss hiding) so no ammo is wasted
@@ -3388,7 +3450,7 @@ function upd(dt){
     for(let i=1;i<o.length;i++){const id=o[(k+i)%o.length];if(hasShots(id)){equip(id);say(WD[P.w]&&WD[o[k]]&&WD[o[k]].coinAmmo?'OUT OF COINS':'OUT OF AMMO','SWITCHED TO '+WD[id].name,C.hp);break}}}
   }
   else if(P.fire<=0&&!P.hug){
-    P.fire=cdOf(P.w)*(P.rapid?.45:1)/(has('blanket')&&G.still>=3?1.3:1);
+    P.fire=cdOf(P.w)*(P.rapid?.45:1)/(has('blanket')&&G.still>=3?1.3:1)/(has('boba')?BOBA_SPD:1);
     if(finite(P.w))P.ammo[P.w]--;
     const sw=stats(P.w),payCoin=sw.coinAmmo;
     const k0=S;if(finite(P.w)&&sw.grp!=='melee')S*=AMMO_POW;
@@ -3480,7 +3542,7 @@ function upd(dt){
   for(const b of eb){
     if(b.dead)continue;
     if(has('bodyguard')&&ov(P.x+14,P.y-14,10,14,b.x,b.y,4,3)){b.dead=1;burst(b.x,b.y,'#4f9a5a',4);sfx('tink');continue}
-    if(ov(px,py,7,18,b.x,b.y,b.t5==='magmaball'?6:4,b.t5==='magmaball'?6:3)){b.dead=1;if(b.gust){if(pushLane(P.lane===4?-1:1))sfx('swoop')}else hurt(b.by)}
+    if(ov(px,py,7,18,b.x,b.y,b.t5==='magmaball'?6:4,b.t5==='magmaball'?6:3)){b.dead=1;if(guarded(b)){burst(b.x,b.y,'#4f9a5a',4);sfx('tink');continue}if(b.gust){if(pushLane(P.lane===4?-1:1))sfx('swoop')}else hurt(b.by)}
   }
   for(const h of hz)if(h.t>.3&&ov(px,py,7,18,h.x,h.y-12,14,12))hurt(h.by);
   for(const sl of slams)if(sl.on&&P.lane===sl.lane&&P.jt>=1&&P.x<296)hurt();
@@ -3652,6 +3714,8 @@ const SPR={
   blanket_icon:{p:{r:'#ff5a5a',d:'#b82834',w:'#ffffff',p:'#ffb4b8'},r:['................','................','..wwrrwwrrwwrr..','..wwrrwwrrwwrr..','..rrpprrpprrpp..','..rrpprrpprrpp..','..wwrrwwrrwwrr..','..wwrrwwrrwwrr..','..rrpprrpprrpp..','..rrpprrpprrpp..','..wwrrwwrrwwrr..','..wwrrwwrrwwrr..','..dddddddddddd..','..w.r.w.r.w.r...','................','................']},
   fork_icon:{p:{s:'#d0d8e8',d:'#6e7898',w:'#ffffff',c:'#c8b8ff'},r:['................','..c..ws..sw..c..','.c...ws..sw...c.','.c...ws..sw...c.','..c..ws..sw..c..','.....ws..sw.....','.....ws..sw.....','.....ws..sw.....','.....dssssd.....','......dssd......','.......ws.......','.......ws.......','.......ws.......','......dssd......','......dddd......','................']},
   metronome_icon:{p:{b:'#c88048',d:'#6e3e1c',l:'#f4d8b0',y:'#ffd84a',s:'#e8eef8'},r:['................','.......dd.......','......dbbd..y...','......dbbd.s....','.....dblbds.....','.....dblls......','....dblsllbd....','....dbbsllbd....','...dbbslllbbd...','...dbbssssbbd...','..dbbbbddbbbbd..','..dbbbbbbbbbbd..','..dbbbbbbbbbbd..','..dddddddddddd..','................','................']},
+  boba_icon:{p:{c:'#e8f4ff',l:'#ffd0e0',p:'#ff9ab8',d:'#3a2a3a',s:'#5ee6c8',w:'#ffffff'},r:['.........ss.....','........ss......','....cccssccc....','...cccssccccc...','...wlllsslllc...','...cllllllllc...','...cllpllpllc...','...clllpllllc...','....cllllllc....','....cldldldc....','....cddlddlc....','....cldddldc....','.....cddddc.....','.....cccccc.....','................','................']},
+  vinyl_icon:{p:{k:'#14111f',g:'#7a7498',r:'#ff4d6d',w:'#ffffff',y:'#ffd84a'},r:['................','.....kkkkkk.....','...kkggkkkkkk...','..kkgkkkkkkggk..','..kgkkkrrkkkkk..','.kkkkrrrrrkkkkk.','.kkkrrrkrrrkkkk.','.kkkrrkwkrrkkgk.','.kkkrrrkrrrkkgk.','.kkkkrrrrrkkkkk.','..kkkkkrrkkkkk..','..kgkkkkkkkkyk..','...kkggkkkyyk...','.....kkkkyy.y...','.........y......','................']},
   chime_icon:{p:{b:'#c88848',p:'#c8b8ff',y:'#ffd84a',w:'#ffffff',d:'#7868a8'},r:['.......yy.......','......y..y......','...bbbbbbbbbb...','...bbbbbbbbbb...','....w..w..w.w...','....p..p..p.p...','....p..p..p.p...','....d..p..p.p...','....d..p..p.d...','.......d..p.d...','.......d..p.....','.......w..d.....','.......y..d.....','......yyy.......','.......y........','................']},
   sheet_icon:{p:{p:'#f8f4e8',d:'#a898b8',k:'#2a2040',m:'#9868ff'},r:['................','...dddddddddd...','..dppppppppppd..','..dppmmmmmpppd..','..dppmpppmpppd..','..dppmpppmpppd..','..dppkpppkpppd..','..dpkkppkkpppd..','..dppppppppppd..','..dpddddddddpd..','..dppppppkpppd..','..dppppppkpppd..','..dppppkkppppd..','..dppppppppppd..','...dddddddddd...','................']},
   shoes_icon:{p:{b:'#7fd1ff',d:'#2b6eb8',w:'#ffffff',y:'#ffd84a',r:'#ff5a5a'},r:['................','................','................','....bbbb........','...bbbbb........','...bbbbbbw......','...bbbbbbww.....','..bbbbbbbbbbyy..','.bbbbwbbwbbbbbb.','.bbbbwbbwbbbbbb.','.dddddddddddddd.','.wwwwwwwwwwwwww.','..rrrrrrrrrrrr..','................','................','................']},
@@ -4175,7 +4239,8 @@ function drawFoe(e){
     case 'dragon':{const k=f||(e.ph===1&&Math.floor(e.wind*10)%2?'#ffd84a':e.d.col),fl=Math.floor(e.t*8)%2;box(x+12,fl?y-26:y-22,12,8,'#c03a2a');box(x+6,y-14,24,10,k);box(x-4,y-17,11,8,k);box(x-2,y-15,2,2,D);box(x+1,y-20,2,3,C.gold);box(x+30,y-11,8,3,k);box(x+36,y-13,3,3,k);if(e.cd<.3)box(x-8,y-14,4,3,'#ff8a3a');break}
   }
   if(e.fed)heart(x+R(e.w/2)-2,y-e.h-6,C.love);
-  else if((e.max>1||e.hp<e.max)&&!e.hidden&&!((e.type==='mole'||e.type==='dormouse')&&!e.up)&&!(e.type==='stickbug'&&!e.aim)&&!(e.type==='bogfroglet'&&e.submerged)&&!(e.type==='arcticfox'&&e.under)&&!(e.type==='polarbear'&&e.whiteout)&&!(e.type==='leviathan'&&e.surge)){box(x,y-e.h-4,e.w,2,D);box(x,y-e.h-4,R(e.w*Math.min(1,(e.max-e.hp)/e.max)),2,C.gold)}
+  else if((e.max>1||e.hp<e.max)&&!e.hidden&&!((e.type==='mole'||e.type==='dormouse')&&!e.up)&&!(e.type==='stickbug'&&!e.aim)&&!(e.type==='bogfroglet'&&e.submerged)&&!(e.type==='arcticfox'&&e.under)&&!(e.type==='polarbear'&&e.whiteout)&&!(e.type==='leviathan'&&e.surge)){const hy=e.type==='cinderbat'?y+2:y-e.h-4; // a cinder bat's bar sits under it, so it doesn't look like a shot on the platform above
+    box(x,hy,e.w,2,D);box(x,hy,R(e.w*Math.min(1,(e.max-e.hp)/e.max)),2,C.gold)}
   if(!e.fed&&e.sleep>0&&Math.floor(blink*3)%2)txt('z',x+e.w,y-e.h-10,'#d0b8ff');
   if(!e.fed&&e.dot.length)box(x+e.w-2,y-e.h-1,2,2,'#9be36b');
   c.globalAlpha=1;
@@ -4457,7 +4522,7 @@ function drawColl(){
     collIcon(x,y,d,T.k,known);
     txt(known?d.name:'???',x+28,y+1,known?(T.k==='i'?CATCOL[d.cat]:d.col):C.dim);
     txt(RNAME[d.rar],W-14,y+1,RCOL[d.rar],8,'right');
-    const sub=T.k==='w'?(d.start?'STARTER':d.grp==='odd'?'ODDBALL':d.grp.toUpperCase())+(d.id==='chameleon'?' - COPIES AMMO':d.coinAmmo?' - COSTS COINS':d.ammo?' - AMMO '+d.ammo:' - UNLIMITED'):T.k==='i'?CATN[d.cat]:(d.once?'ONE USE':'COOLDOWN '+d.charge+' S');
+    const sub=T.k==='w'?(d.start?'STARTER':d.grp==='odd'?'ODDBALL':d.grp.toUpperCase())+(COPY[d.id]?' - COPIES AMMO':d.coinAmmo?' - COSTS COINS':d.ammo?' - AMMO '+d.ammo:' - UNLIMITED'):T.k==='i'?CATN[d.cat]:(d.once?'ONE USE':'COOLDOWN '+d.charge+' S');
     txt(known?d.desc:'NOT FOUND YET',x+28,y+11,known?C.ink:C.dim);
     if(known)txt(sub,x+28,y+21,C.dim);
   });
@@ -4654,6 +4719,7 @@ function drawSlot(on){
 // BUY and LEAVE buttons along the bottom. LEAVE is the last row, drawn as the bottom-right button.
 const SHOP={x:W/2-140,w:280,rowY:52,rowH:14,arrX:W/2+146,upY:62,dnY:104,arrW:34,arrH:34,btnY:186,buyX:W/2+8,leaveX:W/2+72,btnW:58,btnH:16};
 function drawShop(){
+  if(shop.sell)return drawSell();
   const x=SHOP.x,on=Math.floor(blink*4)%2;
   panel(x,28,SHOP.w,182);
   txt('SHOP',W/2,34,C.gold,16,'center');
@@ -4679,8 +4745,37 @@ function drawShop(){
     for(let k=0;k<7;k++){const w=2+k*2,yy=up?y+10+k*2:y+22-k*2;box(SHOP.arrX+SHOP.arrW/2-w/2,yy,w,2,C.ink)}};
   arrow(SHOP.upY,true);arrow(SHOP.dnY,false);
 }
+// sell screen: same panel as the shop; a list of what you own with its price, then a YES / NO check
+const SELL_VIS=8,SELL_ASK={x:W/2-150,y:72,w:300,h:70,yesX:W/2-64,noX:W/2+8,by:120,bw:56,bh:14};
+function drawSell(){
+  const x=SHOP.x,sl=shop.sell,list=sellList();sl.cur=Math.min(sl.cur,list.length-1);
+  panel(x,28,SHOP.w,182);
+  txt('SELL',W/2,34,C.gold,16,'center');
+  coin(x+12,38);txt(''+P.coins,x+20,37,C.gold);
+  const top=clamp(sl.cur-SELL_VIS+2,0,Math.max(0,list.length-SELL_VIS));sl.top=top;
+  list.slice(top,top+SELL_VIS).forEach((r,j)=>{
+    const i=top+j,y=SHOP.rowY+j*SHOP.rowH,sel=i===sl.cur;
+    if(sel)box(x+6,y-3,268,13,C.sel);
+    if(r.t==='back'){txt('BACK TO THE SHOP',x+24,y,C.ink);return}
+    const rr=rowRar(r);if(rr>=0)box(x+12,y,6,6,RCOL[rr]);
+    txt(sellName(r)+(r.t==='weapon'?' (ANIMAL)':r.t==='active'?' (ACTIVE)':''),x+24,y,C.ink);
+    coin(x+238,y);txt('+'+sellPrice(r),x+270,y,C.gold,8,'right');
+  });
+  const r=list[sl.cur];
+  txt(shop.mt>0?shop.msg:r.t==='back'?'BACK TO THE SHOP':rowDesc(r),W/2,170,shop.mt>0?C.gold:C.ink,8,'center');
+  const btn=(bx,label,col)=>{box(bx,SHOP.btnY,SHOP.btnW,SHOP.btnH,C.dark);txt(label,bx+SHOP.btnW/2,SHOP.btnY+4,col,8,'center')};
+  btn(SHOP.buyX,'SELL',r.t==='back'?C.dim:C.gold);btn(SHOP.leaveX,'BACK',C.ink);
+  txt('W/S PICK',x+10,SHOP.btnY+1,C.dim);txt('ENTER SELL',x+10,SHOP.btnY+10,C.dim);
+  if(sl.ask){const a=SELL_ASK,k=sl.ask;
+    panel(a.x,a.y,a.w,a.h,C.hp);
+    txt('ARE YOU SURE YOU WANT TO SELL',W/2,a.y+8,C.ink,8,'center');
+    txt(sellName(k.r)+' FOR '+k.p+' GOLD?',W/2,a.y+22,C.gold,8,'center');
+    for(const [bx,lab,on] of [[a.yesX,'YES',k.yes],[a.noX,'NO',!k.yes]]){box(bx,a.by,a.bw,a.bh,on?C.sel:C.dark);if(on)box(bx,a.by+a.bh-1,a.bw,1,C.gold);txt(lab,bx+a.bw/2,a.by+4,on?C.gold:C.ink,8,'center')}
+  }
+}
 // ---------- replace screen: hands full (5 animals) or active slot taken ----------
-// options: each animal you hold (or your active item), then KEEP to skip the new one for coins
+// options: each animal you hold (or your active item), then SKIP: pass on the new one and sell it for coins
+const skipCoins=()=>sellPrice({t:swap.kind,id:swap.id});
 const swapOpts=()=>swap.kind==='weapon'?P.own.concat(['keep']):[P.act,'keep'];
 const swapDef=id=>swap.kind==='weapon'?WD[id]:AD[id];
 const SW_Y=50,SW_DX=42;
@@ -4700,7 +4795,9 @@ function drawSwap(){
   opts.forEach((id,i)=>{
     const x=R(swapTileX(i,n)),y=SW_Y,sel=i===swap.cur;
     box(x-15,y-1,30,30,sel?'#fff':C.dark);box(x-13,y+1,26,26,C.panel);
-    if(id==='keep'){coin(x-6,y+6);txt('+'+(wep?3:2),x+6,y+5,C.gold,8,'center');txt('KEEP',x,y+17,C.dim,8,'center')}
+    if(id==='keep'){ // the new one, faded, with a big red X: you're not taking it
+      c.globalAlpha=.45;box(x-10,y+4,20,20,nd.col);icon(swap.id,x-8,y+6);c.globalAlpha=1;
+      for(let k=0;k<11;k++){box(x-12+k*2,y+3+k*2,4,4,C.hp);box(x+8-k*2,y+3+k*2,4,4,C.hp)}}
     else{const d=swapDef(id),col=wep?d.col:d.col;box(x-10,y+4,20,20,col);
       if(icon(id,x-8,y+6)){box(x-13,y+1,7,9,C.dark);txt(wep?''+(i+1):'A',x-9,y+2,C.ink,8,'center')}else txt(wep?''+(i+1):'A',x,y+10,C.dark,8,'center')}
   });
@@ -4708,7 +4805,7 @@ function drawSwap(){
   const lines=id=>wep?weaponLines(id):activeLines(id);
   if(keep){
     drawCard(98,'SKIP',C.hp,nd,wep?nd.col:nd.col,lines(swap.id));
-    drawCard(146,'GET',C.gold,null,null,[['+'+(wep?3:2)+' COINS',C.gold],['KEEP EVERYTHING YOU HAVE']]);
+    drawCard(146,'GET',C.gold,null,null,[['+'+skipCoins()+' COINS',C.gold],['YOU KEEP WHAT YOU HAVE']]);
   }else{
     const od=swapDef(pick);
     drawCard(98,'OUT',C.hp,od,od.col,lines(pick));
@@ -5046,7 +5143,7 @@ function menuNav(d){
   else if(st==='pause')pauseMove(0,d);
   else if(st==='title'){setup.confirm=0;setup.row=(setup.row+d+7)%7;if(setup.row===6&&!loadRun())setup.col=1;sfx('rtick')}
   else if(st==='music'){MUS.pick=(MUS.pick+d+SONG_IDS.length)%SONG_IDS.length}
-  else if(st==='shop'){shop.cur=(shop.cur+d+shop.rows.length)%shop.rows.length;sfx('rtick')}
+  else if(st==='shop'){if(shop.sell)return sellNav(d);shop.cur=(shop.cur+d+shop.rows.length)%shop.rows.length;sfx('rtick')}
   else if(st==='swap'){const n=swapOpts().length;swap.cur=(swap.cur+d+n)%n;sfx('rtick')}
   else if(st==='wheel'){wheel.cur=(wheel.cur+d+P.own.length)%P.own.length;sfx('rtick')}
   else if(st==='slot'&&slot.res.length>1&&slot.t>=2.1){slot.sel=1-slot.sel;sfx('rtick')}
@@ -5074,11 +5171,11 @@ function menuOK(){
   else if(st==='over'||st==='ending'){if(!nameOpen)openBoard('end')}
   else if(st==='pause')pauseOK();
   else if(st==='slot')slotOK();
-  else if(st==='shop')shopBuy();
+  else if(st==='shop'){if(shop.sell)sellOK();else shopBuy()}
   else if(st==='wheel')wheelPick(wheel.cur);
   else if(st==='swap'){
     const opts=swapOpts(),pick=opts[swap.cur],ret=swap.ret,id=swap.id,kind=swap.kind;swap=null;
-    if(pick==='keep'){gain(kind==='weapon'?3:2);sfx('coin')}
+    if(pick==='keep'){gain(sellPrice({t:kind,id}));sfx('coin')}
     else if(kind==='active'){const old=P.act;setActive(id);if(old&&AD[old])say('SENT '+AD[old].name+' HOME','',AD[id].col);sfx('buy')}
     else{const i=P.own.indexOf(pick),old=pick;P.own[i]=id;giveAmmo(id);delete P.ammo[old];if(P.w===old)P.w=id;else equip(id);P.prevW=old;say('NEW FRIEND: '+WD[id].name,'SENT '+WD[old].name+' HOME',RCOL[WD[id].rar]);checkSyn();sfx('buy')}
     cont(ret);
@@ -5133,7 +5230,8 @@ addEventListener('keydown',e=>{
     return;
   }
   if(st==='lboard'){boardKey(k,lk);return}
-  if(st==='shop'&&k==='Escape'){shopBuy(shop.rows.length-1);return} // Esc leaves the shop
+  if(st==='shop'&&k==='Escape'){if(shop.sell){if(shop.sell.ask)shop.sell.ask=null;else shop.sell=null;sfx('ui')}else shopBuy(shop.rows.length-1);return} // Esc backs out of selling, else leaves the shop
+  if(st==='shop'&&shop.sell&&shop.sell.ask&&(lk==='a'||lk==='d'||k==='ArrowLeft'||k==='ArrowRight')){sellNav(1);return}
   if(st==='gear'){if(k==='Enter'||k===' '||k==='Escape'){st='play';sfx('ui')}return}
   if(st==='coll'){
     if(k==='Escape'||k==='Enter'||k===' '){st='title';sfx('ui')}
@@ -5196,6 +5294,15 @@ function tapMenu(gx,gy){
       else if(inb(CLOV.tx,CLOV.ty-2,CLOV.tw,CLOV.th+4))slotOK();
       else for(let i=0;i<slot.res.length;i++){const b=clovCard(i);if(inb(b.x,b.y,b.w,b.h)){if(slot.sel===i)slotOK(i);else{slot.sel=i;sfx('rtick')}}}
     }else slotOK()}
+  else if(st==='shop'&&shop.sell){
+    const inX=(a,w)=>gx>=a&&gx<=a+w,inY=(a,h)=>gy>=a&&gy<=a+h,sl=shop.sell,a=SELL_ASK;
+    if(sl.ask){if(inY(a.by-2,a.bh+4)&&inX(a.yesX,a.bw)){sl.ask.yes=true;sellOK()}else if(inY(a.by-2,a.bh+4)&&inX(a.noX,a.bw)){sl.ask.yes=false;sellOK()}}
+    else if(inX(SHOP.arrX,SHOP.arrW)&&inY(SHOP.upY,SHOP.arrH))sellNav(-1);
+    else if(inX(SHOP.arrX,SHOP.arrW)&&inY(SHOP.dnY,SHOP.arrH))sellNav(1);
+    else if(inY(SHOP.btnY-2,SHOP.btnH+4)&&inX(SHOP.buyX,SHOP.btnW)){if(sellList()[sl.cur].t!=='back')sellOK()}
+    else if(inY(SHOP.btnY-2,SHOP.btnH+4)&&inX(SHOP.leaveX,SHOP.btnW)){shop.sell=null;sfx('ui')}
+    else if(inX(SHOP.x+4,SHOP.w-8)){const j=Math.floor((gy-SHOP.rowY+3)/SHOP.rowH),i=(sl.top||0)+j,n=sellList().length;if(j>=0&&j<SELL_VIS&&i<n){if(i===sl.cur)sellOK(i);else{sl.cur=i;sfx('rtick')}}}
+  }
   else if(st==='shop'){
     // only the panel's own rows and buttons react; taps anywhere else do nothing
     const inX=(a,w)=>gx>=a&&gx<=a+w,inY=(a,h)=>gy>=a&&gy<=a+h;
@@ -5296,8 +5403,8 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&st==='play
 
 newSetup();reset();
 // test hook: the automated tests (tests/game.test.mjs) set __MANDA_TEST__ to drive the game without a screen
-if(globalThis.__MANDA_TEST__)globalThis.__MANDA__={get P(){return P},clearStage,MELEE_ANIM,HAMMER_KNOCK,QUEEN_BEE_VX,OCT,get swells(){return swells},WALK_MIN,groundSpd,GROUND_RAMP,get spd(){return spd},chimeStep,chimeNext,CHIME_STEP,CHIME_MAX,METRO_BEAT,METRO_WIN,onBeat,SPRING_HOP,get dams(){return dams},DAM_HP,DAM_FOOD,get eb(){return eb},BEAN_BOX,get bul(){return bul},shot,keys,endlessTier,endlessSp,say,SPR,SPR_ALIAS,iconOf,sprite,drawGirl,collIcon,drawSlotTok,get c(){return c},SFX_BASE,MUS_BASE,get mines(){return mines},get overTab(){return overTab},get overSel(){return overSel},OV_LIST_Y,OV_ROWH,hurt,overTap,OV_NEXT,OV_X,OV_W,OV_TAB_Y,get nameTap(){return nameTap},get nameOpen(){return nameOpen},get menu(){return menu},MENU_ROWS,get OPT(){return OPT},get holdFire(){return holdFire},layout,get G(){return G},get st(){return st},set st(v){st=v},get en(){return en},get chest(){return chest},get slot(){return slot},get shop(){return shop},get setup(){return setup},
-  MUS,SONG_IDS,WEAPONS,ITEMS,ACTIVES,addItem,addWeapon,applyRes,befriend,spawnBoss,get mroom(){return mroom},MUS_TABS,saveRun,loadRun,continueRun,setRaw:v=>localStorage.setItem('fl-run',v),get bul(){return bul},get pk(){return pk},get lbv(){return lbv},LB,lbRuns,localRuns,setName,get NAME(){return NAME},boardOf,openBoard,LB_CATS,ASC,AL,unlockAsc,ascOpen,rollItem,tapMenu,SHOP,setChest:c=>{chest=c},TIERS,RAR_POW,rollTier,rollWeapon,openShop,get cn(){return cn},get scents(){return scents},get lionW(){return lionW},get night(){return night},get coll(){return COLL},BOSS_ORDER,get dropped(){return dropped},hurt,equip,takePickup,finite,mk,feed,bearRage,BEAR_SPD,get snacks(){return snacks},CLOV,clovCard,openChest,chamTarget,finite,crownPals,shieldMax,ammoMax,clipEmpty,serpentBonus,dmgMul,goEndless,endBtns,get endSel(){return endSel},get SHIELD_MAX(){return shieldMax()},HEART_ROW,bossChest,get chestS(){return chest},beginStage,priceOf,devStage,neckOf,neckLane,NECK_MAX,spawn,FOES,BIOMES,octoUpd,polarUpd,BEAR,get pwaves(){return pwaves},get floes(){return floes},get bearRush(){return bearRush},get whiteout(){return whiteout},get inks(){return inks},get swells(){return swells},get surge(){return surge},get jetWarn(){return jetWarn},groundSpd,tierOf,foeSpdMul,foeHpAdd,spawnGap,hbox,HIT_H,straightShot,biomeOf,bioTier,rollBiomes,BIOME_BOSSES,devBiome,TH,lob,get lobs(){return lobs},get rwaves(){return rwaves},get caveIn(){return caveIn},get dev(){return dev},shopMul,setChestRaw:c=>{chest=c},get slotS(){return slot},get bfx(){return bfx},get abyss(){return abyss},updTier5,pushLane,abyssLights,T5,PHX,LEV,CHI,setBfx:v=>{bfx=v}};
+if(globalThis.__MANDA_TEST__)globalThis.__MANDA__={get P(){return P},clearStage,MELEE_ANIM,FIRST_DATE,SYNS,BOBA_SPD,vinylStep,VINYL_T,shopBuy,sellList,sellPrice,sellOK,sellNav,removeItem,get shop(){return shop},get swap(){return swap},HAMMER_KNOCK,QUEEN_BEE_VX,OCT,get swells(){return swells},WALK_MIN,groundSpd,GROUND_RAMP,get spd(){return spd},chimeStep,chimeNext,CHIME_STEP,CHIME_MAX,METRO_BEAT,METRO_WIN,onBeat,SPRING_HOP,get dams(){return dams},DAM_HP,DAM_FOOD,get eb(){return eb},BEAN_BOX,get bul(){return bul},shot,keys,endlessTier,endlessSp,say,SPR,SPR_ALIAS,iconOf,sprite,drawGirl,collIcon,drawSlotTok,get c(){return c},SFX_BASE,MUS_BASE,get mines(){return mines},get overTab(){return overTab},get overSel(){return overSel},OV_LIST_Y,OV_ROWH,hurt,overTap,OV_NEXT,OV_X,OV_W,OV_TAB_Y,get nameTap(){return nameTap},get nameOpen(){return nameOpen},get menu(){return menu},MENU_ROWS,get OPT(){return OPT},get holdFire(){return holdFire},layout,get G(){return G},get st(){return st},set st(v){st=v},get en(){return en},get chest(){return chest},get slot(){return slot},get shop(){return shop},get setup(){return setup},
+  MUS,SONG_IDS,WEAPONS,ITEMS,ACTIVES,addItem,addWeapon,applyRes,befriend,spawnBoss,get mroom(){return mroom},MUS_TABS,saveRun,loadRun,continueRun,setRaw:v=>localStorage.setItem('fl-run',v),get bul(){return bul},get pk(){return pk},get lbv(){return lbv},LB,lbRuns,localRuns,setName,get NAME(){return NAME},boardOf,openBoard,LB_CATS,ASC,AL,unlockAsc,ascOpen,rollItem,tapMenu,SHOP,setChest:c=>{chest=c},TIERS,RAR_POW,rollTier,rollWeapon,openShop,get cn(){return cn},get scents(){return scents},get lionW(){return lionW},get night(){return night},get coll(){return COLL},BOSS_ORDER,get dropped(){return dropped},hurt,equip,takePickup,finite,mk,feed,bearRage,BEAR_SPD,get snacks(){return snacks},CLOV,clovCard,openChest,chamTarget,finite,crownPals,shieldMax,ammoMax,clipEmpty,serpentBonus,dmgMul,goEndless,endBtns,get endSel(){return endSel},get SHIELD_MAX(){return shieldMax()},HEART_ROW,bossChest,get chestS(){return chest},beginStage,priceOf,devStage,neckOf,neckLane,NECK_MAX,spawn,FOES,BIOMES,octoUpd,polarUpd,BEAR,get pwaves(){return pwaves},get floes(){return floes},get bearRush(){return bearRush},get whiteout(){return whiteout},get inks(){return inks},get swells(){return swells},get surge(){return surge},get jetWarn(){return jetWarn},groundSpd,tierOf,foeSpdMul,foeHpAdd,spawnGap,hbox,HIT_H,straightShot,biomeOf,bioTier,rollBiomes,BIOME_BOSSES,devBiome,TH,lob,get lobs(){return lobs},get rwaves(){return rwaves},get caveIn(){return caveIn},get dev(){return dev},shopMul,setChestRaw:c=>{chest=c},get slotS(){return slot},migClassic,setLS:(k,v)=>localStorage.setItem(k,v),copyTarget,get bfx(){return bfx},get abyss(){return abyss},updTier5,pushLane,abyssLights,T5,PHX,LEV,CHI,setBfx:v=>{bfx=v}};
 document.fonts?.load('8px "Press Start 2P"');
 const hot=window.claude?.hot;
 hot?.snapshot?.(()=>({best,vol:VOL}));

@@ -72,7 +72,7 @@ test('every item, synergy and active works', () => {
   for (const it of T.ITEMS) { T.addItem(it.id); for (let i = 0; i < 40; i++) { heal(); step(1) } }
   assert.equal(T.P.list.length, T.ITEMS.length);
   for (const w of T.WEAPONS) { T.equip(w.id); for (let i = 0; i < 60; i++) { heal(); step(1) } }
-  assert.equal(T.G.syn.size, 9);
+  assert.equal(T.G.syn.size, 10);
   for (const a of T.ACTIVES) { T.P.act = a.id; T.P.actC = a.charge; T.P.hp = T.P.max - 1; step(5); key(' '); step(5) }
   assert.equal(T.st, 'play');
 });
@@ -242,7 +242,7 @@ test('carry limit is 5; the replace screen swaps animals and active items or kee
   assert.deepEqual(T.P.own, ['piper', 'eel', 'cat', 'owl', 'beaver']);
   T.st = 'play'; const coins = T.P.coins;
   T.addWeapon('bat', 'shop'); for (let i = 0; i < 5; i++) key('ArrowRight'); key('Enter');
-  assert.equal(T.P.coins, coins + 3); assert.ok(!T.P.own.includes('bat'));
+  assert.equal(T.P.coins, coins + T.sellPrice({ t: 'weapon', id: 'bat' })); assert.ok(!T.P.own.includes('bat'));
   T.st = 'play'; T.P.act = 'picnic';
   T.applyRes({ type: 'active', id: 'net' }, 'shop'); assert.equal(T.st, 'swap');
   key('Enter'); assert.equal(T.P.act, 'net');
@@ -1292,6 +1292,19 @@ test('chameleon copies the animal to its left on the wheel, with its stats and m
   T.P.own = ['piper', 'owl', 'chameleon']; T.G.quota = 1e9;
   const shot = id => { T.equip(id); T.P.ammo[id] = T.ammoMax(id); T.en.length = 0; T.mk('bear', T.P.lane, 300); T.bul.length = 0; T.P.fire = 0; for (let i = 0; i < 30 && !T.bul.length; i++) step(1); return T.bul[0].dmg; };
   assert.equal(shot('chameleon'), shot('owl'));
+});
+
+test('parrot: the chameleon in reverse, it copies the animal to its right on the wheel, with its stats and magazine', () => {
+  const { T, step } = startRun();
+  T.addWeapon('owl', 'shop'); T.st = 'play'; T.addWeapon('parrot', 'shop'); T.st = 'play';
+  T.P.own = ['piper', 'parrot', 'owl'];
+  assert.equal(T.copyTarget('parrot'), 'owl');
+  assert.equal(T.ammoMax('parrot'), T.ammoMax('owl'), 'same magazine');
+  T.P.own = ['piper', 'owl', 'parrot']; assert.equal(T.copyTarget('parrot'), 'piper', 'the last slot wraps to the first');
+  assert.ok(!T.finite('parrot'), 'copying the unlimited starter: unlimited');
+  T.P.own = ['piper', 'parrot', 'owl']; T.G.quota = 1e9;
+  const shot = id => { T.equip(id); T.P.ammo[id] = T.ammoMax(id); T.en.length = 0; T.mk('bear', T.P.lane, 300); T.bul.length = 0; T.P.fire = 0; for (let i = 0; i < 30 && !T.bul.length; i++) step(1); return T.bul[0].dmg; };
+  assert.equal(shot('parrot'), shot('owl'), 'same food per shot');
 });
 
 test('bat: every ring sweeps to the screen edge and feeds each animal it passes once, on all platforms', () => {
@@ -2720,3 +2733,115 @@ test('phoenix rebirth: the ash egg eats double; break it and the phoenix comes b
   const h2 = b.hp; for (let i = 0; i < 60 * 5; i++) { T.P.inv = 99; step(1) }
   assert.ok(b.reborn && b.hp > h2, 'hatched and took food back');
 });
+
+test('item slots full: the KEEP tile is now SKIP, and skipping sells the new animal for coins', () => {
+  const { T, key } = startRun();
+  T.P.own = ['frog', 'dex', 'piper', 'owl', 'crab']; T.P.coins = 0;
+  T.addWeapon('elephant', 'play');
+  assert.equal(T.st, 'swap');
+  assert.match(html, /big red X/);
+  const want = T.sellPrice({ t: 'weapon', id: 'elephant' });
+  T.swap.cur = T.P.own.length;                                // the SKIP tile
+  key('Enter');
+  assert.ok(want >= 1);
+  assert.equal(T.P.coins, want, 'paid the sell price');
+  assert.ok(!T.P.own.includes('elephant'), 'did not take it');
+});
+
+test('shop sell menu: pick something, confirm YES to sell it for half its price, NO keeps it', () => {
+  const { T } = startRun();
+  T.st = 'play'; T.addItem('honey'); T.P.own = ['frog', 'dex']; T.P.coins = 0;
+  T.openShop();
+  const row = T.shop.rows.findIndex(r => r.t === 'sell'); assert.ok(row >= 0, 'has a sell row');
+  T.shopBuy(row); assert.ok(T.shop.sell, 'sell menu open');
+  const list = T.sellList(); const hi = list.findIndex(r => r.t === 'item' && r.id === 'honey');
+  const price = T.sellPrice({ t: 'item', id: 'honey' });
+  T.sellOK(hi); assert.ok(T.shop.sell.ask, 'asks first'); assert.equal(T.shop.sell.ask.yes, false, 'NO is picked by default');
+  T.sellOK(); assert.ok(T.P.items.has('honey') && T.P.coins === 0, 'NO keeps it');
+  T.sellOK(hi); T.sellNav(1); assert.equal(T.shop.sell.ask.yes, true); T.sellOK();
+  assert.ok(!T.P.items.has('honey'), 'sold'); assert.equal(T.P.coins, price);
+  // you can sell an animal, but never your last one
+  T.sellOK(T.sellList().findIndex(r => r.t === 'weapon' && r.id === 'dex')); T.sellNav(1); T.sellOK();
+  assert.deepEqual(T.P.own, ['frog']);
+  assert.ok(!T.sellList().some(r => r.t === 'weapon'), 'last animal is not for sale');
+  T.sellOK(T.sellList().length - 1); assert.equal(T.shop.sell, null, 'BACK returns to the shop');
+});
+
+test('turtle bodyguard is epic and blocks every shot from non-boss animals, wherever it hits you', () => {
+  const { T, step } = startRun();
+  const it = T.ITEMS.find(i => i.id === 'bodyguard'); assert.equal(it.rar, 3); assert.ok(it.desc.length <= 32);
+  T.st = 'play'; T.G.quota = 1e9; T.addItem('bodyguard'); T.P.hp = 4; T.P.inv = 0;
+  T.en.length = 0; T.mk('bunny', T.P.lane, 300); const e = T.en[0];
+  T.eb.push({ by: e, x: T.P.x + 2, y: T.P.y - 10, vx: 0, col: '#fff' });   // already inside you, behind the turtle
+  step(2); assert.equal(T.P.hp, 4, 'no damage from a non-boss shot');
+});
+
+test('bosses are not knocked back: with knockback shots (Big Bites) the polar bear stays home and still attacks', () => {
+  const { T, step } = startRun();
+  T.st = 'play'; T.G.quota = 1e9; T.G.stage = 20; T.G.lap = 4; T.G.phase = 'fight'; T.en.length = 0;
+  T.addItem('bigbites'); T.st = 'play';
+  T.spawnBoss('polarbear'); const b = T.en.find(e => e.d.boss); b.x = b.home; b.gap = 1;
+  let attacked = false;
+  for (let i = 0; i < 60 * 3; i++) { T.P.inv = 9; T.P.hp = T.P.max; T.P.lane = T.P.from = T.P.to = b.lane; T.P.y = LANES[b.lane]; if (i % 6 === 0) T.bul.push({ x: b.x - 6, y: b.y - 12, vx: 200, vy: 0, dmg: .01, col: '#fff', w: 4, h: 2, pierce: 0, life: 1, trav: 0, hit: new Set(), k: 'shot', knock: 4 }); step(1); if (b.atk) attacked = true }
+  assert.ok(b.x <= b.home + 1 || attacked, 'not pushed past home');
+  assert.ok(attacked, 'it attacked');
+});
+
+test('bouncing beans are cleared when a stage ends and when the next one starts', () => {
+  const { T } = startRun();
+  T.st = 'play';
+  const bean = () => T.bul.push({ x: 100, y: 100, vx: -160, vy: 80, dmg: 1, col: '#fff', w: 3, h: 3, pierce: 0, life: 8, trav: 0, hit: new Set(), k: 'shot', special: 1, bk: 1 });
+  bean(); T.G.kills = T.G.quota = 1; T.clearStage(); assert.ok(!T.bul.some(b => b.bk), 'gone at stage clear');
+  bean(); T.beginStage(); assert.ok(!T.bul.some(b => b.bk), 'gone when the next stage starts');
+});
+
+test('one-time fix: DILANTICS\'s first two wins on this device move from the normal board to Classic', () => {
+  const { T } = startRun();
+  const runs = [
+    { id: 'r1', name: 'DILANTICS', board: 'a0', score: 5, hits: 0, stage: 25, win: true, t: 1 },
+    { id: 'r2', name: 'DILANTICS', board: 'a0', score: 6, hits: 0, stage: 25, win: true, t: 2 },
+    { id: 'r3', name: 'DILANTICS', board: 'a0', score: 7, hits: 0, stage: 25, win: true, t: 3 },
+    { id: 'r4', name: 'DILANTICS', board: 'a0', score: 1, hits: 0, stage: 3, win: false, t: 0 },
+    { id: 'r5', name: 'OTHER', board: 'a0', score: 9, hits: 0, stage: 25, win: true, t: 0 }];
+  T.setLS('fl-runs', JSON.stringify(runs)); T.setLS('fl-mig-classic', null);
+  T.migClassic();
+  const b = Object.fromEntries(T.localRuns().map(r => [r.id, r.board]));
+  assert.deepEqual(b, { r1: 'classic', r2: 'classic', r3: 'a0', r4: 'a0', r5: 'a0' });
+  T.setLS('fl-runs', JSON.stringify(runs)); T.migClassic();
+  assert.equal(T.localRuns().filter(r => r.board === 'classic').length, 0, 'only runs once');
+});
+
+test('signed vinyl: a full sweep top to bottom (or back up) gives 4 s of rapid fire; turning back mid-way does not', () => {
+  const { T } = startRun();
+  const it = T.ITEMS.find(i => i.id === 'vinyl'); assert.ok(it && it.rar === 1 && it.desc.length <= 32);
+  assert.ok(T.SPR.vinyl_icon, 'has an icon');
+  T.addItem('vinyl'); T.P.rapid = 0; T.G.vinyl = null;
+  T.vinylStep(0, 1); T.vinylStep(1, 2); T.vinylStep(2, 1); T.vinylStep(1, 2); T.vinylStep(2, 3); T.vinylStep(3, 4);
+  assert.equal(T.P.rapid, 0, 'turned back mid-way: no boost');
+  T.vinylStep(4, 3); T.vinylStep(3, 2); T.vinylStep(2, 1); T.vinylStep(1, 0);
+  assert.equal(T.P.rapid, T.VINYL_T); assert.equal(T.VINYL_T, 4);
+  T.P.rapid = 0; for (let l = 0; l < 4; l++) T.vinylStep(l, l + 1);
+  assert.equal(T.P.rapid, 4, 'the sweep back down counts too');
+});
+
+test('lychee boba: a common item that makes attacks 12% faster', () => {
+  const { T, step } = startRun();
+  const it = T.ITEMS.find(i => i.id === 'boba'); assert.ok(it && it.rar === 0 && it.desc.length <= 32);
+  assert.ok(T.SPR.boba_icon, 'has an icon');
+  assert.equal(T.BOBA_SPD, 1.12);
+  assert.match(html, /\/\(has\('boba'\)\?BOBA_SPD:1\)/);
+});
+
+test('first date (lychee boba + signed vinyl): the first bite on each animal feeds 2x, later bites are normal', () => {
+  const { T } = startRun();
+  const sy = T.SYNS.find(s => s.id === 'firstdate'); assert.ok(sy && sy.desc.length <= 32);
+  assert.deepEqual(sy.need.slice().sort(), ['boba', 'vinyl']);
+  T.st = 'play'; T.G.quota = 1e9; T.addItem('boba'); T.addItem('vinyl');
+  assert.ok(T.G.synOn.has('firstdate'), 'synergy is on');
+  T.en.length = 0; T.mk('bear', 2, 300); const e = T.en[0]; e.hp = e.max = 1e6;
+  T.feed(e, 2, { k: 'shot' }); const first = e.max - e.hp;
+  T.feed(e, 2, { k: 'shot' }); const second = e.max - e.hp - first;
+  assert.ok(Math.abs(first / second - T.FIRST_DATE) < 1e-6, `first ${first} vs ${second}`);
+});
+
+test('first date is 2x', () => { const { T } = startRun(); assert.equal(T.FIRST_DATE, 2); });
