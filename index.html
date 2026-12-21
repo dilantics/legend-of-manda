@@ -250,7 +250,10 @@ let lionW=[],scents=[],night=0,sleighs=[];
 let dams=[],slams=[],P,G,bul,eb,en,pt,pk,hz,cn,mines,snacks,puddles,allies,fx,chest,slot,shop,swap,bag,setup,pausePage=0;
 try{best=+localStorage.getItem('fl-best')||0}catch(e){}
 const saveBest=()=>{try{localStorage.setItem('fl-best',best)}catch(e){}};
-const TH=()=>(!G.rush&&biomeOf(G.stage))||STAGES[(G.stage-1)%STAGES.length];
+// stages 1-5 are one fixed biome, CITY PLAINS, on the green city look (Roger 2026-12-21); its music still changes each stage.
+// Classic and boss rush keep the old 8-palette rotation.
+const CITY_PLAINS={...STAGES[1],name:'CITY PLAINS'};
+const TH=()=>(!G.rush&&biomeOf(G.stage))||(!G.rush&&!G.classic&&G.stage<=5?{...CITY_PLAINS,song:STAGES[(G.stage-1)%STAGES.length].song}:STAGES[(G.stage-1)%STAGES.length]);
 
 // ---------- sound: synthesized with Web Audio ----------
 let AC=null,master=null,noiseBuf=null,muted=false;
@@ -649,7 +652,9 @@ function musicTick(){
 let S=1; // damage scale while one animal borrows another's attack
 const has=id=>P.items.has(id);
 const owns=id=>P.own.includes(id);
-const CAT_COCOON=20,CAT_FLY=40;
+const CAT_COCOON=20,CAT_FLY=34; // butterfly at 34 friends (was 40)
+const COCOON_HIT={reach:16,h:10,dmg:1.5,style:'headbutt',dur:.16,col:'#c8b080'},CAT_WING=.45; // cocoon: a short, so-so bump; butterfly wing shots .45 (was .55)
+const cocoon=()=>P.w==='caterpillar'&&G.catN>=CAT_COCOON&&G.catN<CAT_FLY;
 // beaver log dam: every 2 s, thrown 90% of the way across the screen, 10 ammo, 10 health. Animals stuck on it hit it for 1 when they run into it and every 1 s after;
 // spit that hits it is blocked for 1. Each point it loses feeds DAM_FOOD (x2 ranged ammo power) split between the animals at it,
 // so a dam is worth the same food whoever breaks it: a lone animal is held 10 s, a crowd breaks through fast
@@ -929,10 +934,10 @@ const WEAPONS=[
     fx.push({k:'crow',t:.4});
     for(const e of en)if(solid(e)&&e.x<W&&e.x+e.w>0){feed(e,ROOSTER_FOOD*S,{k:'shot',col:this.col});e.crowT=ROOSTER_SLOW}}},
   {id:'songbird',name:'SONGBIRD',grp:'odd',rar:2,col:'#ffe0f0',cd:.3,snd:'note',desc:'LANDINGS CHARGE NOTES',fire(){shot({dmg:.5+G.song,col:G.song?C.gold:this.col,w:G.song?5:4,h:G.song?3:2});G.song=0}},
-  {id:'caterpillar',name:'CATERPILLAR',grp:'odd',rar:3,col:'#9ad84a',cd:()=>G.catN>=CAT_FLY?.4:G.catN>=CAT_COCOON?.4:.35,snd:'chirp',desc:'EVOLVES AS YOU FEED',fire(){
-    // caterpillar (0-19 friends) is weak on purpose, cocoon (20-39) a bit better, butterfly (40+) is the payoff
-    if(G.catN<CAT_COCOON)shot({dmg:.2,vx:150,col:this.col});else if(G.catN<CAT_FLY)shot({dmg:.35,col:'#c8b080'});
-    else for(const a of[-.2,0,.2])shot({dmg:.55,vy:a*200,home:1,vx:220,w:3,h:3,col:'#ff9af0'})}},
+  {id:'caterpillar',name:'CATERPILLAR',grp:'odd',rar:3,col:'#9ad84a',cd:()=>G.catN>=CAT_FLY?.4:G.catN>=CAT_COCOON?.45:.35,snd:'chirp',desc:'EVOLVES AS YOU FEED',fire(){
+    // caterpillar (0-19 friends) is weak on purpose, cocoon (20-33) bumps up close (melee, no ammo), butterfly (34+) is the payoff
+    if(G.catN<CAT_COCOON)shot({dmg:.2,vx:150,col:this.col});else if(G.catN<CAT_FLY)melee(COCOON_HIT);
+    else for(const a of[-.2,0,.2])shot({dmg:CAT_WING,vy:a*200,home:1,vx:220,w:3,h:3,col:'#ff9af0'})}},
   {id:'glassfrog',name:'GLASS FROG',grp:'odd',rar:3,col:'#c8fff0',cd:.45,snd:'thwip',desc:'HUGE TONGUE - SHATTERS',fire(){melee({reach:36,h:6,dmg:G.glass.broken?.5:10,style:'stab',fx:G.glass.broken?'#888':'#ff7fa8',dx:13})}},
   {id:'axolotl',name:'AXOLOTL',grp:'odd',rar:2,col:'#ffa8c8',cd:.3,snd:'bloop',desc:'MORE SHOTS WHEN HURT',fire(){const n=1+Math.ceil((P.max-P.hp)/2);for(let i=0;i<n;i++)shot({dmg:.5,vy:(i-(n-1)/2)*60,col:this.col})}},
   {id:'chameleon',name:'CHAMELEON',grp:'odd',rar:3,col:'#6ad86a',dele:()=>chamTarget(),scale:1,desc:'COPIES THE ANIMAL TO ITS LEFT'},
@@ -1360,7 +1365,7 @@ const ENDLESS_HP=1.5,ENDLESS_SP=1.15;
 // difficulty steps by set of 5 (one biome each), not by stage: tierOf = 0 for stages 1-5 ... 4 for 21-25; endless (26+) adds per stage again
 const tierOf=s=>Math.min(4,Math.floor((s-1)/5)),pastTier=s=>Math.max(0,s-25);
 const CL=()=>!!(G&&G.classic); // classic mode: the game as it was before biomes, every stage a bit harder and faster
-const foeSpdMul=s=>CL()?1+(s-1)*.07:1+.11*tierOf(s)+.07*pastTier(s); // 1, 1.11 ... 1.44 by stage 25 (was +8% a set; classic is 1 + 7% every stage)
+const foeSpdMul=s=>CL()?1+(s-1)*.07:1+.14*tierOf(s)+.07*pastTier(s); // 1, 1.14 ... 1.56 by stage 25 (was +11% a set; classic is 1 + 7% every stage)
 // friends needed per stage: +6 a stage through stage 5, +5 a stage for 6-20, +3.5 a stage for 21-25, then +5 in endless.
 // (was +6 every stage: 156 by stage 25). Classic keeps the old +6.
 // ammo and shield drops keep their old rates in sets 1-2 and get cut from set 3 on (Roger: early is right, late is too plentiful)
@@ -1373,7 +1378,7 @@ const foeHpAdd=s=>CL()?Math.floor((s-1)/3):tierOf(s)+Math.floor(pastTier(s)/3); 
 const spawnGap=s=>CL()?Math.max(.32,1.25-(s-1)*.1):Math.max(.32,1.25-.165*tierOf(s)-.03*((s-1)%5)-.1*pastTier(s)); // seconds between arrivals at the stage start (-0.165 s a set, was -0.15)
 // kept below the walkers' own speeds (was 45 +8 a tier, +6 a stage in endless) so animals never look like they walk backwards
 const GROUND_RAMP=4;
-const groundSpd=s=>CL()?26+(s-1)*2.5:26+3*tierOf(s)+2*pastTier(s);
+const groundSpd=s=>CL()?26+(s-1)*2.5:26+4*tierOf(s)+2*pastTier(s); // +4 a set (was +3)
 const endlessTier=()=>G&&G.endless?Math.max(0,Math.floor((G.stage-26)/5)+1):0;
 const endlessHp=()=>Math.pow(ENDLESS_HP,endlessTier()),endlessSp=()=>Math.pow(ENDLESS_SP,endlessTier());
 function mk(type,lane,x){
@@ -2535,26 +2540,26 @@ function updTier5(dt){
   const bn=bioName(),play=st==='play',boss=en.some(e=>e.d.boss&&!e.fed);
   abyss+=((bn==='ABYSSAL TRENCH'&&play?1:0)-abyss)*Math.min(1,dt*2);
   if(squall>0&&!en.some(e=>e.type==='ironram'&&!e.fed&&e.atk&&e.atk.id==='r1'))squall=Math.max(0,squall-dt*2);
-  // biome hazards from the biome's 2nd stage on, not during the boss fight (it brings its own)
+  // biome hazards from the biome's 1st stage on (Roger 2026-12-21), not during the boss fight (it brings its own)
   const s=G.stage;
-  if(play&&G.phase!=='boss'&&!boss&&s>=22&&s<=24){
+  if(play&&G.phase!=='boss'&&!boss&&s>=21&&s<=24){
     if(bn==='VOLCANIC CALDERA'&&(t5.vent-=dt)<=0){t5.vent=T5.ventGap;const a=Math.floor(rng()*5),b=(a+1+Math.floor(rng()*4))%5; // two platforms burn at once (Roger)
       for(const l of[a,b])bfx.push({k:'burn',lane:l,t:0,warn:T5.ventWarn,on:T5.ventOn,vent:1});sfx('windup')}
   }
-  // SKYWARD CITADEL (stage 2-4, Roger 2026-12-21): a TWISTER rides the right edge, stepping platform 1>5>1 every 3 s.
+  // SKYWARD CITADEL (stages 1-4, Roger 2026-12-21): a TWISTER rides the right edge, stepping platform 1>5>1 every 3 s.
   //   On its platform the wind drags Manda right, toward the enemies; reaching the funnel hurts. Replaced the gusts (the chimera keeps them).
-  if(play&&G.phase!=='boss'&&!boss&&s>=22&&s<=24&&bn==='SKYWARD CITADEL'){
+  if(play&&G.phase!=='boss'&&!boss&&s>=21&&s<=24&&bn==='SKYWARD CITADEL'){
     if(!twister)twister={lane:0,dir:1,t:0};const w=twister;w.t+=dt;
     if(w.t>=T5.twStep){w.t=0;if(w.lane+w.dir<0||w.lane+w.dir>4)w.dir*=-1;w.lane+=w.dir;sfx('swoop')}
     if(P.lane===w.lane&&P.jt>=1&&!P.hug){P.x=clampX(P.x+T5.twPull*dt);if(P.x>=W-70)hurt('TWISTER')}
   }else twister=null;
-  // POLAR SHELF (stage 2-4, Roger 2026-12-21): a glacier spike juts up out of the ice and sinks back - tier 4's one light hazard
-  if(play&&G.phase!=='boss'&&!boss&&s>=17&&s<=19&&bn==='POLAR SHELF'&&(t5.spike-=dt)<=0){t5.spike=T5.spikeGap;
+  // POLAR SHELF (stages 1-4, Roger 2026-12-21): a glacier spike juts up out of the ice and sinks back - tier 4's one light hazard
+  if(play&&G.phase!=='boss'&&!boss&&s>=16&&s<=19&&bn==='POLAR SHELF'&&(t5.spike-=dt)<=0){t5.spike=T5.spikeGap;
     const aim=rng()<T5.spikeAim;bfx.push({k:'icespike',lane:aim?P.lane:Math.floor(rng()*5),x:aim?clamp(P.x+4,12,W-12):rnd(30,W-30),t:0,warn:T5.spikeWarn,on:T5.spikeOn});sfx('tink')}
-  // MOUNTAIN PEAK (stage 2-4): falling rocks with a shadow warning. IRON BADLANDS (stage 2-4): iron spikes jut up (an enemy you feed to break)
-  if(play&&G.phase!=='boss'&&!boss&&s>=17&&s<=19&&bn==='MOUNTAIN PEAK'&&(t5.rock-=dt)<=0){t5.rock=T4.rockGap;
+  // MOUNTAIN PEAK (stages 1-4): falling rocks with a shadow warning. IRON BADLANDS (stages 1-4): iron spikes jut up (an enemy you feed to break)
+  if(play&&G.phase!=='boss'&&!boss&&s>=16&&s<=19&&bn==='MOUNTAIN PEAK'&&(t5.rock-=dt)<=0){t5.rock=T4.rockGap;
     const aim=rng()<T4.rockAim;bfx.push({k:'rock',lane:aim?P.lane:Math.floor(rng()*5),x:aim?clamp(P.x+4,12,W-12):rnd(30,W-30),t:0,warn:T4.rockWarn});sfx('hiss')}
-  if(play&&G.phase!=='boss'&&!boss&&s>=17&&s<=19&&bn==='IRON BADLANDS'&&(t5.ispike-=dt)<=0){t5.ispike=T4.spikeGap;
+  if(play&&G.phase!=='boss'&&!boss&&s>=16&&s<=19&&bn==='IRON BADLANDS'&&(t5.ispike-=dt)<=0){t5.ispike=T4.spikeGap;
     if(en.filter(e=>e.type==='ironspike'&&!e.fed).length<2){const l=Math.floor(rng()*5);mk('ironspike',l,W-6);burst(W-2,L[l]-3,'#9c887e',8);sfx('thud')}}
   for(const f of bfx){f.t+=dt;
     if(f.k==='icespike'){if(f.t>=f.warn&&f.t<f.warn+f.on&&onLane(f.lane,f.x,8))hurt('GLACIER SPIKE')}
@@ -2994,7 +2999,7 @@ function drawTier5Fx(){
     else if(f.k==='bolt'){if(f.t<f.warn){if(on)drawSkyFX({kind:'boltwarn',t},R(f.x),L[f.lane]);c.globalAlpha=.3*on;box(R(f.x)-6,22,12,L[f.lane]-22,'#ffd84a');c.globalAlpha=1}else drawSkyFX({kind:'bolt',t},R(f.x),L[f.lane])}
     else if(f.k==='gust'){if(f.t<f.warn+.4)for(let i=0;i<5;i++)drawSkyFX({kind:'gustarrow',t,dir:f.dir},40+i*70+R((f.t*120)%30),R(P.y-9+(f.dir<0?-6:6)))}
     else if(f.k==='icespike'){const x=R(f.x),y=L[f.lane];
-      if(f.t<f.warn){box(x-9,y-2,18,2,on?'#ffffff':'#7fd4ff');box(x-6,y-5,2,3,'#ffffff');box(x+4,y-4,2,2,'#ffffff');box(x-1,y-6,2,4,on?'#7fd4ff':'#ffffff')}
+      if(f.t<f.warn){c.globalAlpha=on?.55:.25;box(x-7,y-30,14,28,'#bfe8ff');c.globalAlpha=1;box(x-9,y-2,18,2,on?'#ffffff':'#7fd4ff');box(x-6,y-5,2,3,'#ffffff');box(x+4,y-4,2,2,'#ffffff');box(x-1,y-6,2,4,on?'#7fd4ff':'#ffffff')}
       else{const u=f.t-f.warn,k=u<.12?u/.12:u<f.on?1:Math.max(0,1-(u-f.on)/.3),h=R(26*k);
         if(h>2){box(x-7,y-R(h*.55),14,R(h*.55),'#0a1420');box(x-5,y-R(h*.85),10,R(h*.3),'#0a1420');box(x-2,y-h,4,R(h*.15)+1,'#0a1420');
           box(x-6,y-R(h*.55)+1,12,R(h*.55)-1,'#bfe8ff');box(x-4,y-R(h*.85)+1,8,R(h*.3),'#e6f7ff');box(x-1,y-h+1,2,R(h*.15),'#ffffff');box(x-4,y-R(h*.55)+2,2,R(h*.55)-2,'#ffffff');box(x+2,y-R(h*.5),2,R(h*.5),'#7fd4ff');
@@ -3754,9 +3759,10 @@ function upd(dt){
   }
   else if(P.fire<=0&&!P.hug){
     P.fire=cdOf(P.w)*(P.rapid?.45:P.vinylT>0?VINYL_CD:1)/(has('blanket')&&G.still>=3?1.3:1)/(has('boba')?BOBA_SPD:1);
-    if(finite(P.w))P.ammo[P.w]--;
+    const cc=cocoon(); // the cocoon is a melee bump: no ammo used and no ammo power
+    if(finite(P.w)&&!cc)P.ammo[P.w]--;
     const sw=stats(P.w),payCoin=sw.coinAmmo;
-    const k0=S;if(finite(P.w)&&sw.grp!=='melee')S*=AMMO_POW;
+    const k0=S;if(finite(P.w)&&sw.grp!=='melee'&&!cc)S*=AMMO_POW;
     if(!sw.coinAmmo)S*=RAR_POW[sw.rar]||1; // the golden eagle pistol stays exactly 1 food per coin
     if(has('diploma')&&P.w===P.starter)S*=2; // puppy diploma: the starter's base food is doubled
     if((P.w==='dex'&&syn('sleighteam'))||(P.w==='mrfreeze'&&syn('snowsleigh')))S*=2; // sleigh synergies
@@ -5159,8 +5165,9 @@ const CLOV={x:W/2-130,cy:66,ch:56,cw:118,gap:8,ax:W/2-130-24,bx:W/2+130+6,ay:80,
 const clovCard=i=>({x:CLOV.x+8+i*(CLOV.cw+CLOV.gap),y:CLOV.cy,w:CLOV.cw,h:CLOV.ch});
 function panel(x,y,w,h,col){box(x-2,y-2,w+4,h+4,col||C.gold);box(x,y,w,h,C.panel)}
 // what the top strip shows when there's no message: 'STAGE 12: CORAL SHALLOWS' and, while a stage hazard is active, a short red note
-const HAZ_TXT={'POLAR SHELF':['GLACIER SPIKES',1],'MOUNTAIN PEAK':['FALLING ROCKS',1],'IRON BADLANDS':['IRON SPIKES',1],'VOLCANIC CALDERA':['LAVA VENTS',1],
-  'ABYSSAL TRENCH':['DARKNESS, SLOW HOPS',0],'SKYWARD CITADEL':['TWISTER PULLS RIGHT',1]}; // [text, stages into the biome before it starts]
+const HAZ_TXT={'POLAR SHELF':['ICE ERUPTS FROM BELOW',0],'MOUNTAIN PEAK':['ROCK SLIDES FROM ABOVE',0],'IRON BADLANDS':['BREAK THE FLOOR SPIKES',0],'VOLCANIC CALDERA':['LAVA BURNS 2 LANES',0],
+  'ABYSSAL TRENCH':['DARKNESS AND HOP SLOWER',0],'SKYWARD CITADEL':['TWISTER DRAGS YOU RIGHT',0]}; // [Roger's words, stages into the biome before it starts]
+const stripOneLine=(l,r)=>(l.length+r.length)*8+16<=W; // too long for one line: stage on top, hazard under it
 function stripInfo(){
   const b=!G.rush&&biomeOf(G.stage),name=b?b.name:TH().name,h=b&&HAZ_TXT[b.name];
   const on=h&&G.stage>=b.first+h[1]&&(G.phase!=='boss'||h[1]===0);
@@ -5171,7 +5178,7 @@ function drawFrame(){
   box(0,0,W,TOP,'#0e0c18');box(0,TOP-1,W,1,'#2a2540');
   if(G&&G.msgs&&G.msgs.length&&st!=='title'&&st!=='music'&&st!=='coll'&&st!=='lboard'){const m=G.msgs[0];
     if(m.b){txt(m.a,W/2,2,m.col,8,'center');txt(m.b,W/2,13,C.ink,8,'center')}else txt(m.a,W/2,8,m.col,8,'center')}
-  else if(G&&G.stage&&(st==='play'||st==='pause')){const [l,r]=stripInfo();txt(l,4,8,C.ink,8,'left');if(r)txt(r,W-4,8,C.hp,8,'right')} // idle: stage + biome on the left, its hazard in red on the right (Roger)
+  else if(G&&G.stage&&(st==='play'||st==='pause')){const [l,r]=stripInfo();if(!r||stripOneLine(l,r)){txt(l,4,8,C.ink,8,'left');if(r)txt(r,W-4,8,C.hp,8,'right')}else{txt(l,4,2,C.ink,8,'left');txt(r,W-4,13,C.hp,8,'right')}} // idle: stage + biome on the left, its hazard in red on the right (Roger)
   c.setTransform(1,0,0,1,0,TOP);
   draw();
   c.setTransform(1,0,0,1,0,0);
@@ -6199,7 +6206,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&st==='play
 
 newSetup();reset();
 // test hook: the automated tests (tests/game.test.mjs) set __MANDA_TEST__ to drive the game without a screen
-if(globalThis.__MANDA_TEST__)globalThis.__MANDA__={get P(){return P},clearStage,MELEE_ANIM,BACKDROPS,BACKDROP_VEIL,drawWorld,TOP,CVH,drawFrame,quotaOf,shieldDrop,SHOP_MUL,shopMul,ammoDrop,DROP_CUT,dropMul,RELIC_POW,RELIC_TAX,beginStage,FIRST_DATE,SYNS,BOBA_SPD,vinylStep,VINYL_T,VINYL_CD,stripInfo,HAZ_TXT,shopBuy,sellList,sellPrice,sellOK,sellNav,removeItem,get shop(){return shop},get swap(){return swap},HAMMER_KNOCK,QUEEN_BEE_VX,OCT,get swells(){return swells},WALK_MIN,groundSpd,GROUND_RAMP,get spd(){return spd},chimeStep,chimeNext,CHIME_STEP,CHIME_MAX,METRO_BEAT,METRO_WIN,onBeat,SPRING_HOP,get dams(){return dams},DAM_HP,DAM_FOOD,get eb(){return eb},BEAN_BOX,get bul(){return bul},shot,keys,endlessTier,endlessSp,say,SPR,SPR_ALIAS,iconOf,sprite,drawGirl,collIcon,drawSlotTok,get c(){return c},SFX_BASE,MUS_BASE,get mines(){return mines},get overTab(){return overTab},get overSel(){return overSel},OV_LIST_Y,OV_ROWH,hurt,overTap,OV_NEXT,OV_X,OV_W,OV_TAB_Y,get nameTap(){return nameTap},get nameOpen(){return nameOpen},get menu(){return menu},MENU_ROWS,get OPT(){return OPT},get holdFire(){return holdFire},layout,get G(){return G},get st(){return st},set st(v){st=v},get en(){return en},get chest(){return chest},get slot(){return slot},get shop(){return shop},get setup(){return setup},
+if(globalThis.__MANDA_TEST__)globalThis.__MANDA__={get P(){return P},clearStage,MELEE_ANIM,CITY_PLAINS,stripOneLine,CAT_COCOON,CAT_FLY,COCOON_HIT,CAT_WING,cocoon,BACKDROPS,BACKDROP_VEIL,drawWorld,TOP,CVH,drawFrame,quotaOf,shieldDrop,SHOP_MUL,shopMul,ammoDrop,DROP_CUT,dropMul,RELIC_POW,RELIC_TAX,beginStage,FIRST_DATE,SYNS,BOBA_SPD,vinylStep,VINYL_T,VINYL_CD,stripInfo,HAZ_TXT,shopBuy,sellList,sellPrice,sellOK,sellNav,removeItem,get shop(){return shop},get swap(){return swap},HAMMER_KNOCK,QUEEN_BEE_VX,OCT,get swells(){return swells},WALK_MIN,groundSpd,GROUND_RAMP,get spd(){return spd},chimeStep,chimeNext,CHIME_STEP,CHIME_MAX,METRO_BEAT,METRO_WIN,onBeat,SPRING_HOP,get dams(){return dams},DAM_HP,DAM_FOOD,get eb(){return eb},BEAN_BOX,get bul(){return bul},shot,keys,endlessTier,endlessSp,say,SPR,SPR_ALIAS,iconOf,sprite,drawGirl,collIcon,drawSlotTok,get c(){return c},SFX_BASE,MUS_BASE,get mines(){return mines},get overTab(){return overTab},get overSel(){return overSel},OV_LIST_Y,OV_ROWH,hurt,overTap,OV_NEXT,OV_X,OV_W,OV_TAB_Y,get nameTap(){return nameTap},get nameOpen(){return nameOpen},get menu(){return menu},MENU_ROWS,get OPT(){return OPT},get holdFire(){return holdFire},layout,get G(){return G},get st(){return st},set st(v){st=v},get en(){return en},get chest(){return chest},get slot(){return slot},get shop(){return shop},get setup(){return setup},
   MUS,SONG_IDS,WEAPONS,ITEMS,ACTIVES,addItem,addWeapon,applyRes,befriend,spawnBoss,get mroom(){return mroom},MUS_TABS,saveRun,loadRun,continueRun,setRaw:v=>localStorage.setItem('fl-run',v),get bul(){return bul},get pk(){return pk},get lbv(){return lbv},LB,lbRuns,localRuns,setName,get NAME(){return NAME},boardOf,openBoard,LB_CATS,ASC,AL,unlockAsc,ascOpen,rollItem,tapMenu,SHOP,setChest:c=>{chest=c},TIERS,RAR_POW,rollTier,rollWeapon,openShop,get cn(){return cn},get scents(){return scents},get lionW(){return lionW},get night(){return night},get coll(){return COLL},BOSS_ORDER,get dropped(){return dropped},hurt,equip,takePickup,finite,mk,feed,bearRage,BEAR_SPD,get snacks(){return snacks},CLOV,clovCard,openChest,chamTarget,finite,crownPals,shieldMax,ammoMax,clipEmpty,serpentBonus,dmgMul,goEndless,endBtns,get endSel(){return endSel},get SHIELD_MAX(){return shieldMax()},HEART_ROW,bossChest,get chestS(){return chest},beginStage,priceOf,devStage,neckOf,neckLane,NECK_MAX,spawn,FOES,BIOMES,octoUpd,polarUpd,BEAR,get pwaves(){return pwaves},get floes(){return floes},get bearRush(){return bearRush},get whiteout(){return whiteout},get inks(){return inks},get swells(){return swells},get surge(){return surge},get jetWarn(){return jetWarn},groundSpd,tierOf,foeSpdMul,foeHpAdd,spawnGap,hbox,HIT_H,straightShot,biomeOf,bioTier,rollBiomes,BIOME_BOSSES,devBiome,TH,lob,get lobs(){return lobs},get rwaves(){return rwaves},get caveIn(){return caveIn},get dev(){return dev},shopMul,setChestRaw:c=>{chest=c},get slotS(){return slot},migClassic,setLS:(k,v)=>localStorage.setItem(k,v),copyTarget,get bfx(){return bfx},T4,RAM,bioTier,get squall(){return squall},get twister(){return twister},get abyss(){return abyss},updTier5,pushLane,abyssLights,T5,PHX,LEV,CHI,setBfx:v=>{bfx=v}};
 document.fonts?.load('8px "Press Start 2P"');
 const hot=window.claude?.hot;

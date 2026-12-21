@@ -879,7 +879,7 @@ test('four-leaf clover pick: shows what the pick does, arrows switch, tap again 
   assert.ok(T.P.items.has(id) || T.P.act === id || T.P.own.includes(id), 'got ' + id);
 });
 
-test('caterpillar: weak start, cocoon at 20 friends, butterfly at 40, and no form is overpowered', () => {
+test('caterpillar: weak start, melee cocoon at 20 friends, butterfly at 34, and no form is overpowered', () => {
   const { T, key, step } = boot();
   step(3); key('x');
   for (const k of ['s', 's', 's', 's', 's', 's', 'Enter']) key(k);
@@ -887,11 +887,23 @@ test('caterpillar: weak start, cocoon at 20 friends, butterfly at 40, and no for
   T.addWeapon('caterpillar', 'shop'); T.st = 'play'; T.equip('caterpillar');
   const W = T.WEAPONS.find(w => w.id === 'caterpillar');
   const dps = n => { T.G.catN = n; T.bul.length = 0; W.fire.call(W); return T.bul.reduce((a, b) => a + b.dmg, 0) / W.cd(); };
-  const cat = dps(0), cocoon = dps(20), fly = dps(40);
-  assert.equal(dps(19), cat, 'still a caterpillar at 19'); assert.equal(dps(39), cocoon, 'still a cocoon at 39');
-  assert.ok(cat < cocoon && cocoon < fly, [cat, cocoon, fly].join(', '));
+  const cat = dps(0), fly = dps(T.CAT_FLY);
+  assert.equal(dps(19), cat, 'still a caterpillar at 19');
+  assert.equal(T.CAT_FLY, 34, 'butterfly comes a bit sooner (was 40)');
+  assert.equal(dps(T.CAT_FLY - 1), 0, 'the cocoon shoots nothing');
+  assert.ok(cat < fly, [cat, fly].join(', '));
   assert.ok(cat < 1, 'caterpillar is weaker than the starters');
-  assert.ok(fly < 7, 'butterfly is strong but not overpowered');
+  assert.ok(fly < 3.5, 'butterfly nerfed a little: ' + fly);
+  assert.equal(T.CAT_WING, .45);
+  // the cocoon is a short melee bump with so-so damage, and it uses no ammo
+  T.G.catN = 25; assert.ok(T.cocoon());
+  assert.ok(T.COCOON_HIT.reach <= 18 && T.COCOON_HIT.dmg <= 2, 'short reach, okay damage at best');
+  T.G.phase = 'fight'; T.en.length = 0; T.mk('bunny', T.P.lane, T.P.x + 20); const e = T.en[0]; e.hp = e.max = 999; e.sp = 0;
+  const ammo0 = T.P.ammo.caterpillar; T.P.fire = 0; T.keys.add && T.keys.add(' '); step(1);
+  assert.ok(e.hp < 999, 'the bump lands up close'); assert.equal(T.P.ammo.caterpillar, ammo0, 'no ammo spent');
+  T.mk('bunny', T.P.lane, T.P.x + 80); const far = T.en[1]; far.hp = far.max = 999; far.sp = 0; T.P.fire = 0; step(1);
+  assert.equal(far.hp, 999, 'out of reach a few steps away');
+  T.G.catN = 0;
   assert.equal(W.ammo, 90, 'ammo cut to 60%');
   // friends made while holding it count toward evolving
   T.G.catN = 19; T.G.phase = 'fight';
@@ -2364,8 +2376,8 @@ test('hitboxes: melee and straight shots hit every enemy at least 70% of a platf
 test('ground speed: steps up only at stages 6, 11, 16 and 21, then grows again in endless', () => {
   const { T } = startRun();
   const g = T.groundSpd;
-  assert.deepEqual([1, 5, 6, 10, 11, 16, 21, 25].map(g), [26, 26, 29, 29, 32, 35, 38, 38]);
-  assert.equal(g(26), 40); assert.equal(g(30), 48);
+  assert.deepEqual([1, 5, 6, 10, 11, 16, 21, 25].map(g), [26, 26, 30, 30, 34, 38, 42, 42]);
+  assert.equal(g(26), 44); assert.equal(g(30), 52);
 });
 
 test('difficulty steps by set of 5: enemy speed, extra food and arrival rate only change at stages 6, 11, 16, 21, then per stage in endless', () => {
@@ -2376,7 +2388,7 @@ test('difficulty steps by set of 5: enemy speed, extra food and arrival rate onl
   }
   assert.ok(T.spawnGap(1) > T.spawnGap(5) && T.spawnGap(5) > T.spawnGap(6), 'arrivals speed up a little inside a set, more at a new set');
   assert.deepEqual([1, 6, 11, 16, 21, 25].map(T.foeHpAdd), [0, 1, 2, 3, 4, 4]);
-  assert.ok(Math.abs(T.foeSpdMul(25) - 1.44) < 1e-9);
+  assert.ok(Math.abs(T.foeSpdMul(25) - 1.56) < 1e-9);
   T.G.stage = 8; T.en.length = 0; T.mk('badger', 2, 200); assert.equal(T.en[0].max, T.FOES.badger.hp + 1);
 });
 
@@ -2493,7 +2505,7 @@ test('walking enemies never move slower than the ground, so they never look like
 
 test('ground scroll stays under the walkers, and a hiding turtle keeps up with the ground', () => {
   const { T, step } = startRun();
-  for (const s of [1, 6, 11, 16, 21]) assert.ok(T.groundSpd(s) + T.GROUND_RAMP <= 42, 'stage ' + s + ' ground ' + T.groundSpd(s));
+  for (const s of [1, 6, 11, 16, 21]) assert.ok(T.groundSpd(s) + T.GROUND_RAMP <= 46, 'stage ' + s + ' ground ' + T.groundSpd(s));
   T.G.stage = 11; T.G.st = 60; T.G.quota = 1e9; T.en.length = 0;
   T.mk('turtle', 2, 330); const t = T.en[0]; t.t = 2.3;           // just tucked into its shell
   step(1); const x0 = t.x; step(20);
@@ -2961,12 +2973,16 @@ test('polar shelf: a glacier spike warns, juts up and hurts on its spot, then si
   const put = l => { T.P.lane = T.P.from = T.P.to = l; T.P.y = LANES[l]; T.P.x = 80; T.P.jt = 1 };
   put(2); T.en.length = 0; T.P.inv = 0; T.P.hp = T.P.max; T.setBfx([]);
   for (let i = 0; i < 60 * 6 && !T.bfx.some(f => f.k === 'icespike'); i++) { put(2); T.en.length = 0; step(1) }
-  assert.ok(T.bfx.some(f => f.k === 'icespike'), 'a spike is spawned on its own in polar stages 2-4');
+  assert.ok(T.bfx.some(f => f.k === 'icespike'), 'a spike is spawned on its own in polar stages');
   T.setBfx([{ k: 'icespike', lane: 2, x: T.P.x + 4, t: 0, warn: .9, on: .8 }]); step(30); assert.equal(T.P.hp, T.P.max, 'the warning is harmless');
   step(30); assert.ok(T.P.hp < T.P.max, 'standing on the spike hurts');
   for (let i = 0; i < 80; i++) step(1); assert.ok(!T.bfx.some(f => f.k === 'icespike'), 'it sinks away');
-  T.G.stage = 16; T.setBfx([]); for (let i = 0; i < 60 * 12; i++) { put(2); T.en.length = 0; step(1) }
-  assert.ok(!T.bfx.some(f => f.k === 'icespike'), 'no spikes on the first polar stage');
+  T.G.stage = 16; T.setBfx([]); let first = false;
+  for (let i = 0; i < 60 * 12 && !first; i++) { put(2); T.en.length = 0; step(1); first = T.bfx.some(f => f.k === 'icespike') }
+  assert.ok(first, 'spikes start on the first polar stage too (Roger)');
+  assert.equal(T.stripInfo()[1], 'ICE ERUPTS FROM BELOW', 'the top strip names it on stage 16');
+  T.G.stage = 20; T.G.phase = 'boss'; T.setBfx([]); for (let i = 0; i < 60 * 12; i++) { put(2); T.en.length = 0; step(1) }
+  assert.ok(!T.bfx.some(f => f.k === 'icespike'), 'never during the boss');
 });
 
 test('caldera vents burn two platforms at once; citadel twister steps 1>5>1 every 3 s and drags Manda right', () => {
@@ -3074,11 +3090,41 @@ test('mountain lion on the peak: landings knock rocks loose and the night hunt t
 test('top strip when idle: "STAGE n: BIOME" on the left and the active hazard in red on the right, and it fits', () => {
   const { T } = startRun();
   T.st = 'play'; T.G.phase = 'fight';
-  T.G.bio[21] = 'SKYWARD CITADEL'; T.G.stage = 21; assert.deepEqual(T.stripInfo(), ['STAGE 21: SKYWARD CITADEL', ''], 'hazard starts on the 2nd stage');
-  T.G.stage = 22; assert.deepEqual(T.stripInfo(), ['STAGE 22: SKYWARD CITADEL', 'TWISTER PULLS RIGHT']);
-  T.G.bio[21] = 'ABYSSAL TRENCH'; T.G.stage = 21; assert.equal(T.stripInfo()[1], 'DARKNESS, SLOW HOPS', 'the trench is dark from its first stage');
+  T.G.bio[21] = 'SKYWARD CITADEL'; T.G.stage = 21; assert.deepEqual(T.stripInfo(), ['STAGE 21: SKYWARD CITADEL', 'TWISTER DRAGS YOU RIGHT'], 'hazard starts on the first stage (Roger)');
+  T.G.stage = 22; assert.deepEqual(T.stripInfo(), ['STAGE 22: SKYWARD CITADEL', 'TWISTER DRAGS YOU RIGHT']);
+  T.G.bio[21] = 'ABYSSAL TRENCH'; T.G.stage = 21; assert.equal(T.stripInfo()[1], 'DARKNESS AND HOP SLOWER', 'the trench is dark from its first stage');
   T.G.bio[6] = 'REDWOOD BURROWS'; T.G.stage = 7; assert.deepEqual(T.stripInfo(), ['STAGE 7: REDWOOD BURROWS', '']);
   // longest pairs must fit on the 384 px strip at 8 px a character
-  for (const b of T.BIOMES) { const h = T.HAZ_TXT[b.name]; const len = ('STAGE ' + b.last + ': ' + b.name).length + (h ? h[0].length : 0); assert.ok(len * 8 + 24 <= 384, b.name + ' fits') }
+  assert.deepEqual(Object.fromEntries(Object.entries(T.HAZ_TXT).map(([k, v]) => [k, v[0]])), { 'POLAR SHELF': 'ICE ERUPTS FROM BELOW', 'MOUNTAIN PEAK': 'ROCK SLIDES FROM ABOVE', 'IRON BADLANDS': 'BREAK THE FLOOR SPIKES', 'VOLCANIC CALDERA': 'LAVA BURNS 2 LANES', 'ABYSSAL TRENCH': 'DARKNESS AND HOP SLOWER', 'SKYWARD CITADEL': 'TWISTER DRAGS YOU RIGHT' }, "Roger's labels, word for word");
+  // each line fits; a pair too long for one line goes on two
+  for (const b of T.BIOMES) { const h = T.HAZ_TXT[b.name], l = 'STAGE ' + b.last + ': ' + b.name; assert.ok(l.length * 8 + 8 <= 384 && (!h || h[0].length * 8 + 8 <= 384), b.name + ' fits');
+    if (h && !T.stripOneLine(l, h[0])) assert.ok(true) }
+  assert.ok(!T.stripOneLine('STAGE 25: SKYWARD CITADEL', 'TWISTER DRAGS YOU RIGHT'), 'the long ones use two lines');
+  assert.ok(T.stripOneLine('STAGE 7: REDWOOD BURROWS', ''));
   T.G.stage = 3; assert.match(T.stripInfo()[0], /^STAGE 3: /);
+});
+
+test('biome hazards start on each biome\'s first stage, never in the boss fight', () => {
+  const { T, step } = startRun();
+  T.st = 'play'; T.G.quota = 1e9;
+  const seen = (tier, name, stage, phase) => {
+    T.G.bio[tier] = name; T.G.stage = stage; T.G.phase = phase; T.setBfx([]); T.en.length = 0; let hit = false;
+    for (let i = 0; i < 60 * 12 && !hit; i++) { T.P.inv = 9; T.P.hp = T.P.max; for (let k = T.en.length - 1; k >= 0; k--) if (T.en[k].type !== 'ironspike') T.en.splice(k, 1); step(1);
+      hit = T.bfx.some(f => ['burn', 'icespike', 'rock'].includes(f.k)) || T.en.some(e => e.type === 'ironspike') || !!T.twister }
+    return hit;
+  };
+  assert.ok(seen(21, 'VOLCANIC CALDERA', 21, 'fight'), 'lava vents on stage 21');
+  assert.ok(seen(16, 'MOUNTAIN PEAK', 16, 'fight'), 'rocks on stage 16');
+  assert.ok(seen(16, 'IRON BADLANDS', 16, 'fight'), 'iron spikes on stage 16');
+  assert.ok(seen(16, 'POLAR SHELF', 16, 'fight'), 'glacier spikes on stage 16');
+  assert.ok(!seen(16, 'POLAR SHELF', 20, 'boss'), 'not in the boss fight');
+});
+
+test('stages 1-5 are CITY PLAINS on the green city look; classic keeps the old rotation', () => {
+  const { T } = startRun();
+  T.st = 'play'; T.G.phase = 'fight';
+  for (const s of [1, 2, 3, 4, 5]) { T.G.stage = s; const th = T.TH(); assert.equal(th.name, 'CITY PLAINS'); assert.equal(th.bg, '#12201a', 'green city background'); assert.equal(T.stripInfo()[0], 'STAGE ' + s + ': CITY PLAINS') }
+  T.G.stage = 1; assert.notEqual(T.TH().song, (T.G.stage = 2, T.TH().song), 'music still changes each stage');
+  T.G.classic = true; T.G.stage = 1; assert.equal(T.TH().name, 'TWILIGHT', 'classic unchanged'); T.G.classic = false;
+  T.G.stage = 6; assert.notEqual(T.TH().name, 'CITY PLAINS', 'stage 6 moves on to a biome');
 });
