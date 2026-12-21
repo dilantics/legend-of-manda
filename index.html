@@ -29,7 +29,7 @@ header p{margin:0;color:var(--dim);font-size:14px}
 
 <style>
 main{max-width:1240px;margin:0 auto;padding:0 16px 20px}
-#g{display:block;margin:0 auto;width:min(100%,calc((100dvh - 170px)*16/9));aspect-ratio:16/9;image-rendering:pixelated;image-rendering:crisp-edges;background:#1b1830;border-radius:6px;box-shadow:0 0 0 2px var(--line),0 18px 40px rgba(0,0,0,.45);touch-action:none;cursor:pointer;outline:none}
+#g{display:block;margin:0 auto;width:min(100%,calc((100dvh - 170px)*8/5));aspect-ratio:8/5;image-rendering:pixelated;image-rendering:crisp-edges;background:#1b1830;border-radius:6px;box-shadow:0 0 0 2px var(--line),0 18px 40px rgba(0,0,0,.45);touch-action:none;cursor:pointer;outline:none}
 #g:focus-visible{box-shadow:0 0 0 3px var(--acc)}
 .rot{display:none;position:fixed;inset:0;z-index:5;background:var(--bg);flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:24px;text-align:center;font:12px/1.8 "Press Start 2P",monospace;color:var(--ink)}
 .rot svg{width:72px;height:72px;fill:none;stroke:var(--acc);stroke-width:2.5;animation:tilt 2s ease-in-out infinite}
@@ -37,10 +37,10 @@ main{max-width:1240px;margin:0 auto;padding:0 16px 20px}
 .hint{max-width:760px;margin:14px auto 0;color:var(--dim);font-size:14px;text-align:center}
 kbd{font:12px ui-monospace,monospace;color:var(--ink);background:var(--pad);border:1px solid var(--line);border-radius:4px;padding:1px 6px}
 @media (pointer:coarse) and (orientation:portrait){.rot{display:flex}}
-@media (pointer:coarse) and (orientation:landscape){header,.hint{display:none}main{padding:8px}#g{width:min(100%,calc((100dvh - 16px)*16/9))}}
+@media (pointer:coarse) and (orientation:landscape){header,.hint{display:none}main{padding:8px}#g{width:min(100%,calc((100dvh - 16px)*8/5))}}
 </style>
 <main>
-  <canvas id="g" width="384" height="216" tabindex="0" aria-label="Game screen. Press up or down to switch platforms."></canvas>
+  <canvas id="g" width="384" height="240" tabindex="0" aria-label="Game screen. Press up or down to switch platforms."></canvas>
   <p class="hint">Keyboard: <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or arrows to move (up and down switch platforms), <kbd>Q</kbd> / <kbd>E</kbd> or <kbd>1</kbd>–<kbd>5</kbd> to swap animal (you carry up to 5), <kbd>Tab</kbd> for the animal wheel, hold <kbd>R</kbd> to stop attacking (saves ammo) (click to hold, drag to reorder), <kbd>Space</kbd> or <kbd>F</kbd> for your active item, <kbd>Esc</kbd> or the pause button in the corner to pause and see items (settings are in the pause menu), <kbd>M</kbd> to mute, <kbd>N</kbd> for music. Phone (held sideways): left thumb moves with a joystick, D-pad or swipes (pick one in settings); right thumb taps the corner button for the animal wheel and the button beside it for your active item.</p>
 </main>
 <div class="rot" role="alert"><svg viewBox="0 0 48 48"><rect x="14" y="4" width="20" height="40" rx="4"/><path d="M21 38h6"/></svg>Turn your phone sideways to play</div>
@@ -49,7 +49,8 @@ kbd{font:12px ui-monospace,monospace;color:var(--ink);background:var(--pad);bord
 {
 const cv=document.getElementById('g'),c=cv.getContext('2d');
 c.imageSmoothingEnabled=false;
-const W=384,H=216,L=[56,92,128,164,200];
+// the picture is 384x216; the canvas is 24 px taller, with a message slot across the very top (TOP) so messages never cover a platform
+const W=384,H=216,TOP=24,CVH=H+TOP,L=[56,92,128,164,200];
 const C={ink:'#ece8ff',dim:'#9a93c4',me:'#5ee6c8',spit:'#d8f6ff',gold:'#ffd84a',hp:'#ff4d5e',love:'#ff7fb6',hud:'#0e0c18',hair:'#6b3f22',skin:'#f1c27d',legs:'#2d2a4a',lid:'#5e3518',panel:'#2a2446',sel:'#3d3566',dark:'#14111f',stink:'#9be36b',dirt:'#6e4a2a',ink2:'#3a2a5a'};
 // five rarities (like Gungeon's D/C/B/A/S ranks); each has a chest colour: brown, blue, green, red, black
 const RCOL=['#cfcfe0','#6fb6ff','#6fdc8c','#ff6a6a','#ffd84a'],RNAME=['COMMON','UNCOMMON','RARE','EPIC','LEGENDARY'];
@@ -1031,6 +1032,7 @@ const ITEMS=[
   {id:'bodyguard',name:'TURTLE BODYGUARD',rar:3,cat:'pal',desc:'BLOCKS ALL NON-BOSS SHOTS'},
   {id:'whistle',name:'HERDING WHISTLE',rar:3,cat:'pal',desc:'EVERY 10TH FRIEND FOLLOWS'},
   {id:'wild',name:'WILD WHISTLE',rar:2,cat:'risk',desc:'MORE ANIMALS, FRIENDS X2'},
+  {id:'relic',name:'CURSED RELIC',rar:3,cat:'risk',desc:'FOOD +35%, -5 COINS EACH STAGE'},
   {id:'peppercorn',name:'PEPPERCORN',rar:3,cat:'risk',desc:'FOOD +50%, HITS COST A HEART'},
   {id:'pullup',name:'PULLUP BAR',rar:2,cat:'food',desc:'+25% FOOD TO BOSSES'}
 ];
@@ -1332,9 +1334,17 @@ const ENDLESS_HP=1.5,ENDLESS_SP=1.15;
 // difficulty steps by set of 5 (one biome each), not by stage: tierOf = 0 for stages 1-5 ... 4 for 21-25; endless (26+) adds per stage again
 const tierOf=s=>Math.min(4,Math.floor((s-1)/5)),pastTier=s=>Math.max(0,s-25);
 const CL=()=>!!(G&&G.classic); // classic mode: the game as it was before biomes, every stage a bit harder and faster
-const foeSpdMul=s=>CL()?1+(s-1)*.07:1+.08*tierOf(s)+.07*pastTier(s); // 1, 1.08 ... 1.32 by stage 25 (was 1 + 7% every stage)
+const foeSpdMul=s=>CL()?1+(s-1)*.07:1+.11*tierOf(s)+.07*pastTier(s); // 1, 1.11 ... 1.44 by stage 25 (was +8% a set; classic is 1 + 7% every stage)
+// friends needed per stage: +6 a stage through stage 5, +5 a stage for 6-20, +3.5 a stage for 21-25, then +5 in endless.
+// (was +6 every stage: 156 by stage 25). Classic keeps the old +6.
+// ammo and shield drops keep their old rates in sets 1-2 and get cut from set 3 on (Roger: early is right, late is too plentiful)
+const DROP_CUT=[1,1,.8,.65,.5],DROP_ENDLESS=.45;
+const dropMul=()=>CL()?1:G.stage>25?DROP_ENDLESS:DROP_CUT[tierOf(G.stage)];
+const ammoDrop=()=>.1*dropMul(); // chance per friend of an ammo box
+const shieldDrop=()=>(has('max30102')?1.15:1)/80*dropMul(); // MAX30102: +15% (was double)
+const quotaOf=s=>CL()?12+6*(s-1):Math.round(12+6*Math.min(4,s-1)+5*clamp(s-5,0,15)+3.5*clamp(s-20,0,5)+5*Math.max(0,s-25));
 const foeHpAdd=s=>CL()?Math.floor((s-1)/3):tierOf(s)+Math.floor(pastTier(s)/3); // +1 food per set for animals with 2+ food
-const spawnGap=s=>CL()?Math.max(.32,1.25-(s-1)*.1):Math.max(.32,1.25-.15*tierOf(s)-.03*((s-1)%5)-.1*pastTier(s)); // seconds between arrivals at the stage start
+const spawnGap=s=>CL()?Math.max(.32,1.25-(s-1)*.1):Math.max(.32,1.25-.165*tierOf(s)-.03*((s-1)%5)-.1*pastTier(s)); // seconds between arrivals at the stage start (-0.165 s a set, was -0.15)
 // kept below the walkers' own speeds (was 45 +8 a tier, +6 a stage in endless) so animals never look like they walk backwards
 const GROUND_RAMP=4;
 const groundSpd=s=>CL()?26+(s-1)*2.5:26+3*tierOf(s)+2*pastTier(s);
@@ -1436,6 +1446,7 @@ function dmgMul(){
   if(has('hoop'))m*=1.15;
   if(has('dragonear'))m*=1+.05*earSteps();
   if(has('junk'))m*=1.5;
+  if(has('relic'))m*=RELIC_POW;
   if(has('bigbites'))m*=1.5;
   if(has('metronome'))m*=1+.1*G.metro;
   if(has('chime'))m*=1+CHIME_STEP*G.chime.n;
@@ -1508,8 +1519,9 @@ function befriend(e,credit){
   }
   if(G.kills>=G.rapidAt&&G.rapidAt>0){G.rapidAt=0;pk.push({x:e.x,lane:e.lane,kind:'rapid'})}
   // ammo boxes: green refills the held animal, brown half-refills everyone
-  else if(rng()<(has('max30102')?1/40:1/80))pk.push({x:e.x,lane:e.lane,kind:'shield'});
-  else if(rng()<.1)pk.push({x:e.x,lane:e.lane,kind:rng()<.6?'green':'brown'});
+  // shields get rarer each stage (more friends a stage would otherwise mean far more shields); MAX30102 adds 15%
+  else if(rng()<shieldDrop())pk.push({x:e.x,lane:e.lane,kind:'shield'});
+  else if(rng()<ammoDrop())pk.push({x:e.x,lane:e.lane,kind:rng()<.6?'green':'brown'});
   const every=(has('sack')?2:3)+(asc(AL.coins)?1:0);
   if(Math.floor(G.friends/every)>Math.floor((G.friends-n)/every))dropCoin(e.x+e.w/2-2,e.lane);
   if(G.kills>=G.quota)clearStage();
@@ -1851,7 +1863,7 @@ function drawChimeArrow(){
 }
 // Signed Vinyl: hop top-to-bottom or bottom-to-top without turning back and you get the rapid fire powerup for 4 s.
 // The run starts over on any turn; reaching the end starts the next run back the other way.
-const FIRST_DATE=2,VINYL_T=4,BOBA_SPD=1.12; // lychee boba: attacks come 12% faster, all the time
+const RELIC_POW=1.35,RELIC_TAX=5,FIRST_DATE=2,VINYL_T=4,BOBA_SPD=1.12; // lychee boba: attacks come 12% faster, all the time
 // a "full staff": every platform from the top to the bottom (or back up) without turning back. Signed Vinyl pays out on it. staffStep returns true on the landing that finishes one.
 function staffStep(from,to){
   const d=Math.sign(to-from),v=G.vinyl||(G.vinyl={dir:0,from});if(!d)return false;
@@ -2893,8 +2905,7 @@ function drawPolarBossFx(){
   }
   if(whiteout){c.globalAlpha=.72;box(0,22,W,H-22,'#e8f2fa');c.globalAlpha=1;
     for(const r of bearRush){if(r.t<0&&r.t>-BEAR.rushWarn&&on){c.globalAlpha=.4;box(0,L[r.lane]-2,W,2,C.hp);c.globalAlpha=1}
-      if(r.t>=0){const x=R(r.x),y=L[r.lane];box(x,y-18,3,3,'#ff2e4c');box(x+7,y-18,3,3,'#ff2e4c');box(x+4,y-14,3,2,C.dark)}}
-    for(const e of en)if(e.type==='polarbear'&&!e.fed)drawPolarBear(e,R(e.x),R(e.y-e.hop),null)}
+      if(r.t>=0){const x=R(r.x),y=L[r.lane];box(x,y-18,3,3,'#ff2e4c');box(x+7,y-18,3,3,'#ff2e4c');box(x+4,y-14,3,2,C.dark)}}} // the bear itself is hidden in the storm: only the charging eyes show
 }
 function drawPolarBear(e,x,y,f){
   const D=C.dark,b=flipper(e,x,y),t=e.t||0;
@@ -3232,14 +3243,15 @@ function slotOK(i){
   if(slot.t<2.1){if(slot.t<1.8){for(let k=0;k<3;k++){slot['s'+k]=1}sfx('stop')}slot.t=2.1;updSlot(0);return}
   const r=slot.res[i??slot.sel],ret=slot.ret;slot=null;sfx('ui');applyRes(r,ret);
 }
-const shopMul=()=>Math.pow(1.5,clamp((G&&G.lap||1)-1,0,4));
+// each set's shop costs more than the last: x1, x1.5, x2.75, x4.25, x6.25 (sets 3-5 used to be x2.25, x3.4, x5.1)
+const SHOP_MUL=[1,1.5,2.75,4.25,6.25];
+const shopMul=()=>SHOP_MUL[clamp((G&&G.lap||1)-1,0,4)];
 function priceOf(row){
   let p=0;
   if(row.t==='item')p=[5,8,12,16,22][ID[row.id].rar];
   else if(row.t==='weapon')p=[7,10,14,18,24][WD[row.id].rar];
   else if(row.t==='active')p=[4,7,10,14,18][AD[row.id].rar];
   else if(row.t==='heal')p=3;else if(row.t==='slot')p=10;else if(row.t==='ammo')p=4;else if(row.t==='half')p=4;else if(row.t==='full')p=6;else if(row.t==='shield')p=12;
-  // each lap's shop (stages 4, 9, 14, 19, 24) costs 1.5x the one before: x1, x1.5, x2.25, x3.4, x5.1
   p=Math.round(p*shopMul());
   if(asc(AL.prices))p=Math.ceil(p*1.25);
   if(has('coupon'))p=Math.max(1,Math.round(p*.75));
@@ -3321,9 +3333,10 @@ function shopBuy(i){
   else if(row.t==='weapon')addWeapon(row.id,'shop');
 }
 function beginStage(){
-  G.stage++;G.kills=0;G.quota=12+6*(G.stage-1);G.phase='fight';G.st=0;G.banner=2.5;G.bossT=0;G.nextT=0;G.rapidAt=Math.floor(G.quota*rnd(.3,.7));
+  G.stage++;G.kills=0;G.quota=quotaOf(G.stage);G.phase='fight';G.st=0;G.banner=2.5;G.bossT=0;G.nextT=0;G.rapidAt=Math.floor(G.quota*rnd(.3,.7));
   G.acorn=0;G.hitStage=0;G.anyHit=0;G.stageFood=0;G.bclip=0;G.howls=0;
   if(has('max30102'))P.shield++; // a shield every stage
+  if(has('relic')){const k=Math.min(RELIC_TAX,P.coins);P.coins-=k;if(k)say('CURSED RELIC','-'+k+' COINS',C.hp)} // never below 0
   G.glass={bites:0,broken:0};G.hermit=pick(WEAPONS.filter(w=>w.grp!=='odd'&&!w.start)).id;
   chest=null;slot=null;shop=null;swap=null;spawnT=1.5;pk=[];bul=bul.filter(b=>!b.bk);cn=[];mines=[];snacks=[];puddles=[];dams=[];allies=[];P.inv=1;P.hug=null;st='play';
   P.fol=[]; // whistle followers leave at the end of each stage
@@ -3720,6 +3733,7 @@ const SPR={
   blanket_icon:{p:{r:'#ff5a5a',d:'#b82834',w:'#ffffff',p:'#ffb4b8'},r:['................','................','..wwrrwwrrwwrr..','..wwrrwwrrwwrr..','..rrpprrpprrpp..','..rrpprrpprrpp..','..wwrrwwrrwwrr..','..wwrrwwrrwwrr..','..rrpprrpprrpp..','..rrpprrpprrpp..','..wwrrwwrrwwrr..','..wwrrwwrrwwrr..','..dddddddddddd..','..w.r.w.r.w.r...','................','................']},
   fork_icon:{p:{s:'#d0d8e8',d:'#6e7898',w:'#ffffff',c:'#c8b8ff'},r:['................','..c..ws..sw..c..','.c...ws..sw...c.','.c...ws..sw...c.','..c..ws..sw..c..','.....ws..sw.....','.....ws..sw.....','.....ws..sw.....','.....dssssd.....','......dssd......','.......ws.......','.......ws.......','.......ws.......','......dssd......','......dddd......','................']},
   metronome_icon:{p:{b:'#c88048',d:'#6e3e1c',l:'#f4d8b0',y:'#ffd84a',s:'#e8eef8'},r:['................','.......dd.......','......dbbd..y...','......dbbd.s....','.....dblbds.....','.....dblls......','....dblsllbd....','....dbbsllbd....','...dbbslllbbd...','...dbbssssbbd...','..dbbbbddbbbbd..','..dbbbbbbbbbbd..','..dbbbbbbbbbbd..','..dddddddddddd..','................','................']},
+  relic_icon:{p:{k:'#14111f',s:'#6a5a7a',p:'#9a4adf',g:'#c8ff6a',y:'#ffd84a',r:'#ff3a5a'},r:['................','.....kkkkkk.....','....ksppppsk....','...ksppppppsk...','...kspgppgpsk...','...kspgppgpsk...','...ksppppppsk...','...kspprrppsk...','....ksppppsk....','.....kssssk.....','....kyyyyyyk....','...kyssssssyk...','...kyyyyyyyyk...','....kkkkkkkk....','................','................']},
   boba_icon:{p:{c:'#e8f4ff',l:'#ffd0e0',p:'#ff9ab8',d:'#3a2a3a',s:'#5ee6c8',w:'#ffffff'},r:['.........ss.....','........ss......','....cccssccc....','...cccssccccc...','...wlllsslllc...','...cllllllllc...','...cllpllpllc...','...clllpllllc...','....cllllllc....','....cldldldc....','....cddlddlc....','....cldddldc....','.....cddddc.....','.....cccccc.....','................','................']},
   vinyl_icon:{p:{k:'#14111f',g:'#7a7498',r:'#ff4d6d',w:'#ffffff',y:'#ffd84a'},r:['................','.....kkkkkk.....','...kkggkkkkkk...','..kkgkkkkkkggk..','..kgkkkrrkkkkk..','.kkkkrrrrrkkkkk.','.kkkrrrkrrrkkkk.','.kkkrrkwkrrkkgk.','.kkkrrrkrrrkkgk.','.kkkkrrrrrkkkkk.','..kkkkkrrkkkkk..','..kgkkkkkkkkyk..','...kkggkkkyyk...','.....kkkkyy.y...','.........y......','................']},
   chime_icon:{p:{b:'#c88848',p:'#c8b8ff',y:'#ffd84a',w:'#ffffff',d:'#7868a8'},r:['.......yy.......','......y..y......','...bbbbbbbbbb...','...bbbbbbbbbb...','....w..w..w.w...','....p..p..p.p...','....p..p..p.p...','....d..p..p.p...','....d..p..p.d...','.......d..p.d...','.......d..p.....','.......w..d.....','.......y..d.....','......yyy.......','.......y........','................']},
@@ -4275,13 +4289,289 @@ function drawBossFx(){
   }
   if(dropped.length&&on){const d=dropped[0];box(0,22,W,11,'rgba(80,10,20,.85)');txt('^ GRAB YOUR '+WD[d.id].name+' ON THE TOP PLATFORM ^',W/2,24,C.gold,8,'center')}
 }
+// ---- biome backdrops (Roger's Gemini export, biomes/all-biome-backdrops.js): two parallax layers behind the lanes.
+// Only the 7 live biomes; stages 1-5, classic and boss rush keep the old towers. Drawn inside the picture (TOP offset already set).
+// 1. Redwood Burrows (redwood) — Stages 6-10, Boss: rootmaw
+function backdrop_redwood(T, scroll, blink) {
+  const farS = scroll * 0.15, nearS = scroll * 0.35;
+  // Far layer: towering distant redwood trunks with subtle bark shadow
+  for (let i = 0; i < 8; i++) {
+    const x = R(((i * 60 - farS) % 480 + 480) % 480 - 40);
+    const w = 20 + (i * 11) % 14;
+    box(x, 0, w, H, T.far);
+    box(x + w - 4, 0, 4, H, T.shadow);
+  }
+  // Near layer: thicker foreground trunks with burrow hollows & root flares
+  for (let i = 0; i < 5; i++) {
+    const x = R(((i * 96 - nearS) % 480 + 480) % 480 - 48);
+    const w = 26 + (i * 7) % 12;
+    box(x, 0, w, H, '#241810');
+    box(x + 2, 0, 3, H, T.far); // faint bark ridge
+    // Burrow hollow opening low in the trunk (away from top HUD)
+    const hy = 132 + (i % 2) * 36;
+    box(x + 6, hy, w - 12, 14, T.shadow);
+    box(x + 8, hy - 2, w - 16, 2, T.shadow);
+    // Root flare at bottom
+    box(x - 6, H - 14, w + 12, 14, '#241810');
+    // Hanging vine swaying gently
+    const sway = R(Math.sin(blink * 1.4 + i) * 1.5);
+    box(x + w + 2 + sway, 18, 2, 22 + (i % 3) * 8, '#3a2a1c');
+  }
+  // Subtle drifting pollen / sawdust motes
+  c.fillStyle = T.tick;
+  c.globalAlpha = 0.25;
+  for (let i = 0; i < 10; i++) {
+    const mx = R(((i * 53 - farS * 0.6) % 480 + 480) % 480 - 20);
+    const my = R(24 + ((i * 29 + blink * 6) % 160));
+    c.fillRect(mx, my, 2, 2);
+  }
+  c.globalAlpha = 1;
+}
+
+// 2. Whispering Marsh (marsh) — Stages 6-10, Boss: gator
+function backdrop_marsh(T, scroll, blink) {
+  const farS = scroll * 0.15, nearS = scroll * 0.35;
+  // Far layer: misty cypress silhouettes
+  for (let i = 0; i < 8; i++) {
+    const x = R(((i * 60 - farS) % 480 + 480) % 480 - 40);
+    const w = 12 + (i * 5) % 10;
+    const h = 120 + (i * 29) % 50;
+    box(x, H - h, w, h, T.far);
+    box(x - 10, H - h, w + 20, 8, T.far); // flat canopy
+    box(x - 6, H - h + 8, 2, 14, T.far);  // hanging moss
+    box(x + w + 4, H - h + 8, 2, 18, T.far);
+  }
+  // Low mist band across the lower bayou
+  c.globalAlpha = 0.22;
+  box(0, 140, W, 24, T.far);
+  box(0, 174, W, 22, T.plat);
+  c.globalAlpha = 1;
+  // Near layer: buttressed trunks & cattail reeds swaying
+  for (let i = 0; i < 6; i++) {
+    const x = R(((i * 80 - nearS) % 480 + 480) % 480 - 30);
+    const sway = R(Math.sin(blink * 1.8 + i * 1.3) * 1.5);
+    // Reed clump
+    box(x + sway, 168, 2, 32, T.shadow);
+    box(x - 1 + sway, 164, 4, 7, '#253831'); // cattail head
+    box(x + 8 - sway, 174, 2, 26, T.shadow);
+    box(x + 7 - sway, 170, 4, 6, '#253831');
+    // Occasional cypress stump shadow
+    if (i % 2 === 0) {
+      box(x + 28, 128, 14, 72, T.shadow);
+      box(x + 24, 184, 22, 16, T.shadow);
+    }
+  }
+  // Subtle drifting fireflies
+  for (let i = 0; i < 8; i++) {
+    const pulse = 0.15 + 0.35 * (0.5 + 0.5 * Math.sin(blink * 2.5 + i * 2.1));
+    const fx = R(((i * 67 - farS * 0.5) % 480 + 480) % 480 - 20);
+    const fy = R(40 + ((i * 37 + Math.sin(blink + i) * 8) % 140));
+    c.globalAlpha = pulse;
+    box(fx, fy, 2, 2, '#9ee09e');
+  }
+  c.globalAlpha = 1;
+}
+
+// 3. Coral Shallows (shallows) — Stages 11-15, Boss: octopus
+function backdrop_shallows(T, scroll, blink) {
+  const farS = scroll * 0.15, nearS = scroll * 0.35;
+  // Soft sunlit caustic rays slanting down from the top
+  c.globalAlpha = 0.08;
+  for (let i = 0; i < 5; i++) {
+    const rx = R(((i * 96 - farS * 0.4) % 480 + 480) % 480 - 40);
+    for (let s = 0; s < 6; s++) {
+      box(rx + s * 6, s * 30, 18 - s, 30, T.tick);
+    }
+  }
+  c.globalAlpha = 1;
+  // Far layer: rounded coral reef domes & sea pillars
+  for (let i = 0; i < 8; i++) {
+    const x = R(((i * 60 - farS) % 480 + 480) % 480 - 40);
+    const h = 48 + (i * 23) % 64;
+    const w = 22 + (i * 9) % 16;
+    box(x, H - h, w, h, T.far);
+    box(x + 4, H - h - 6, w - 8, 6, T.far);
+  }
+  // Near layer: branching staghorn coral & swaying kelp
+  for (let i = 0; i < 6; i++) {
+    const x = R(((i * 80 - nearS) % 480 + 480) % 480 - 30);
+    const sway = R(Math.sin(blink * 2.0 + i) * 2);
+    // Kelp frond
+    for (let k = 0; k < 5; k++) {
+      box(x + R(sway * (k / 4)), H - 20 - k * 14, 3, 14, T.shadow);
+    }
+    // Staghorn silhouette
+    box(x + 32, H - 46, 6, 46, '#0b222c');
+    box(x + 26, H - 36, 6, 12, '#0b222c');
+    box(x + 38, H - 40, 6, 14, '#0b222c');
+  }
+  // Rising tiny bubbles
+  c.fillStyle = T.tick;
+  c.globalAlpha = 0.25;
+  for (let i = 0; i < 10; i++) {
+    const bx = R(((i * 51 - nearS * 0.3) % 480 + 480) % 480 - 20);
+    const by = R(H - ((blink * 18 + i * 27) % H));
+    c.fillRect(bx, by, 2, 2);
+  }
+  c.globalAlpha = 1;
+}
+
+// 4. Polar Shelf (polar) — Stages 16-20, Boss: polarbear
+function backdrop_polar(T, scroll, blink) {
+  const farS = scroll * 0.15, nearS = scroll * 0.35;
+  // Subtle calm aurora ribbon in upper sky
+  c.globalAlpha = 0.12;
+  for (let i = 0; i < 12; i++) {
+    const ax = i * 34;
+    const ay = R(10 + Math.sin(blink * 0.9 + i * 0.7) * 5);
+    box(ax, ay, 36, 6, '#7fe0d8');
+  }
+  c.globalAlpha = 1;
+  // Far layer: stepped glacier mountains
+  for (let i = 0; i < 6; i++) {
+    const x = R(((i * 80 - farS) % 480 + 480) % 480 - 40);
+    const h = 64 + (i * 31) % 60;
+    box(x, H - h, 54, h, T.far);
+    box(x + 10, H - h - 14, 34, 14, T.far);
+    box(x + 18, H - h - 22, 18, 8, T.far);
+    // Faint ice-cap rim
+    c.globalAlpha = 0.25;
+    box(x + 18, H - h - 22, 18, 3, T.tick);
+    c.globalAlpha = 1;
+  }
+  // Near layer: angular pack-ice ridges & shadow crevices
+  for (let i = 0; i < 6; i++) {
+    const x = R(((i * 80 - nearS) % 480 + 480) % 480 - 40);
+    const h = 34 + (i * 19) % 36;
+    box(x, H - h, 42, h, '#244864');
+    box(x + 28, H - h, 14, h, T.shadow);
+  }
+  // Drifting snow flurries (wind blowing left)
+  c.fillStyle = T.tick;
+  c.globalAlpha = 0.35;
+  for (let i = 0; i < 14; i++) {
+    const sx = R(((i * 37 - blink * 28 - farS * 0.5) % 480 + 480) % 480 - 20);
+    const sy = R((i * 23 + blink * 14) % H);
+    c.fillRect(sx, sy, 2, 2);
+  }
+  c.globalAlpha = 1;
+}
+
+// 5. Volcanic Caldera (caldera) — Stages 21-25, Boss: firebird
+function backdrop_caldera(T, scroll, blink) {
+  const farS = scroll * 0.15, nearS = scroll * 0.35;
+  const glow = 0.14 + 0.08 * Math.sin(blink * 2.2);
+  // Subtle magma haze near the bottom horizon
+  c.globalAlpha = glow;
+  box(0, H - 56, W, 56, '#ff5a1a');
+  c.globalAlpha = 1;
+  // Far layer: jagged caldera spires
+  for (let i = 0; i < 8; i++) {
+    const x = R(((i * 60 - farS) % 480 + 480) % 480 - 40);
+    const h = 58 + (i * 37) % 72;
+    const w = 34 + (i * 9) % 18;
+    box(x, H - h, w, h, T.far);
+    box(x + 8, H - h - 12, w - 16, 12, T.far);
+  }
+  // Near layer: dark basalt pillars with thin pulsing lava cracks
+  for (let i = 0; i < 6; i++) {
+    const x = R(((i * 80 - nearS) % 480 + 480) % 480 - 36);
+    const h = 42 + (i * 29) % 48;
+    box(x, H - h, 26, h, T.shadow);
+    box(x + 6, H - h - 8, 14, 8, T.shadow);
+    // Faint vertical magma fissure
+    c.globalAlpha = 0.35 + 0.2 * Math.sin(blink * 3 + i);
+    box(x + 12, H - h + 10, 2, h - 16, T.tick);
+    c.globalAlpha = 1;
+  }
+  // Rising ember sparks
+  c.fillStyle = T.tick;
+  c.globalAlpha = 0.45;
+  for (let i = 0; i < 12; i++) {
+    const ex = R(((i * 43 - farS * 0.5 + Math.sin(blink * 2 + i) * 6) % 480 + 480) % 480 - 20);
+    const ey = R(H - ((blink * 22 + i * 29) % H));
+    c.fillRect(ex, ey, 2, 2);
+  }
+  c.globalAlpha = 1;
+}
+
+// 6. Abyssal Trench (trench) — Stages 21-25, Boss: leviathan
+function backdrop_trench(T, scroll, blink) {
+  const farS = scroll * 0.15, nearS = scroll * 0.35;
+  // Far layer: sheer trench walls & distant ridges
+  for (let i = 0; i < 6; i++) {
+    const x = R(((i * 80 - farS) % 480 + 480) % 480 - 40);
+    const h = 76 + (i * 41) % 68;
+    box(x, H - h, 50, h, T.far);
+    box(x + 10, H - h - 14, 30, 14, T.far);
+  }
+  // Near layer: dark hydrothermal vent chimneys
+  for (let i = 0; i < 5; i++) {
+    const x = R(((i * 96 - nearS) % 480 + 480) % 480 - 30);
+    const h = 52 + (i * 23) % 44;
+    box(x, H - h, 18, h, '#050a18');
+    box(x + 3, H - h - 8, 12, 8, '#050a18');
+    // Subtle pulsing vent plume
+    const drift = R(Math.sin(blink * 1.5 + i) * 3);
+    c.globalAlpha = 0.2;
+    box(x + 5 + drift, H - h - 22, 8, 14, T.far);
+    c.globalAlpha = 1;
+  }
+  // Drifting bioluminescent specks
+  for (let i = 0; i < 12; i++) {
+    const pulse = 0.15 + 0.4 * (0.5 + 0.5 * Math.sin(blink * 2.2 + i * 1.7));
+    const bx = R(((i * 47 - farS * 0.4) % 480 + 480) % 480 - 20);
+    const by = R(20 + ((i * 31) % 170));
+    c.globalAlpha = pulse;
+    box(bx, by, 2, 2, T.tick);
+  }
+  c.globalAlpha = 1;
+}
+
+// 7. Skyward Citadel (citadel) — Stages 21-25, Boss: chimera
+function backdrop_citadel(T, scroll, blink) {
+  const farS = scroll * 0.15, nearS = scroll * 0.35;
+  // Far layer: high drifting cloud banks & distant citadel towers
+  for (let i = 0; i < 6; i++) {
+    const x = R(((i * 80 - farS) % 480 + 480) % 480 - 40);
+    // Distant spire silhouette
+    const h = 64 + (i * 29) % 52;
+    box(x + 12, H - h, 24, h, T.far);
+    box(x + 18, H - h - 18, 12, 18, T.far);
+    box(x + 22, H - h - 28, 4, 10, T.far);
+    // Soft cloud puff at spire base
+    box(x - 6, H - 30, 56, 14, T.far);
+    box(x + 4, H - 38, 34, 8, T.far);
+  }
+  // Near layer: low-contrast sandstone ruin columns & archways
+  for (let i = 0; i < 5; i++) {
+    const x = R(((i * 96 - nearS) % 480 + 480) % 480 - 30);
+    const h = 44 + (i * 19) % 36;
+    box(x, H - h, 14, h, '#9ec4e4');
+    box(x - 3, H - h, 20, 4, '#9ec4e4'); // column capital
+    box(x + 10, H - h + 4, 4, h - 4, T.shadow); // faint right-side shadow
+  }
+  // Subtle horizontal wind streaks
+  c.fillStyle = T.tick;
+  c.globalAlpha = 0.25;
+  for (let i = 0; i < 8; i++) {
+    const wx = R(((i * 71 - blink * 42 - nearS * 0.5) % 480 + 480) % 480 - 40);
+    const wy = R(24 + ((i * 29) % 150));
+    c.fillRect(wx, wy, 14 + (i % 3) * 6, 1);
+  }
+  c.globalAlpha = 1;
+}
+const BACKDROP_VEIL=.4;
+const BACKDROPS={'REDWOOD BURROWS':backdrop_redwood,'WHISPERING MARSH':backdrop_marsh,'CORAL SHALLOWS':backdrop_shallows,'POLAR SHELF':backdrop_polar,
+  'VOLCANIC CALDERA':backdrop_caldera,'ABYSSAL TRENCH':backdrop_trench,'SKYWARD CITADEL':backdrop_citadel};
 function drawWorld(){
   const T=TH();
-  c.setTransform(1,0,0,1,0,0);
+  c.setTransform(1,0,0,1,0,TOP);
   box(0,0,W,H,T.bg);
   if(shake>0&&OPT.shake)c.translate(R(mr(-2,2)),R(mr(-2,2)));
-  c.fillStyle=T.far;
-  for(const t of towers){const x=((t.x-scroll*.25)%480+480)%480-40;c.fillRect(R(x),H-t.h,t.w,t.h)}
+  const bd=BACKDROPS[T.name];
+  if(bd){bd(T,scroll,blink);c.globalAlpha=BACKDROP_VEIL;box(0,0,W,H,T.bg);c.globalAlpha=1} // a wash of sky colour keeps it behind the animals
+  else{c.fillStyle=T.far;for(const t of towers){const x=((t.x-scroll*.25)%480+480)%480-40;c.fillRect(R(x),H-t.h,t.w,t.h)}}
   for(const y of L){
     box(0,y,W,4,T.plat);
     c.fillStyle=T.tick;for(let x=-(scroll%16);x<W;x+=16)c.fillRect(R(x),y,6,1);
@@ -4344,7 +4634,7 @@ function drawWorld(){
   for(const p of pt)box(R(p.x),R(p.y),2,2,p.col);
   // owl scout: mark the next animal's platform
   if(has('owlscout')&&G.phase==='fight'&&spawnT<.8&&Math.floor(blink*6)%2){const y=L[G.nextLane]-10;box(W-6,y,4,6,C.gold);box(W-8,y+2,2,2,C.gold)}
-  c.setTransform(1,0,0,1,0,0);
+  c.setTransform(1,0,0,1,0,TOP);
   if(has('midnight')){
     const g=c.createRadialGradient(P.x+4,P.y-9,24,P.x+4,P.y-9,130);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(4,3,10,.93)');
     c.fillStyle=g;c.fillRect(0,22,W,H-22);
@@ -4386,6 +4676,16 @@ function wrapTxt(s,n){const out=[];let line='';for(const w of String(s).split(' 
 const CLOV={x:W/2-130,cy:66,ch:56,cw:118,gap:8,ax:W/2-130-24,bx:W/2+130+6,ay:80,aw:18,ah:28,tx:W/2-36,ty:156,tw:72,th:14};
 const clovCard=i=>({x:CLOV.x+8+i*(CLOV.cw+CLOV.gap),y:CLOV.cy,w:CLOV.cw,h:CLOV.ch});
 function panel(x,y,w,h,col){box(x-2,y-2,w+4,h+4,col||C.gold);box(x,y,w,h,C.panel)}
+// the message slot on top, then the 384x216 picture under it
+function drawFrame(){
+  c.setTransform(1,0,0,1,0,0);c.globalAlpha=1;
+  box(0,0,W,TOP,'#0e0c18');box(0,TOP-1,W,1,'#2a2540');
+  if(G&&G.msgs&&G.msgs.length&&st!=='title'&&st!=='music'&&st!=='coll'&&st!=='lboard'){const m=G.msgs[0];
+    if(m.b){txt(m.a,W/2,2,m.col,8,'center');txt(m.b,W/2,13,C.ink,8,'center')}else txt(m.a,W/2,8,m.col,8,'center')}
+  c.setTransform(1,0,0,1,0,TOP);
+  draw();
+  c.setTransform(1,0,0,1,0,0);
+}
 function draw(){
   if(st==='menu'){if(menu.from==='title')drawTitle();else{drawWorld();drawHUD()}box(0,0,W,H,'rgba(14,12,24,.75)');drawMenu();return}
   if(st==='title'){drawTitle();return}
@@ -4401,7 +4701,6 @@ function draw(){
     const bs=en.find(e=>e.d.boss&&!e.fed);
     if(bs){box(W/2-100,26,200,6,C.dark);box(W/2-99,27,R(198*Math.min(1,(bs.max-bs.hp)/bs.max)),4,C.gold);txt(bs.d.name,W/2,34,C.hp,8,'center')}
     if(touchUI())drawTouch();else drawButtons(1);
-    if(G.msgs.length&&!dropped.length){const m=G.msgs[0];box(0,24,W,m.b?24:14,'rgba(14,12,24,.85)');txt(m.a,W/2,27,m.col,8,'center');if(m.b)txt(m.b,W/2,38,C.ink,8,'center')}
     if(ceaseFire()&&Math.floor(blink*3)%2)txt('HOLD',R(P.x+4),R(P.y-30),C.hp,8,'center');
     if(G.dev)drawDevBtns(); // on top of messages so they can always be tapped
     drawSynPop();
@@ -5139,7 +5438,7 @@ function frame(ts){
   else{if(st==='slot')updSlot(dt);if(st==='shop'&&shop.mt>0)shop.mt-=dt;particles(dt)}
   shake=Math.max(0,shake-dt);
   musicTick();
-  draw();
+  drawFrame();
   requestAnimationFrame(frame);
 }
 
@@ -5267,7 +5566,7 @@ addEventListener('keyup',e=>{
 });
 // touch / mouse
 const ptrs=new Map();
-const gpos=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)/r.width*W,(e.clientY-r.top)/r.height*H]};
+const gpos=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)/r.width*W,(e.clientY-r.top)/r.height*CVH-TOP]};
 function tapMenu(gx,gy){
   if(st==='title'){
     if(gy>=158&&gy<=180){const k=gx<W/2?0:1;if(k===0&&!loadRun())return;if(setup.row!==6||setup.col!==k)setup.confirm=0;setup.row=6;setup.col=k;menuOK()}
@@ -5399,7 +5698,7 @@ const endPtr=e=>{
   const role=touchPtrs.get(e.pointerId);
   if(role){touchPtrs.delete(e.pointerId);if(role==='stick'){TC.stick=null;TC.mx=0;TC.vy=0}else if(role==='dpad'){TC.dpad=null;TC.mx=0;TC.vy=0}else TC.swipe=null;return}
   const p=ptrs.get(e.pointerId);if(!p)return;ptrs.delete(e.pointerId);
-  if(e.type==='pointerup'&&!p.drag&&performance.now()-p.t<400&&st==='play'){const r=cv.getBoundingClientRect();move(p.sy-r.top<r.height/2?-1:1)}
+  if(e.type==='pointerup'&&!p.drag&&performance.now()-p.t<400&&st==='play'){const r=cv.getBoundingClientRect();move((p.sy-r.top)/r.height*CVH-TOP<H/2?-1:1)}
 };
 cv.addEventListener('pointerup',endPtr);cv.addEventListener('pointercancel',endPtr);
 cv.addEventListener('contextmenu',e=>e.preventDefault());
@@ -5410,7 +5709,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&st==='play
 
 newSetup();reset();
 // test hook: the automated tests (tests/game.test.mjs) set __MANDA_TEST__ to drive the game without a screen
-if(globalThis.__MANDA_TEST__)globalThis.__MANDA__={get P(){return P},clearStage,MELEE_ANIM,FIRST_DATE,SYNS,BOBA_SPD,vinylStep,VINYL_T,shopBuy,sellList,sellPrice,sellOK,sellNav,removeItem,get shop(){return shop},get swap(){return swap},HAMMER_KNOCK,QUEEN_BEE_VX,OCT,get swells(){return swells},WALK_MIN,groundSpd,GROUND_RAMP,get spd(){return spd},chimeStep,chimeNext,CHIME_STEP,CHIME_MAX,METRO_BEAT,METRO_WIN,onBeat,SPRING_HOP,get dams(){return dams},DAM_HP,DAM_FOOD,get eb(){return eb},BEAN_BOX,get bul(){return bul},shot,keys,endlessTier,endlessSp,say,SPR,SPR_ALIAS,iconOf,sprite,drawGirl,collIcon,drawSlotTok,get c(){return c},SFX_BASE,MUS_BASE,get mines(){return mines},get overTab(){return overTab},get overSel(){return overSel},OV_LIST_Y,OV_ROWH,hurt,overTap,OV_NEXT,OV_X,OV_W,OV_TAB_Y,get nameTap(){return nameTap},get nameOpen(){return nameOpen},get menu(){return menu},MENU_ROWS,get OPT(){return OPT},get holdFire(){return holdFire},layout,get G(){return G},get st(){return st},set st(v){st=v},get en(){return en},get chest(){return chest},get slot(){return slot},get shop(){return shop},get setup(){return setup},
+if(globalThis.__MANDA_TEST__)globalThis.__MANDA__={get P(){return P},clearStage,MELEE_ANIM,BACKDROPS,BACKDROP_VEIL,drawWorld,TOP,CVH,drawFrame,quotaOf,shieldDrop,SHOP_MUL,shopMul,ammoDrop,DROP_CUT,dropMul,RELIC_POW,RELIC_TAX,beginStage,FIRST_DATE,SYNS,BOBA_SPD,vinylStep,VINYL_T,shopBuy,sellList,sellPrice,sellOK,sellNav,removeItem,get shop(){return shop},get swap(){return swap},HAMMER_KNOCK,QUEEN_BEE_VX,OCT,get swells(){return swells},WALK_MIN,groundSpd,GROUND_RAMP,get spd(){return spd},chimeStep,chimeNext,CHIME_STEP,CHIME_MAX,METRO_BEAT,METRO_WIN,onBeat,SPRING_HOP,get dams(){return dams},DAM_HP,DAM_FOOD,get eb(){return eb},BEAN_BOX,get bul(){return bul},shot,keys,endlessTier,endlessSp,say,SPR,SPR_ALIAS,iconOf,sprite,drawGirl,collIcon,drawSlotTok,get c(){return c},SFX_BASE,MUS_BASE,get mines(){return mines},get overTab(){return overTab},get overSel(){return overSel},OV_LIST_Y,OV_ROWH,hurt,overTap,OV_NEXT,OV_X,OV_W,OV_TAB_Y,get nameTap(){return nameTap},get nameOpen(){return nameOpen},get menu(){return menu},MENU_ROWS,get OPT(){return OPT},get holdFire(){return holdFire},layout,get G(){return G},get st(){return st},set st(v){st=v},get en(){return en},get chest(){return chest},get slot(){return slot},get shop(){return shop},get setup(){return setup},
   MUS,SONG_IDS,WEAPONS,ITEMS,ACTIVES,addItem,addWeapon,applyRes,befriend,spawnBoss,get mroom(){return mroom},MUS_TABS,saveRun,loadRun,continueRun,setRaw:v=>localStorage.setItem('fl-run',v),get bul(){return bul},get pk(){return pk},get lbv(){return lbv},LB,lbRuns,localRuns,setName,get NAME(){return NAME},boardOf,openBoard,LB_CATS,ASC,AL,unlockAsc,ascOpen,rollItem,tapMenu,SHOP,setChest:c=>{chest=c},TIERS,RAR_POW,rollTier,rollWeapon,openShop,get cn(){return cn},get scents(){return scents},get lionW(){return lionW},get night(){return night},get coll(){return COLL},BOSS_ORDER,get dropped(){return dropped},hurt,equip,takePickup,finite,mk,feed,bearRage,BEAR_SPD,get snacks(){return snacks},CLOV,clovCard,openChest,chamTarget,finite,crownPals,shieldMax,ammoMax,clipEmpty,serpentBonus,dmgMul,goEndless,endBtns,get endSel(){return endSel},get SHIELD_MAX(){return shieldMax()},HEART_ROW,bossChest,get chestS(){return chest},beginStage,priceOf,devStage,neckOf,neckLane,NECK_MAX,spawn,FOES,BIOMES,octoUpd,polarUpd,BEAR,get pwaves(){return pwaves},get floes(){return floes},get bearRush(){return bearRush},get whiteout(){return whiteout},get inks(){return inks},get swells(){return swells},get surge(){return surge},get jetWarn(){return jetWarn},groundSpd,tierOf,foeSpdMul,foeHpAdd,spawnGap,hbox,HIT_H,straightShot,biomeOf,bioTier,rollBiomes,BIOME_BOSSES,devBiome,TH,lob,get lobs(){return lobs},get rwaves(){return rwaves},get caveIn(){return caveIn},get dev(){return dev},shopMul,setChestRaw:c=>{chest=c},get slotS(){return slot},migClassic,setLS:(k,v)=>localStorage.setItem(k,v),copyTarget,get bfx(){return bfx},get abyss(){return abyss},updTier5,pushLane,abyssLights,T5,PHX,LEV,CHI,setBfx:v=>{bfx=v}};
 document.fonts?.load('8px "Press Start 2P"');
 const hot=window.claude?.hot;

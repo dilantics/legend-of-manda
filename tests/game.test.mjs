@@ -12,7 +12,7 @@ function boot() {
   const grad = { addColorStop() {} };
   const ctx = new Proxy({ createRadialGradient: () => grad }, { get: (t, k) => (k in t ? t[k] : () => {}), set: (t, k, v) => ((t[k] = v), true) });
   const canvasL = {}, winL = {};
-  const canvas = { getContext: () => ctx, addEventListener: (t, f) => (canvasL[t] = f), focus() {}, getBoundingClientRect: () => ({ top: 0, left: 0, width: 768, height: 432 }), setPointerCapture() {} };
+  const canvas = { getContext: () => ctx, addEventListener: (t, f) => (canvasL[t] = f), focus() {}, getBoundingClientRect: () => ({ top: 0, left: 0, width: 768, height: 480 }), setPointerCapture() {} };
   const param = () => ({ value: 0, setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {} });
   const node = () => ({ gain: param(), frequency: param(), Q: param(), type: '', buffer: null, connect: x => x, start() {}, stop() {}, setPeriodicWave() {} });
   let clock = 0, now = 0;
@@ -30,7 +30,7 @@ function boot() {
   };
   new Function(...Object.keys(g), 'globalThis.__MANDA_TEST__=true;' + code)(...Object.values(g));
   const T = globalThis.__MANDA__;
-  const tap = (gx, gy) => canvasL.pointerdown({ clientX: gx * 2, clientY: gy * 2, pointerId: 1, preventDefault() {} });
+  const tap = (gx, gy) => canvasL.pointerdown({ clientX: gx * 2, clientY: (gy + 24) * 2, pointerId: 1, preventDefault() {} });
   let shift = false;
   T.shiftKey = v => (shift = v);
   const key = (k, up) => (up ? winL.keyup : winL.keydown)({ key: k, shiftKey: shift, preventDefault() {}, repeat: false });
@@ -899,7 +899,7 @@ test('caterpillar: weak start, cocoon at 20 friends, butterfly at 40, and no for
   assert.equal(T.G.catN, 20);
 });
 
-test('shop prices go up 1.5x each lap, and replaced animals are sent home', () => {
+test('shop prices go up each lap (x1, x1.5, x2.75, x4.25, x6.25), and replaced animals are sent home', () => {
   const { T, key, step } = boot();
   step(3); key('x');
   for (const k of ['s', 's', 's', 's', 's', 's', 'Enter']) key(k);
@@ -907,7 +907,7 @@ test('shop prices go up 1.5x each lap, and replaced animals are sent home', () =
   const row = { t: 'item', id: 'honey' };
   const prices = [1, 2, 3, 4, 5].map(l => { T.G.lap = l; return T.priceOf(row); });
   for (let i = 1; i < 5; i++) assert.ok(prices[i] > prices[i - 1], prices.join(', '));
-  assert.ok(Math.abs(prices[4] / prices[0] - 5.06) < .6, prices.join(', '));
+  assert.ok(Math.abs(prices[4] / prices[0] - 6.25) < .6, prices.join(', '));
   T.G.lap = 1;
   for (const id of ['archerfish', 'cat', 'owl', 'beaver']) { T.addWeapon(id, 'shop'); T.st = 'play' }
   T.addWeapon('eel', 'shop'); key('ArrowRight'); key('Enter');
@@ -2376,7 +2376,7 @@ test('difficulty steps by set of 5: enemy speed, extra food and arrival rate onl
   }
   assert.ok(T.spawnGap(1) > T.spawnGap(5) && T.spawnGap(5) > T.spawnGap(6), 'arrivals speed up a little inside a set, more at a new set');
   assert.deepEqual([1, 6, 11, 16, 21, 25].map(T.foeHpAdd), [0, 1, 2, 3, 4, 4]);
-  assert.ok(Math.abs(T.foeSpdMul(25) - 1.32) < 1e-9);
+  assert.ok(Math.abs(T.foeSpdMul(25) - 1.44) < 1e-9);
   T.G.stage = 8; T.en.length = 0; T.mk('badger', 2, 200); assert.equal(T.en[0].max, T.FOES.badger.hp + 1);
 });
 
@@ -2853,4 +2853,88 @@ test('sheet music plays C-G-C (two hops one way from the top, middle or bottom) 
   assert.ok(vi.desc.length <= 32 && /FULL STAFF/.test(vi.desc), vi.desc);
   assert.match(html, /MELODY! C - G - C/); assert.match(html, /Math\.abs\(b-a\)===1&&a%2===0/);
   assert.match(html, /txt\(i%2\?'G':'C'/, 'note letters on the platforms');
+});
+
+test('cursed relic: epic, +35% food, takes 5 coins at the start of each stage but never goes below 0', () => {
+  const { T } = startRun();
+  const it = T.ITEMS.find(i => i.id === 'relic'); assert.ok(it && it.rar === 3 && it.desc.length <= 32);
+  assert.ok(T.SPR.relic_icon, 'has an icon');
+  T.st = 'play'; const base = T.dmgMul(); T.addItem('relic');
+  assert.ok(Math.abs(T.dmgMul() / base - 1.35) < 1e-9);
+  T.P.coins = 12; T.beginStage(); assert.equal(T.P.coins, 7);
+  T.P.coins = 3; T.beginStage(); assert.equal(T.P.coins, 0, 'down to 0, never negative');
+  T.beginStage(); assert.equal(T.P.coins, 0);
+});
+
+test('balance pass: friends needed grow slower later, sets 3-5 shops cost more, shields and ammo drop less', () => {
+  const { T } = startRun();
+  assert.deepEqual([1, 5, 6, 10, 15, 20, 21, 25].map(T.quotaOf), [12, 36, 41, 61, 86, 111, 115, 129]);
+  assert.deepEqual(T.SHOP_MUL, [1, 1.5, 2.75, 4.25, 6.25]);
+  const at = st => { T.G.stage = st; return [T.ammoDrop(), T.shieldDrop()] };
+  assert.deepEqual(at(1), [.1, 1 / 80], 'set 1 keeps the old rates'); assert.deepEqual(at(10), [.1, 1 / 80], 'set 2 too');
+  assert.ok(Math.abs(at(11)[0] - .08) < 1e-9 && Math.abs(at(16)[0] - .065) < 1e-9 && Math.abs(at(21)[0] - .05) < 1e-9, 'cut grows each set from 3');
+  assert.ok(at(30)[1] < at(25)[1], 'endless cuts a little more');
+  T.G.stage = 21; const s21 = T.shieldDrop();
+  T.addItem('max30102'); assert.ok(Math.abs(T.shieldDrop() / s21 - 1.15) < 1e-9, 'MAX30102 adds only 15%');
+});
+
+test('taller canvas: messages sit in their own slot above the picture, never over the top platform', () => {
+  const { T, step } = startRun();
+  const ctx = T.c, texts = [], tf = [];
+  const ot = ctx.fillText, os = ctx.setTransform;
+  ctx.fillText = (s, x, y) => texts.push([s, y, tf.at(-1)]);
+  ctx.setTransform = (a, b, cc, d, e, f) => tf.push(f);
+  T.say('HELLO THERE', 'SECOND LINE');
+  T.drawFrame();
+  const hello = texts.find(t => String(t[0]).includes('HELLO'));
+  assert.ok(hello, 'message drawn');
+  assert.equal(hello[2], 0, 'drawn with no picture offset');
+  assert.ok(hello[1] + 8 <= T.TOP, 'inside the top slot');
+  assert.ok(tf.includes(T.TOP), 'the picture is pushed down by the slot');
+  assert.equal(T.TOP, 24); assert.equal(T.CVH, 240);
+  ctx.fillText = ot; ctx.setTransform = os;
+});
+
+test('giant polar bear whiteout: the bear is hidden where it stands, only the charging eyes show', () => {
+  const { T, step } = startRun();
+  T.st = 'play'; T.G.quota = 1e9; T.G.stage = 20; T.G.lap = 4; T.G.phase = 'fight'; T.en.length = 0;
+  T.spawnBoss('polarbear'); const b = T.en.find(e => e.d.boss); b.gap = 0; b.queue = ['r1'];
+  for (let i = 0; i < 60 * 20 && !T.whiteout; i++) { T.P.inv = 5; T.P.hp = T.P.max; step(1) }
+  assert.ok(T.whiteout && b.whiteout, 'whiteout started');
+  T.bearRush.length = 0;
+  const ctx = T.c, rects = [], old = ctx.fillRect, os = ctx.setTransform; let oy = 0;
+  ctx.setTransform = (a, bb, cc, d, e, f) => { oy = f };
+  ctx.fillRect = (x, y, w, h) => rects.push([x, y - (oy === T.TOP ? 0 : T.TOP), w, h, ctx.fillStyle]);
+  T.drawFrame();
+  ctx.fillRect = old; ctx.setTransform = os;
+  const bx = Math.round(b.x), red = ['#ff2e4c', '#14111f'];
+  const eyes = rects.filter(r => r[2] === 3 && r[3] === 3 && r[0] >= bx - 2 && r[0] <= bx + b.d.w + 2 && red.includes(r[4]));
+  assert.equal(eyes.length, 0, 'no eyes drawn at the bear\'s standing spot');
+});
+
+test('biome backdrops: each of the 7 live biomes draws its own backdrop behind the lanes; stages 1-5 and classic keep the towers', () => {
+  const { T } = startRun();
+  T.st = 'play';
+  assert.deepEqual(Object.keys(T.BACKDROPS).sort(), T.BIOMES.map(b => b.name).sort(), 'one backdrop per live biome, no shelved ones');
+  assert.ok(T.BACKDROP_VEIL > .2 && T.BACKDROP_VEIL < .6, 'backdrop is washed back so animals stand out');
+  const ctx = T.c, old = ctx.fillRect; let rects = [];
+  ctx.fillRect = (x, y, w, h) => rects.push([x, y, w, h, ctx.fillStyle, ctx.globalAlpha]);
+  const draw = () => { rects = []; T.drawWorld(); return rects };
+  for (const b of T.BIOMES) {
+    T.G.stage = b.first; T.G.bio = { ...(T.G.bio || {}), [b.first]: b.name };
+    assert.equal(T.TH().name, b.name);
+    let called = 0; const fn = T.BACKDROPS[b.name]; T.BACKDROPS[b.name] = (...a) => { called++; return fn(...a) };
+    const r = draw(); T.BACKDROPS[b.name] = fn;
+    assert.equal(called, 1, b.name + ' backdrop drawn');
+    const plat = r.findIndex(q => q[1] === 56 && q[2] === 384 && q[4] === b.plat);
+    assert.ok(plat > 0, b.name + ': lanes drawn after (on top of) the backdrop');
+    assert.ok(r.every(q => q.slice(0, 4).every(Number.isFinite)), b.name + ': no broken numbers');
+    assert.equal(ctx.globalAlpha, 1, b.name + ': alpha put back');
+  }
+  // stage 1 and classic: no backdrop, the old towers
+  for (const fn of Object.keys(T.BACKDROPS)) { const f = T.BACKDROPS[fn]; T.BACKDROPS[fn] = () => assert.fail('no backdrop for ' + fn) ; T.BACKDROPS['_' + fn] = f }
+  T.G.stage = 1; draw();
+  T.G.classic = true; T.G.stage = 7; draw(); T.G.classic = false;
+  for (const fn of Object.keys(T.BACKDROPS)) if (fn[0] === '_') { T.BACKDROPS[fn.slice(1)] = T.BACKDROPS[fn]; delete T.BACKDROPS[fn] }
+  ctx.fillRect = old;
 });
