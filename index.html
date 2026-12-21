@@ -759,16 +759,17 @@ function shot(o){
 const HAMMER_KNOCK=48; // how far the hammerhead's smash knocks an animal back (px); bosses don't move
 function melee(o){
   const m=Object.assign({reach:20,h:12,dx:8,lanes:[0],dmg:2,style:'box',dur:.12,col:WD[P.w].col},o);
-  const dmg=m.dmg*S,hit=[];
+  const dmg=m.dmg*S,hit=[],seg=new Set();
   for(const r of m.lanes){
     const ln=P.lane+r;if(ln<0||ln>4)continue;
     const cy=(r===0?P.y:L[ln])-8,rx=P.x+m.dx,ry=cy-m.h/2;
     for(const e of en)if(solid(e)&&!hit.includes(e)&&ov(rx,ry,m.reach,m.h,...hbox(e)))hit.push(e);
+    for(const e of en)if(e.type==='centipede'&&e.segs&&solid(e)&&!hit.includes(e)&&e.segs.some(g=>g.x<W&&ov(rx,ry,m.reach,m.h,g.x,g.y-8,10,8))){hit.push(e);seg.add(e)} // a body segment takes half
     for(const b of eb)if(!b.dead&&ov(rx,ry,m.reach,m.h,b.x,b.y,4,3)){b.dead=1;burst(b.x,b.y,m.col,3)}
   }
   if(!m.nofx)P.mfx.push({style:m.style,t:m.dur,dur:m.dur,reach:m.reach,h:m.h,lanes:m.lanes,dx:m.dx,col:m.fx||m.col});
   for(const e of hit){
-    let d=dmg;
+    let d=dmg*(seg.has(e)?CEN.segMul:1);
     if(m.crit&&rng()<m.crit){d*=4;burst(e.x+e.w/2,e.y-e.h,C.gold,6)}
     if(!shelled(e)&&e.type!=='bear'&&!e.d.boss&&e.ph!==2)e.x+=6+(has('bigbites')?4:0);
     const was=e.fed,landed=feed(e,d,{k:'melee'}); // false when nothing landed, e.g. a turtle in its shell
@@ -2663,7 +2664,7 @@ function updTier5(dt){
       else if((f.k==='bone'||f.k==='dust')&&!b.dead&&f.lane===ln&&Math.abs(b.x-f.x)<(f.k==='dust'?9:6)){b.dead=1;burst(b.x,b.y,f.k==='dust'?'#c8b0a2':'#ebe4d8',3)}
     if(!b.dead&&!b.vy)for(const e of en)if(e.type==='cloudmanta'&&!e.fed&&e.cloud>0&&e.lane===ln&&b.x>e.x-26&&b.x<e.x-2){b.dead=1;burst(b.x,b.y,'#ffffff',3);
       if((e.cloud-=b.dmg||1)<=0){e.cloud=0;e.cloudT=T5.cloudBack;burst(e.x-14,e.y-8,'#ffffff',10);sfx('pop')}break}
-    if(!b.dead)for(const e of en)if(e.type==='centipede'&&e.segs&&!e.hidden&&!e.fed)for(const g of e.segs)if(g.x<W&&b.x+b.w>g.x&&b.x<g.x+10&&Math.abs(b.y-(g.y-4))<8){b.dead=1;burst(b.x,b.y,'#ffd84a',3);sfx('tink');break}} // the centipede's body is a wall
+    if(!b.dead)for(const e of en)if(e.type==='centipede'&&e.segs&&!e.hidden&&!e.fed)for(const g of e.segs)if(g.x<W&&b.x+b.w>g.x&&b.x<g.x+10&&Math.abs(b.y-(g.y-4))<8){b.dead=1;burst(b.x,b.y,'#ffd84a',3);if(!b.hit.has(e)){b.hit.add(e);feed(e,(b.dmg||1)*CEN.segMul,{k:b.nomod?'misc':'shot',proj:b,col:b.col})}break}} // the centipede's body is a wall, but any segment takes half food (Roger 2026-12-21)
   if(!en.some(e=>e.d.boss&&!e.fed))bfx=bfx.filter(f=>f.k!=='coil'&&f.k!=='beam'&&f.k!=='rush'&&!(f.k==='bolt'&&!f.storm)&&!(f.k==='burn'&&!f.vent)&&f.k!=='gap'&&f.k!=='boulder'&&f.k!=='devil'&&f.k!=='sweep'&&f.k!=='wshadow'&&f.k!=='wpuff'&&f.k!=='safe'&&f.k!=='cdust');
 }
 // lobs that land and leave something behind
@@ -2856,7 +2857,7 @@ const T3={hareSit:.5,hareDash:3,martenGap:1.5,martenLeap:.35,flapEvery:3,flapT:1
   cricketHop:.45,cricketGap:.9,tetraAmp:20,oilAim:.5,oilCd:2.6,pebbleV:120,
   geckoDrop:.3,geckoRun:1.7,geckoSee:34,whipNear:50,whipWait:.4,whipLunge:.3,whipReach:9,batTuck:.6,batCd:3,ringV:55,crystalDefl:95};
 const WOLF={crouch:.8,lungeV:330,backV:200,howl:1,pounceWarn:.6,pounceT:.45,landT:1,puffV:120,puffT:3,winded:3,rage:.75,safeT:2.6};
-const CEN={coil:1.5,lunge:60,lungeV:230,upV:300,rear:.8,globGap:.45,dustWarn:1,dropT:.25,skitV:200,segs:14,segGap:12,casc:3,cascGap:.7,rcRear:1,winded:3,rage:.75,home:215};
+const CEN={coil:1.5,lunge:60,lungeV:230,upV:300,rear:.8,globGap:.45,dustWarn:1,dropT:.25,skitV:200,segs:14,segGap:12,segMul:.5,casc:3,cascGap:.7,rcRear:1,winded:3,rage:.75,home:215};
 let moon=0; // Night Taiga's blood moon tint (0..1)
 function t3Foe(e,dt){
   switch(e.type){
@@ -6927,7 +6928,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&st==='play
 
 newSetup();reset();
 // test hook: the automated tests (tests/game.test.mjs) set __MANDA_TEST__ to drive the game without a screen
-if(globalThis.__MANDA_TEST__)globalThis.__MANDA__={get P(){return P},clearStage,MELEE_ANIM,SHOP_DELAY,SELL_CUT,ALL_BOSSES,endlessBossHp,bossHP,SPIT_V,PUFF_SPINE_CD,INK_BIG,drawShallowsFX,BADGER_HEAL,CITY_PLAINS,stripOneLine,CAT_COCOON,CAT_FLY,COCOON_HIT,CAT_WING,cocoon,BACKDROPS,BACKDROP_VEIL,drawWorld,TOP,CVH,drawFrame,quotaOf,shieldDrop,SHOP_MUL,shopMul,ammoDrop,DROP_CUT,dropMul,RELIC_POW,RELIC_TAX,beginStage,FIRST_DATE,SYNS,BOBA_SPD,vinylStep,VINYL_T,VINYL_CD,stripInfo,HAZ_TXT,shopBuy,sellList,sellPrice,sellOK,sellNav,removeItem,get shop(){return shop},get swap(){return swap},HAMMER_KNOCK,QUEEN_BEE_VX,OCT,get swells(){return swells},WALK_MIN,groundSpd,GROUND_RAMP,get spd(){return spd},chimeStep,chimeNext,CHIME_STEP,CHIME_MAX,METRO_BEAT,METRO_WIN,onBeat,SPRING_HOP,get dams(){return dams},DAM_HP,DAM_FOOD,get eb(){return eb},BEAN_BOX,get bul(){return bul},shot,keys,endlessTier,endlessSp,say,SPR,SPR_ALIAS,iconOf,sprite,drawGirl,collIcon,drawSlotTok,get c(){return c},SFX_BASE,MUS_BASE,get mines(){return mines},get overTab(){return overTab},get overSel(){return overSel},OV_LIST_Y,OV_ROWH,hurt,overTap,OV_NEXT,OV_X,OV_W,OV_TAB_Y,get nameTap(){return nameTap},get nameOpen(){return nameOpen},get menu(){return menu},MENU_ROWS,get OPT(){return OPT},get holdFire(){return holdFire},layout,get G(){return G},get st(){return st},set st(v){st=v},get en(){return en},get chest(){return chest},get slot(){return slot},get shop(){return shop},get setup(){return setup},
+if(globalThis.__MANDA_TEST__)globalThis.__MANDA__={get P(){return P},clearStage,MELEE_ANIM,SHOP_DELAY,melee,SELL_CUT,ALL_BOSSES,endlessBossHp,bossHP,SPIT_V,PUFF_SPINE_CD,INK_BIG,drawShallowsFX,BADGER_HEAL,CITY_PLAINS,stripOneLine,CAT_COCOON,CAT_FLY,COCOON_HIT,CAT_WING,cocoon,BACKDROPS,BACKDROP_VEIL,drawWorld,TOP,CVH,drawFrame,quotaOf,shieldDrop,SHOP_MUL,shopMul,ammoDrop,DROP_CUT,dropMul,RELIC_POW,RELIC_TAX,beginStage,FIRST_DATE,SYNS,BOBA_SPD,vinylStep,VINYL_T,VINYL_CD,stripInfo,HAZ_TXT,shopBuy,sellList,sellPrice,sellOK,sellNav,removeItem,get shop(){return shop},get swap(){return swap},HAMMER_KNOCK,QUEEN_BEE_VX,OCT,get swells(){return swells},WALK_MIN,groundSpd,GROUND_RAMP,get spd(){return spd},chimeStep,chimeNext,CHIME_STEP,CHIME_MAX,METRO_BEAT,METRO_WIN,onBeat,SPRING_HOP,get dams(){return dams},DAM_HP,DAM_FOOD,get eb(){return eb},BEAN_BOX,get bul(){return bul},shot,keys,endlessTier,endlessSp,say,SPR,SPR_ALIAS,iconOf,sprite,drawGirl,collIcon,drawSlotTok,get c(){return c},SFX_BASE,MUS_BASE,get mines(){return mines},get overTab(){return overTab},get overSel(){return overSel},OV_LIST_Y,OV_ROWH,hurt,overTap,OV_NEXT,OV_X,OV_W,OV_TAB_Y,get nameTap(){return nameTap},get nameOpen(){return nameOpen},get menu(){return menu},MENU_ROWS,get OPT(){return OPT},get holdFire(){return holdFire},layout,get G(){return G},get st(){return st},set st(v){st=v},get en(){return en},get chest(){return chest},get slot(){return slot},get shop(){return shop},get setup(){return setup},
   MUS,SONG_IDS,WEAPONS,ITEMS,ACTIVES,addItem,addWeapon,applyRes,befriend,spawnBoss,get mroom(){return mroom},MUS_TABS,saveRun,loadRun,continueRun,setRaw:v=>localStorage.setItem('fl-run',v),get bul(){return bul},get pk(){return pk},get lbv(){return lbv},LB,lbRuns,localRuns,setName,get NAME(){return NAME},boardOf,openBoard,LB_CATS,ASC,AL,unlockAsc,ascOpen,rollItem,tapMenu,SHOP,setChest:c=>{chest=c},TIERS,RAR_POW,rollTier,rollWeapon,openShop,get cn(){return cn},get scents(){return scents},get lionW(){return lionW},get night(){return night},get coll(){return COLL},BOSS_ORDER,get dropped(){return dropped},hurt,equip,takePickup,finite,mk,feed,bearRage,BEAR_SPD,get snacks(){return snacks},CLOV,clovCard,openChest,chamTarget,finite,crownPals,shieldMax,ammoMax,clipEmpty,serpentBonus,dmgMul,goEndless,endBtns,get endSel(){return endSel},get SHIELD_MAX(){return shieldMax()},HEART_ROW,bossChest,get chestS(){return chest},beginStage,priceOf,devStage,neckOf,neckLane,NECK_MAX,spawn,FOES,BIOMES,octoUpd,polarUpd,BEAR,get pwaves(){return pwaves},get floes(){return floes},get bearRush(){return bearRush},get whiteout(){return whiteout},get inks(){return inks},get swells(){return swells},get surge(){return surge},get jetWarn(){return jetWarn},groundSpd,tierOf,foeSpdMul,foeHpAdd,spawnGap,hbox,HIT_H,straightShot,biomeOf,bioTier,rollBiomes,BIOME_BOSSES,devBiome,TH,lob,get lobs(){return lobs},get rwaves(){return rwaves},get caveIn(){return caveIn},get dev(){return dev},shopMul,setChestRaw:c=>{chest=c},get slotS(){return slot},migClassic,setLS:(k,v)=>localStorage.setItem(k,v),copyTarget,get bfx(){return bfx},T4,RAM,T2,PANDA,T3,WOLF,CEN,get moon(){return moon},bioTier,get squall(){return squall},get twister(){return twister},get abyss(){return abyss},updTier5,pushLane,abyssLights,T5,PHX,LEV,CHI,setBfx:v=>{bfx=v}};
 document.fonts?.load('8px "Press Start 2P"');
 const hot=window.claude?.hot;

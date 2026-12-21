@@ -3314,7 +3314,10 @@ test('giant centipede: coil guard (food bounces), venom spit, ceiling drop, cave
   b.hp = b.max * .5; assert.ok(run('r1', () => T.bfx.filter(f => f.k === 'rock').length >= 1, 2400), 'cave-ins'); assert.ok(b.daze > 0);
   // body is a wall: a straight shot on its platform is stopped by a body segment
   b.daze = 0; b.atk = null; b.gap = 99; for (let i = 0; i < 400; i++) { keep(); lanePut(T, 0, 20); step(1) } const sg = b.segs.find(s => s.x < 370 && s.x > b.x + 20); lanePut(T, b.lane, 20);
-  const bl = { x: sg.x - 8, y: sg.y - 4, w: 3, h: 2, vx: 240, vy: 0, dmg: 1, pierce: 0, life: 1, trav: 0, hit: new Set(), k: 'shot', col: '#fff' }; T.bul.push(bl); step(3); assert.ok(bl.dead, 'shot stopped by a body segment');
+  const bl = { x: sg.x - 8, y: sg.y - 4, w: 3, h: 2, vx: 240, vy: 0, dmg: 1, pierce: 0, life: 1, trav: 0, hit: new Set(), k: 'shot', col: '#fff' }; const hp0 = b.hp; bl.nomod = 1; T.bul.push(bl); step(3); assert.ok(bl.dead, 'shot stopped by a body segment');
+  assert.ok(Math.abs(hp0 - b.hp - .5) < 1e-6, 'a body segment takes half food (' + (hp0 - b.hp) + ')');
+  { const sg2 = b.segs.find(s => s.i >= 4 && s.i < 7); T.P.x = sg2.x - 14; const h1 = b.hp; T.melee({ reach: 20, h: 12, dx: 8, lanes: [0], dmg: 2, nofx: 1 }); const d1 = h1 - b.hp; assert.ok(d1 > 0, 'melee on a segment lands');
+    T.P.x = b.x - 20; const h2 = b.hp; T.melee({ reach: 20, h: 12, dx: 8, lanes: [0], dmg: 2, nofx: 1 }); const d2 = h2 - b.hp; assert.ok(Math.abs(d1 - d2 / 2) < 1e-6, 'segment melee is half the head (' + d1 + ' vs ' + d2 + ')'); }
   T.P.inv = 0; T.P.hp = T.P.max; T.P.x = sg.x; T.P.lane = T.P.from = T.P.to = b.lane; T.P.y = LANES[b.lane]; T.P.jt = 1; step(2); assert.ok(T.P.hp < T.P.max || T.P.inv > 0, 'touching the body hurts');
 });
 
