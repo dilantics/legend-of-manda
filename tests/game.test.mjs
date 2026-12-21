@@ -3341,3 +3341,43 @@ test('selling pays 30% of the shop price', () => {
   assert.equal(T.SELL_CUT, .3);
   for (const r of [{ t: 'item', id: 'honey' }, { t: 'weapon', id: 'elephant' }, { t: 'active', id: 'net' }]) assert.equal(T.sellPrice(r), Math.max(1, Math.floor(T.priceOf(r) * .3)), r.id);
 });
+
+test('pigeon boomerang hits every small foe in its path; moles and dormice pop up 60% across', () => {
+  const { T, step } = startRun();
+  T.addWeapon('pigeon', 'shop'); T.st = 'play'; T.equip('pigeon');
+  T.G.quota = 1e9; T.G.phase = 'fight'; T.en.length = 0; T.P.inv = 99;
+  const ln = T.P.lane;
+  for (const x of [120, 135, 150]) { T.mk('grub', ln, x); const e = T.en[T.en.length - 1]; e.sp = 0; e.hp = e.max = 50 }
+  T.bul.length = 0; T.P.fire = 0;
+  for (let i = 0; i < 60; i++) { for (const e of T.en) e.x = [120, 135, 150][T.en.indexOf(e)] ?? e.x; step(1) }
+  assert.ok(T.en.filter(e => e.type === 'grub').every(e => e.hp < 50), 'all three grubs were hit');
+  for (const ty of ['mole', 'dormouse']) {
+    T.en.length = 0; T.mk(ty, 4, 380); const m = T.en[0]; let at = null;
+    for (let i = 0; i < 60 * 10 && at === null; i++) { T.en.splice(1); step(1); if (m.up) at = m.x }
+    assert.ok(at !== null && at <= 384 * .6 && at > 384 * .6 - 5, ty + ' popped up at 60% across (' + at + ')');
+  }
+});
+
+test('the shop opens one extra second after the stage before it is cleared', () => {
+  const { T, step } = startRun();
+  assert.equal(T.SHOP_DELAY, 2.8);
+  T.st = 'play'; T.G.stage = 4; T.G.phase = 'fight'; T.en.length = 0; T.clearStage();
+  step(60 * 2.6); assert.equal(T.st, 'play', 'still on the field at 2.6 s');
+  step(60 * .4); assert.equal(T.st, 'shop', 'shop open after 2.8 s');
+});
+
+test('each animal keeps its own cooldown on the bench, so swapping gives no free attacks (copiers included)', () => {
+  const run = (own, swap) => { const r = startRun(); const T = r.T; T.P.own = own.slice();
+    T.st = 'play'; T.equip(own[0]); T.G.quota = 1e9; T.G.phase = 'fight'; T.P.inv = 99;
+    let n = 0; for (let i = 0; i < 600; i++) { T.en.length = 0; T.mk('bear', T.P.lane, 200); T.en[0].hp = 1e9; if (swap && i % 4 === 0) T.equip(own[(i / 4) % 2 ? 1 : 0]); const f = T.P.fire; r.step(1); if (T.P.fire > f + .01) n++ }
+    return n };
+  const alone = run(['kangaroo', 'piper'], 0);
+  assert.ok(alone <= 6, 'kangaroo alone attacks about every 2 s (' + alone + ')');
+  const st = run(['kangaroo', 'piper'], 1), piper = run(['piper', 'kangaroo'], 0);
+  assert.ok(st <= alone + piper + 2, 'spam swapping with the starter adds no free attacks (' + st + ')');
+  for (const pair of [['parrot', 'kangaroo'], ['kangaroo', 'chameleon']]) {
+    const n = run(pair, 1); assert.ok(n <= alone + 1, pair.join('+') + ' share the kangaroo cooldown (' + n + ')');
+  }
+  const { T, step } = startRun(); T.P.own = ['kangaroo', 'piper']; T.st = 'play'; T.equip('kangaroo'); T.P.fire = 1.5;
+  T.equip('piper'); step(30); T.equip('kangaroo'); assert.ok(Math.abs(T.P.fire - 1) < .05, 'the bench kept counting down (' + T.P.fire + ')');
+});

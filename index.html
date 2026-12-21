@@ -1427,7 +1427,7 @@ function mk(type,lane,x){
   const d=FOES[type],s=G.stage;
   const hp=Math.ceil((d.hp+(d.hp>=2?foeHpAdd(s):0)+(has('junk')?1:0))*(asc(AL.food)&&!d.boss?1.25:1)*endlessHp());
   en.push({type,d,lane,base:lane,from:lane,to:lane,jt:1,x,y:L[lane],w:d.w,h:d.h,hp,max:hp,sp:rnd(...d.sp)*foeSpdMul(s)*(asc(AL.speed)&&!d.boss?1.2:1)*endlessSp(),
-    flash:0,t:rnd(0,3),fed:0,ph:0,cd:1,wind:0,stop:rnd(285,330),life:7,leave:0,hop:0,switchX:rnd(120,260),popX:rnd(140,250),up:0,sw:0,hide:0,
+    flash:0,t:rnd(0,3),fed:0,ph:0,cd:1,wind:0,stop:rnd(285,330),life:7,leave:0,hop:0,switchX:rnd(120,260),popX:POP_X,up:0,sw:0,hide:0,
     slow:0,stun:0,sleep:0,dot:[],bit:0,shoved:0,angry:0});
   if(!G.seen.has(type)){G.seen.add(type);say('NEW: '+d.name,d.tip);sfx('newfoe')}
 }
@@ -1463,8 +1463,9 @@ function spawn(){
 }
 // what your main attacks hit (melee, straight shots down the platform, instant tracer shots): at least HIT_H (70% of a
 // 36 px platform) tall, however small the sprite. Bouncing, angled and lobbed shots, items and touching Manda use the real size (e.h)
+const POP_X=Math.round(W*.6); // moles and dormice always pop up 60% across the stage from the left (Roger 2026-12-21)
 const HIT_H=25,hbox=e=>{const h=Math.max(e.h,HIT_H);return[e.x,e.y-h,e.w,h]};
-const straightShot=b=>!b.vy&&!b.special&&!b.bounce&&!b.bk&&b.k==='shot';
+const straightShot=b=>!b.vy&&(!b.special||b.boom)&&!b.bounce&&!b.bk&&b.k==='shot';
 const solid=e=>!e.fed&&!e.dead&&!e.hidden&&!(e.type==='bamboorat'&&e.dig>0)&&!(e.type==='civet'&&!e.seen)&&!((e.type==='mole'||e.type==='dormouse'||e.type==='marmot')&&!e.up)&&!(e.type==='bogfroglet'&&e.submerged)&&!(e.type==='arcticfox'&&e.under)&&!(e.type==='cavegecko'&&e.cling);
 const TURTLE_KNOCK=4;
 const shelled=e=>t5Shell(e)||(e.type==='turtle'&&e.hide)||(e.type==='beetle'&&e.guard)||(e.type==='marshsnail'&&e.guarded>0);
@@ -2007,8 +2008,12 @@ function takePickup(p){
   }
   sfx('ammo');
 }
+const SWAP_DELAY=.05;
 function equip(id){giveAmmo(id);P.emptyOk=hasShots(id)?null:id;if(id===P.w)return; // picked while empty: stays held (see the out-of-ammo switch)
-  P.prevW=P.w;P.w=id;P.fire=Math.min(P.fire,.05);sfx('swap')}
+  // each animal keeps its own cooldown, and it keeps counting down on the bench, so a swap never gives a free attack (Roger 2026-12-21).
+  // Copiers (parrot, chameleon) share the cooldown of the animal they copy.
+  const cd=P.cdW||(P.cdW={});cd[real(P.w).id]=P.fire;
+  P.prevW=P.w;P.w=id;P.fire=Math.max(SWAP_DELAY,cd[real(id).id]||0);sfx('swap')}
 function cycleW(dir){const o=P.own,k=o.indexOf(P.w);equip(o[(k+dir+o.length)%o.length])}
 function pickW(i){if(P.own[i])equip(P.own[i])}
 function useActive(){
@@ -2101,6 +2106,7 @@ function applyRes(r,ret){
 }
 
 // ---------- stages, chests, shop ----------
+const SHOP_DELAY=2.8; // +1 s before the shop so drops can be picked up (Roger 2026-12-21)
 function clearStage(){
   G.phase='reward';sfx('clear');bul=bul.filter(b=>!b.bk); // bouncing beans go away when the stage ends
   for(const e of en)if(!e.fed)befriend(e,false);
@@ -2111,7 +2117,7 @@ function clearStage(){
   // fixed cycle after each stage: animal chest, item chest, supply chest, shop, boss; then it repeats
   const r=(G.stage-1)%5;
   if(r<3)chest={x:W+8,lane:P.lane,kind:['gun','item','supply'][r],tier:rollTier()};
-  else if(r===3)G.shopT=1.8;
+  else if(r===3)G.shopT=SHOP_DELAY;
   else G.bossT=2.2;
 }
 // boss pool: each run fights random bosses it has not fought yet
@@ -4123,7 +4129,7 @@ function upd(dt){
   const due=P.later.filter(l=>l.t<=0);P.later=P.later.filter(l=>l.t>0);due.forEach(l=>l.f());
   // the animal friend attacks on its own
   const tw=real(P.w);if(tw.tick)tw.tick(dt);
-  P.fire-=dt;
+  P.fire-=dt;if(P.cdW)for(const k in P.cdW)P.cdW[k]-=dt; // benched animals cool down too
   for(const id in COPY)if(P.ammo[id]!=null&&finite(id)&&P.ammo[id]>ammoMax(id))P.ammo[id]=ammoMax(id); // a copier's magazine follows what it copies
   if(P.irishT>0){P.irishT-=dt;if(Math.random()<.3)pt.push({x:P.x+mr(0,8),y:P.y-mr(4,18),vx:mr(-10,10),vy:-20,l:.4,col:'#e8d8b0'})}
   giveAmmo(P.w);if(P.emptyOk&&hasShots(P.w))P.emptyOk=null; // refilled: the next empty clip auto-switches again
@@ -6920,7 +6926,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&st==='play
 
 newSetup();reset();
 // test hook: the automated tests (tests/game.test.mjs) set __MANDA_TEST__ to drive the game without a screen
-if(globalThis.__MANDA_TEST__)globalThis.__MANDA__={get P(){return P},clearStage,MELEE_ANIM,SELL_CUT,ALL_BOSSES,endlessBossHp,bossHP,SPIT_V,PUFF_SPINE_CD,INK_BIG,drawShallowsFX,BADGER_HEAL,CITY_PLAINS,stripOneLine,CAT_COCOON,CAT_FLY,COCOON_HIT,CAT_WING,cocoon,BACKDROPS,BACKDROP_VEIL,drawWorld,TOP,CVH,drawFrame,quotaOf,shieldDrop,SHOP_MUL,shopMul,ammoDrop,DROP_CUT,dropMul,RELIC_POW,RELIC_TAX,beginStage,FIRST_DATE,SYNS,BOBA_SPD,vinylStep,VINYL_T,VINYL_CD,stripInfo,HAZ_TXT,shopBuy,sellList,sellPrice,sellOK,sellNav,removeItem,get shop(){return shop},get swap(){return swap},HAMMER_KNOCK,QUEEN_BEE_VX,OCT,get swells(){return swells},WALK_MIN,groundSpd,GROUND_RAMP,get spd(){return spd},chimeStep,chimeNext,CHIME_STEP,CHIME_MAX,METRO_BEAT,METRO_WIN,onBeat,SPRING_HOP,get dams(){return dams},DAM_HP,DAM_FOOD,get eb(){return eb},BEAN_BOX,get bul(){return bul},shot,keys,endlessTier,endlessSp,say,SPR,SPR_ALIAS,iconOf,sprite,drawGirl,collIcon,drawSlotTok,get c(){return c},SFX_BASE,MUS_BASE,get mines(){return mines},get overTab(){return overTab},get overSel(){return overSel},OV_LIST_Y,OV_ROWH,hurt,overTap,OV_NEXT,OV_X,OV_W,OV_TAB_Y,get nameTap(){return nameTap},get nameOpen(){return nameOpen},get menu(){return menu},MENU_ROWS,get OPT(){return OPT},get holdFire(){return holdFire},layout,get G(){return G},get st(){return st},set st(v){st=v},get en(){return en},get chest(){return chest},get slot(){return slot},get shop(){return shop},get setup(){return setup},
+if(globalThis.__MANDA_TEST__)globalThis.__MANDA__={get P(){return P},clearStage,MELEE_ANIM,SHOP_DELAY,SELL_CUT,ALL_BOSSES,endlessBossHp,bossHP,SPIT_V,PUFF_SPINE_CD,INK_BIG,drawShallowsFX,BADGER_HEAL,CITY_PLAINS,stripOneLine,CAT_COCOON,CAT_FLY,COCOON_HIT,CAT_WING,cocoon,BACKDROPS,BACKDROP_VEIL,drawWorld,TOP,CVH,drawFrame,quotaOf,shieldDrop,SHOP_MUL,shopMul,ammoDrop,DROP_CUT,dropMul,RELIC_POW,RELIC_TAX,beginStage,FIRST_DATE,SYNS,BOBA_SPD,vinylStep,VINYL_T,VINYL_CD,stripInfo,HAZ_TXT,shopBuy,sellList,sellPrice,sellOK,sellNav,removeItem,get shop(){return shop},get swap(){return swap},HAMMER_KNOCK,QUEEN_BEE_VX,OCT,get swells(){return swells},WALK_MIN,groundSpd,GROUND_RAMP,get spd(){return spd},chimeStep,chimeNext,CHIME_STEP,CHIME_MAX,METRO_BEAT,METRO_WIN,onBeat,SPRING_HOP,get dams(){return dams},DAM_HP,DAM_FOOD,get eb(){return eb},BEAN_BOX,get bul(){return bul},shot,keys,endlessTier,endlessSp,say,SPR,SPR_ALIAS,iconOf,sprite,drawGirl,collIcon,drawSlotTok,get c(){return c},SFX_BASE,MUS_BASE,get mines(){return mines},get overTab(){return overTab},get overSel(){return overSel},OV_LIST_Y,OV_ROWH,hurt,overTap,OV_NEXT,OV_X,OV_W,OV_TAB_Y,get nameTap(){return nameTap},get nameOpen(){return nameOpen},get menu(){return menu},MENU_ROWS,get OPT(){return OPT},get holdFire(){return holdFire},layout,get G(){return G},get st(){return st},set st(v){st=v},get en(){return en},get chest(){return chest},get slot(){return slot},get shop(){return shop},get setup(){return setup},
   MUS,SONG_IDS,WEAPONS,ITEMS,ACTIVES,addItem,addWeapon,applyRes,befriend,spawnBoss,get mroom(){return mroom},MUS_TABS,saveRun,loadRun,continueRun,setRaw:v=>localStorage.setItem('fl-run',v),get bul(){return bul},get pk(){return pk},get lbv(){return lbv},LB,lbRuns,localRuns,setName,get NAME(){return NAME},boardOf,openBoard,LB_CATS,ASC,AL,unlockAsc,ascOpen,rollItem,tapMenu,SHOP,setChest:c=>{chest=c},TIERS,RAR_POW,rollTier,rollWeapon,openShop,get cn(){return cn},get scents(){return scents},get lionW(){return lionW},get night(){return night},get coll(){return COLL},BOSS_ORDER,get dropped(){return dropped},hurt,equip,takePickup,finite,mk,feed,bearRage,BEAR_SPD,get snacks(){return snacks},CLOV,clovCard,openChest,chamTarget,finite,crownPals,shieldMax,ammoMax,clipEmpty,serpentBonus,dmgMul,goEndless,endBtns,get endSel(){return endSel},get SHIELD_MAX(){return shieldMax()},HEART_ROW,bossChest,get chestS(){return chest},beginStage,priceOf,devStage,neckOf,neckLane,NECK_MAX,spawn,FOES,BIOMES,octoUpd,polarUpd,BEAR,get pwaves(){return pwaves},get floes(){return floes},get bearRush(){return bearRush},get whiteout(){return whiteout},get inks(){return inks},get swells(){return swells},get surge(){return surge},get jetWarn(){return jetWarn},groundSpd,tierOf,foeSpdMul,foeHpAdd,spawnGap,hbox,HIT_H,straightShot,biomeOf,bioTier,rollBiomes,BIOME_BOSSES,devBiome,TH,lob,get lobs(){return lobs},get rwaves(){return rwaves},get caveIn(){return caveIn},get dev(){return dev},shopMul,setChestRaw:c=>{chest=c},get slotS(){return slot},migClassic,setLS:(k,v)=>localStorage.setItem(k,v),copyTarget,get bfx(){return bfx},T4,RAM,T2,PANDA,T3,WOLF,CEN,get moon(){return moon},bioTier,get squall(){return squall},get twister(){return twister},get abyss(){return abyss},updTier5,pushLane,abyssLights,T5,PHX,LEV,CHI,setBfx:v=>{bfx=v}};
 document.fonts?.load('8px "Press Start 2P"');
 const hot=window.claude?.hot;
