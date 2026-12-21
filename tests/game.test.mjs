@@ -3303,3 +3303,21 @@ test('giant centipede: coil guard (food bounces), venom spit, ceiling drop, cave
   const bl = { x: sg.x - 8, y: sg.y - 4, w: 3, h: 2, vx: 240, vy: 0, dmg: 1, pierce: 0, life: 1, trav: 0, hit: new Set(), k: 'shot', col: '#fff' }; T.bul.push(bl); step(3); assert.ok(bl.dead, 'shot stopped by a body segment');
   T.P.inv = 0; T.P.hp = T.P.max; T.P.x = sg.x; T.P.lane = T.P.from = T.P.to = b.lane; T.P.y = LANES[b.lane]; T.P.jt = 1; step(2); assert.ok(T.P.hp < T.P.max || T.P.inv > 0, 'touching the body hurts');
 });
+
+test('desert eagle and golden eagle with LONG DELIVERY feed a real number (no NaN freezing a boss)', () => {
+  for (const id of ['deserteagle', 'goldeagle']) {
+    const { T, step } = startRun();
+    T.st = 'play'; T.G.quota = 1e9; T.G.bio[6] = 'REDWOOD BURROWS'; T.G.stage = 10; T.en.length = 0; T.G.lap = 2;
+    T.addItem('long'); T.addItem('first'); T.P.coins = 5;
+    if (!T.WEAPONS.find(w => w.id === id)) continue;
+    T.addWeapon(id, 'shop'); T.equip(id); T.P.ammo[id] = 999;
+    T.spawnBoss(); const b = T.en.find(e => e.d.boss);
+    for (let i = 0; i < 60 * 4; i++) { T.P.inv = 9; b.gap = 99; b.wt = 99; b.atk = null; b.ih = null; b.x = 250; b.lane = 2; b.y = 128; T.P.lane = T.P.from = T.P.to = 2; T.P.y = 128; T.P.x = 60; T.P.ammo[id] = 999; T.P.coins = 5; step(1) }
+    assert.ok(Number.isFinite(b.hp), id + ': food stays a number');
+    assert.ok(b.hp < b.max, id + ': it fed the boss');
+    // and the other animals still feed it afterwards
+    const h = b.hp; T.feed(b, 1, { k: 'shot', proj: { trav: 100 } }); assert.ok(b.hp < h);
+  }
+  const { T } = startRun(); T.G.phase = 'fight'; T.mk('bunny', 2, 200); const e = T.en[T.en.length - 1]; const h = e.hp;
+  T.feed(e, NaN, { k: 'misc' }); assert.equal(e.hp, h, 'a NaN feed does nothing');
+});

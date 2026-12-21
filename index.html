@@ -1015,14 +1015,14 @@ function silverShot(){
   const y=P.y-10;
   let t=null;for(const e of en)if(solid(e)&&e.x+e.w>P.x+6&&ov(P.x+6,y-3,W,6,...hbox(e))&&(!t||e.x<t.x))t=e;
   const x2=t?t.x+2:W;tracers.push({x1:P.x+10,x2,y,t:.14,silver:1});
-  if(t){const fresh=t.hp>=t.max-1e-6;feed(t,3.2*S*(fresh?1.5:1),{k:'shot',proj:{}});burst(x2,y,fresh?'#ffffff':'#c8ccd8',fresh?9:6)}
+  if(t){const fresh=t.hp>=t.max-1e-6;feed(t,3.2*S*(fresh?1.5:1),{k:'shot',proj:{trav:Math.max(0,x2-(P.x+10))}});burst(x2,y,fresh?'#ffffff':'#c8ccd8',fresh?9:6)}
   shake=Math.max(shake,.05);
 }
 function goldShot(){
   const y=P.y-10,d=Math.max(1,P.coins)*S;
   let t=null;for(const e of en)if(solid(e)&&e.x+e.w>P.x+6&&ov(P.x+6,y-3,W,6,...hbox(e))&&(!t||e.x<t.x))t=e;
   const x2=t?t.x+2:W;tracers.push({x1:P.x+10,x2,y,t:.14});
-  if(t){feed(t,d,{k:'shot',proj:{}});burst(x2,y,'#ffd84a',6)}
+  if(t){feed(t,d,{k:'shot',proj:{trav:Math.max(0,x2-(P.x+10))}});burst(x2,y,'#ffd84a',6)}
   shake=Math.max(shake,.06);
 }
 function hasShots(id){return WD[id]&&stats(id).coinAmmo?P.coins>0:(!finite(id)||P.ammo[id]>0)}
@@ -1553,7 +1553,7 @@ function feed(e,amt,src){
   if(src.k!=='misc'){
     a*=dmgMul();
     if(has('oven')&&Math.abs(e.x-P.x)<48)a*=1.5;
-    if(src.k==='shot'&&src.proj&&has('long'))a*=1+Math.min(.6,src.proj.trav/250*.6);
+    if(src.k==='shot'&&src.proj&&has('long'))a*=1+Math.min(.6,(src.proj.trav||0)/250*.6); // hitscan shots (Desert Eagle) pass their distance; missing = 0, never NaN
     if(has('first')&&!e.bit)a*=2;
     e.bit=1;
     if(has('honey')||(src.proj&&src.proj.bee&&syn('sticky')))e.slow=Math.max(e.slow,1.5);
@@ -1569,6 +1569,7 @@ function feed(e,amt,src){
   G.stageFood=(G.stageFood||0)+Math.max(0,Math.min(a,e.hp)); // earrings count food dealt this stage
   if(src.proj&&src.proj.phx&&(G.phx||0)<PHX_MAX){G.phxFood=(G.phxFood||0)+Math.max(0,Math.min(a,e.hp));const need=50+50*(G.phx||0);
     if(G.phxFood>=need){G.phxFood-=need;G.phx=(G.phx||0)+1;say('BABY PHOENIX',G.phx>=PHX_MAX?'FULLY GROWN!':'GREW TO STEP '+G.phx,'#ffcf3a');burst(P.x+4,P.y-18,'#ffcf3a',10)}}
+  if(!Number.isFinite(a))a=0; // a bad number must never poison an animal's food (it froze the Rootmaw at NaN)
   e.hp-=a;e.flash=.06;burst(e.x+e.w/2,e.y-e.h/2,src.col||'#fff',2);
   if(e.type==='bear'&&e.hp>0){const k=bearRage(e);if(k>(e.angry||0)){e.angry=k;sfx('growl');burst(e.x+e.w/2,e.y-e.h,'#ff6a4a',4+k*2)}}
   if(e.hp<=1e-6)befriend(e,true);
