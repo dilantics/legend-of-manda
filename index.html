@@ -1021,7 +1021,7 @@ const ITEMS=[
   {id:'metronome',name:'METRONOME',rar:3,cat:'lane',desc:'HOP ON THE TICK TO STACK FOOD'},
   {id:'chime',name:'WIND CHIME',rar:2,cat:'lane',desc:'FULL SWEEPS STACK FOOD'},
   {id:'boba',name:'LYCHEE BOBA',rar:0,cat:'food',desc:'+12% ATTACK SPEED'},
-  {id:'vinyl',name:'SIGNED VINYL',rar:1,cat:'lane',desc:'FULL STAFF: 4 S RAPID FIRE'},
+  {id:'vinyl',name:'SIGNED VINYL',rar:1,cat:'lane',desc:'FULL STAFF: 2 S FASTER ATTACKS'},
   {id:'sheet',name:'SHEET MUSIC',rar:3,cat:'lane',desc:'HOP C-G-C ON THE STAFF: FEED ALL'},
   {id:'shoes',name:'RUNNING SHOES',rar:0,cat:'move',desc:'FASTER SIDEWAYS'},
   {id:'rabbit',name:"RABBIT'S FOOT",rar:3,cat:'move',desc:'DOUBLE-TAP OR FLICK TO DASH'},
@@ -1895,9 +1895,9 @@ function drawChimeArrow(){
   for(let i=0;i<4;i++){const ry=nx.up?y+i:y+3-i;box(6-i,ry,1+2*i,1,col)}
   box(5,nx.up?y+4:y-3,3,4,col);
 }
-// Signed Vinyl: hop top-to-bottom or bottom-to-top without turning back and you get the rapid fire powerup for 4 s.
+// Signed Vinyl: hop top-to-bottom or bottom-to-top without turning back and your attacks come faster for 2 s (cooldown x0.75; the rapid-fire pickup is x0.45).
 // The run starts over on any turn; reaching the end starts the next run back the other way.
-const RELIC_POW=1.35,RELIC_TAX=5,FIRST_DATE=2,VINYL_T=4,BOBA_SPD=1.12; // lychee boba: attacks come 12% faster, all the time
+const RELIC_POW=1.35,RELIC_TAX=5,FIRST_DATE=2,VINYL_T=2,VINYL_CD=.75,BOBA_SPD=1.12; // lychee boba: attacks come 12% faster, all the time
 // a "full staff": every platform from the top to the bottom (or back up) without turning back. Signed Vinyl pays out on it. staffStep returns true on the landing that finishes one.
 function staffStep(from,to){
   const d=Math.sign(to-from),v=G.vinyl||(G.vinyl={dir:0,from});if(!d)return false;
@@ -1907,7 +1907,7 @@ function staffStep(from,to){
 }
 function vinylStep(from,to){if(staffStep(from,to))fullStaff(to)}
 function fullStaff(to){
-  if(has('vinyl')){P.rapid=Math.max(P.rapid,VINYL_T);P.rapidMax=Math.max(P.rapid,VINYL_T);sfx('chord');burst(P.x+4,L[to]-14,'#ff5a8a',10);say('FULL STAFF! SIGNED VINYL','RAPID FIRE FOR '+VINYL_T+' S',C.gold,1)}
+  if(has('vinyl')){P.vinylT=VINYL_T;sfx('chord');burst(P.x+4,L[to]-14,'#ff5a8a',10);say('FULL STAFF! SIGNED VINYL','FASTER ATTACKS FOR '+VINYL_T+' S',C.gold,1)} // its own milder boost (not the rapid-fire pickup)
 }
 function onLand(from,to){
   sfx('land',to);
@@ -3730,7 +3730,7 @@ function upd(dt){
     P.y=y0+(y1-y0)*k-Math.sin(Math.PI*k)*arc;
     if(P.jt>=1){P.lane=P.to;P.y=y1;onLand(P.from,P.to);if(P.buf){const b=P.buf;P.buf=0;move(b)}}
   }
-  P.inv=Math.max(0,P.inv-dt);P.rapid=Math.max(0,P.rapid-dt);
+  P.inv=Math.max(0,P.inv-dt);P.rapid=Math.max(0,P.rapid-dt);P.vinylT=Math.max(0,(P.vinylT||0)-dt);
   // bear hug
   if(P.hug){P.hug.t-=dt;const e=P.hug.e;if(!solid(e))P.hug=null;else if(P.hug.t<=0){feed(e,P.hug.dmg,{k:'melee'});P.hug=null}}
   // scheduled follow-up attacks
@@ -3753,7 +3753,7 @@ function upd(dt){
     for(let i=1;i<o.length;i++){const id=o[(k+i)%o.length];if(hasShots(id)){equip(id);say(WD[P.w]&&WD[o[k]]&&WD[o[k]].coinAmmo?'OUT OF COINS':'OUT OF AMMO','SWITCHED TO '+WD[id].name,C.hp);break}}}
   }
   else if(P.fire<=0&&!P.hug){
-    P.fire=cdOf(P.w)*(P.rapid?.45:1)/(has('blanket')&&G.still>=3?1.3:1)/(has('boba')?BOBA_SPD:1);
+    P.fire=cdOf(P.w)*(P.rapid?.45:P.vinylT>0?VINYL_CD:1)/(has('blanket')&&G.still>=3?1.3:1)/(has('boba')?BOBA_SPD:1);
     if(finite(P.w))P.ammo[P.w]--;
     const sw=stats(P.w),payCoin=sw.coinAmmo;
     const k0=S;if(finite(P.w)&&sw.grp!=='melee')S*=AMMO_POW;
@@ -5143,6 +5143,7 @@ function drawHUD(){
   P.own.forEach((id,i)=>{box(nx+i*9,15,7,3,finite(id)&&P.ammo[id]<=0?T.plat:WD[id].col);if(id===P.w)box(nx+i*9,19,7,1,'#fff')});
   if(finite(P.w)){const f=ammoFrac(P.w);box(nx,12,88,2,T.plat);box(nx,12,R(88*f),2,f>.25?'#5fd35f':C.hp)}
   if(P.rapid>0)box(nx,21,R(P.rapid/P.rapidMax*88),1,C.gold);
+  else if(P.vinylT>0)box(nx,21,R(P.vinylT/VINYL_T*88),1,'#ff5a8a');
   if(!G.rush){coin(216,5);txt(''+P.coins,224,4,C.gold)}
   txt('SCORE '+G.score,216,14,C.ink);
   txt(G.endless?'ENDLESS '+G.stage+(G.asc?' AP'+G.asc:''):G.rush?'BOSS '+G.lap+'/5':G.rematch?'FINAL'+(G.asc?' AP'+G.asc:''):'STAGE '+G.stage+(G.asc?' AP'+G.asc:''),W-24,4,C.dim,8,'right');
@@ -5157,12 +5158,20 @@ function wrapTxt(s,n){const out=[];let line='';for(const w of String(s).split(' 
 const CLOV={x:W/2-130,cy:66,ch:56,cw:118,gap:8,ax:W/2-130-24,bx:W/2+130+6,ay:80,aw:18,ah:28,tx:W/2-36,ty:156,tw:72,th:14};
 const clovCard=i=>({x:CLOV.x+8+i*(CLOV.cw+CLOV.gap),y:CLOV.cy,w:CLOV.cw,h:CLOV.ch});
 function panel(x,y,w,h,col){box(x-2,y-2,w+4,h+4,col||C.gold);box(x,y,w,h,C.panel)}
+// what the top strip shows when there's no message: 'STAGE 12: CORAL SHALLOWS' and, while a stage hazard is active, a short red note
+const HAZ_TXT={'POLAR SHELF':['GLACIER SPIKES',1],'MOUNTAIN PEAK':['FALLING ROCKS',1],'IRON BADLANDS':['IRON SPIKES',1],'VOLCANIC CALDERA':['LAVA VENTS',1],
+  'ABYSSAL TRENCH':['DARKNESS, SLOW HOPS',0],'SKYWARD CITADEL':['TWISTER PULLS RIGHT',1]}; // [text, stages into the biome before it starts]
+function stripInfo(){
+  const b=!G.rush&&biomeOf(G.stage),name=b?b.name:TH().name,h=b&&HAZ_TXT[b.name];
+  const on=h&&G.stage>=b.first+h[1]&&(G.phase!=='boss'||h[1]===0);
+  return['STAGE '+G.stage+': '+name,on?h[0]:'']}
 // the message slot on top, then the 384x216 picture under it
 function drawFrame(){
   c.setTransform(1,0,0,1,0,0);c.globalAlpha=1;
   box(0,0,W,TOP,'#0e0c18');box(0,TOP-1,W,1,'#2a2540');
   if(G&&G.msgs&&G.msgs.length&&st!=='title'&&st!=='music'&&st!=='coll'&&st!=='lboard'){const m=G.msgs[0];
     if(m.b){txt(m.a,W/2,2,m.col,8,'center');txt(m.b,W/2,13,C.ink,8,'center')}else txt(m.a,W/2,8,m.col,8,'center')}
+  else if(G&&G.stage&&(st==='play'||st==='pause')){const [l,r]=stripInfo();txt(l,4,8,C.ink,8,'left');if(r)txt(r,W-4,8,C.hp,8,'right')} // idle: stage + biome on the left, its hazard in red on the right (Roger)
   c.setTransform(1,0,0,1,0,TOP);
   draw();
   c.setTransform(1,0,0,1,0,0);
@@ -6190,7 +6199,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&st==='play
 
 newSetup();reset();
 // test hook: the automated tests (tests/game.test.mjs) set __MANDA_TEST__ to drive the game without a screen
-if(globalThis.__MANDA_TEST__)globalThis.__MANDA__={get P(){return P},clearStage,MELEE_ANIM,BACKDROPS,BACKDROP_VEIL,drawWorld,TOP,CVH,drawFrame,quotaOf,shieldDrop,SHOP_MUL,shopMul,ammoDrop,DROP_CUT,dropMul,RELIC_POW,RELIC_TAX,beginStage,FIRST_DATE,SYNS,BOBA_SPD,vinylStep,VINYL_T,shopBuy,sellList,sellPrice,sellOK,sellNav,removeItem,get shop(){return shop},get swap(){return swap},HAMMER_KNOCK,QUEEN_BEE_VX,OCT,get swells(){return swells},WALK_MIN,groundSpd,GROUND_RAMP,get spd(){return spd},chimeStep,chimeNext,CHIME_STEP,CHIME_MAX,METRO_BEAT,METRO_WIN,onBeat,SPRING_HOP,get dams(){return dams},DAM_HP,DAM_FOOD,get eb(){return eb},BEAN_BOX,get bul(){return bul},shot,keys,endlessTier,endlessSp,say,SPR,SPR_ALIAS,iconOf,sprite,drawGirl,collIcon,drawSlotTok,get c(){return c},SFX_BASE,MUS_BASE,get mines(){return mines},get overTab(){return overTab},get overSel(){return overSel},OV_LIST_Y,OV_ROWH,hurt,overTap,OV_NEXT,OV_X,OV_W,OV_TAB_Y,get nameTap(){return nameTap},get nameOpen(){return nameOpen},get menu(){return menu},MENU_ROWS,get OPT(){return OPT},get holdFire(){return holdFire},layout,get G(){return G},get st(){return st},set st(v){st=v},get en(){return en},get chest(){return chest},get slot(){return slot},get shop(){return shop},get setup(){return setup},
+if(globalThis.__MANDA_TEST__)globalThis.__MANDA__={get P(){return P},clearStage,MELEE_ANIM,BACKDROPS,BACKDROP_VEIL,drawWorld,TOP,CVH,drawFrame,quotaOf,shieldDrop,SHOP_MUL,shopMul,ammoDrop,DROP_CUT,dropMul,RELIC_POW,RELIC_TAX,beginStage,FIRST_DATE,SYNS,BOBA_SPD,vinylStep,VINYL_T,VINYL_CD,stripInfo,HAZ_TXT,shopBuy,sellList,sellPrice,sellOK,sellNav,removeItem,get shop(){return shop},get swap(){return swap},HAMMER_KNOCK,QUEEN_BEE_VX,OCT,get swells(){return swells},WALK_MIN,groundSpd,GROUND_RAMP,get spd(){return spd},chimeStep,chimeNext,CHIME_STEP,CHIME_MAX,METRO_BEAT,METRO_WIN,onBeat,SPRING_HOP,get dams(){return dams},DAM_HP,DAM_FOOD,get eb(){return eb},BEAN_BOX,get bul(){return bul},shot,keys,endlessTier,endlessSp,say,SPR,SPR_ALIAS,iconOf,sprite,drawGirl,collIcon,drawSlotTok,get c(){return c},SFX_BASE,MUS_BASE,get mines(){return mines},get overTab(){return overTab},get overSel(){return overSel},OV_LIST_Y,OV_ROWH,hurt,overTap,OV_NEXT,OV_X,OV_W,OV_TAB_Y,get nameTap(){return nameTap},get nameOpen(){return nameOpen},get menu(){return menu},MENU_ROWS,get OPT(){return OPT},get holdFire(){return holdFire},layout,get G(){return G},get st(){return st},set st(v){st=v},get en(){return en},get chest(){return chest},get slot(){return slot},get shop(){return shop},get setup(){return setup},
   MUS,SONG_IDS,WEAPONS,ITEMS,ACTIVES,addItem,addWeapon,applyRes,befriend,spawnBoss,get mroom(){return mroom},MUS_TABS,saveRun,loadRun,continueRun,setRaw:v=>localStorage.setItem('fl-run',v),get bul(){return bul},get pk(){return pk},get lbv(){return lbv},LB,lbRuns,localRuns,setName,get NAME(){return NAME},boardOf,openBoard,LB_CATS,ASC,AL,unlockAsc,ascOpen,rollItem,tapMenu,SHOP,setChest:c=>{chest=c},TIERS,RAR_POW,rollTier,rollWeapon,openShop,get cn(){return cn},get scents(){return scents},get lionW(){return lionW},get night(){return night},get coll(){return COLL},BOSS_ORDER,get dropped(){return dropped},hurt,equip,takePickup,finite,mk,feed,bearRage,BEAR_SPD,get snacks(){return snacks},CLOV,clovCard,openChest,chamTarget,finite,crownPals,shieldMax,ammoMax,clipEmpty,serpentBonus,dmgMul,goEndless,endBtns,get endSel(){return endSel},get SHIELD_MAX(){return shieldMax()},HEART_ROW,bossChest,get chestS(){return chest},beginStage,priceOf,devStage,neckOf,neckLane,NECK_MAX,spawn,FOES,BIOMES,octoUpd,polarUpd,BEAR,get pwaves(){return pwaves},get floes(){return floes},get bearRush(){return bearRush},get whiteout(){return whiteout},get inks(){return inks},get swells(){return swells},get surge(){return surge},get jetWarn(){return jetWarn},groundSpd,tierOf,foeSpdMul,foeHpAdd,spawnGap,hbox,HIT_H,straightShot,biomeOf,bioTier,rollBiomes,BIOME_BOSSES,devBiome,TH,lob,get lobs(){return lobs},get rwaves(){return rwaves},get caveIn(){return caveIn},get dev(){return dev},shopMul,setChestRaw:c=>{chest=c},get slotS(){return slot},migClassic,setLS:(k,v)=>localStorage.setItem(k,v),copyTarget,get bfx(){return bfx},T4,RAM,bioTier,get squall(){return squall},get twister(){return twister},get abyss(){return abyss},updTier5,pushLane,abyssLights,T5,PHX,LEV,CHI,setBfx:v=>{bfx=v}};
 document.fonts?.load('8px "Press Start 2P"');
 const hot=window.claude?.hot;

@@ -2811,19 +2811,19 @@ test('one-time fix: DILANTICS\'s first two wins on this device move from the nor
   assert.equal(T.localRuns().filter(r => r.board === 'classic').length, 0, 'only runs once');
 });
 
-test('signed vinyl: a full sweep top to bottom (or back up) gives 4 s of rapid fire; turning back mid-way does not', () => {
+test('signed vinyl: a full sweep top to bottom (or back up) gives 2 s of faster attacks (milder than rapid fire); turning back mid-way does not', () => {
   const { T } = startRun();
   const it = T.ITEMS.find(i => i.id === 'vinyl'); assert.ok(it && it.rar === 1 && it.desc.length <= 32);
   assert.ok(T.SPR.vinyl_icon, 'has an icon');
-  T.addItem('vinyl'); T.P.rapid = 0; T.G.vinyl = null;
+  T.addItem('vinyl'); T.P.rapid = 0; T.P.vinylT = 0; T.G.vinyl = null;
   T.vinylStep(0, 1); T.vinylStep(1, 2); T.vinylStep(2, 1); T.vinylStep(1, 2); T.vinylStep(2, 3); T.vinylStep(3, 4);
-  assert.equal(T.P.rapid, 0, 'turned back mid-way: no boost');
+  assert.equal(T.P.vinylT, 0, 'turned back mid-way: no boost');
   T.vinylStep(4, 3); T.vinylStep(3, 2); T.vinylStep(2, 1); T.vinylStep(1, 0);
-  assert.equal(T.P.rapid, T.VINYL_T); assert.equal(T.VINYL_T, 4);
-  T.P.rapid = 0; for (let l = 0; l < 4; l++) T.vinylStep(l, l + 1);
-  assert.equal(T.P.rapid, 4, 'the sweep back down counts too');
+  assert.equal(T.P.vinylT, T.VINYL_T); assert.equal(T.VINYL_T, 2); assert.equal(T.P.rapid, 0, 'not the rapid-fire pickup');
+  assert.ok(T.VINYL_CD > .45 && T.VINYL_CD < 1, 'a milder speed-up than rapid fire');
+  T.P.vinylT = 0; for (let l = 0; l < 4; l++) T.vinylStep(l, l + 1);
+  assert.equal(T.P.vinylT, 2, 'the sweep back down counts too');
 });
-
 test('lychee boba: a common item that makes attacks 12% faster', () => {
   const { T, step } = startRun();
   const it = T.ITEMS.find(i => i.id === 'boba'); assert.ok(it && it.rar === 0 && it.desc.length <= 32);
@@ -3069,4 +3069,16 @@ test('mountain lion on the peak: landings knock rocks loose and the night hunt t
   for (let i = 0; i < 200; i++) { T.P.hp = T.P.max; T.P.inv = 99; step(1) }
   b.gap = 99; b.atk = { id: 'a1', t: 0 }; let rocks = 0; for (let i = 0; i < 400 && b.atk; i++) { T.P.hp = T.P.max; T.P.inv = 99; step(1); rocks = Math.max(rocks, T.bfx.filter(f => f.k === 'rock').length) }
   assert.ok(rocks >= 1, 'pounce landings drop rocks');
+});
+
+test('top strip when idle: "STAGE n: BIOME" on the left and the active hazard in red on the right, and it fits', () => {
+  const { T } = startRun();
+  T.st = 'play'; T.G.phase = 'fight';
+  T.G.bio[21] = 'SKYWARD CITADEL'; T.G.stage = 21; assert.deepEqual(T.stripInfo(), ['STAGE 21: SKYWARD CITADEL', ''], 'hazard starts on the 2nd stage');
+  T.G.stage = 22; assert.deepEqual(T.stripInfo(), ['STAGE 22: SKYWARD CITADEL', 'TWISTER PULLS RIGHT']);
+  T.G.bio[21] = 'ABYSSAL TRENCH'; T.G.stage = 21; assert.equal(T.stripInfo()[1], 'DARKNESS, SLOW HOPS', 'the trench is dark from its first stage');
+  T.G.bio[6] = 'REDWOOD BURROWS'; T.G.stage = 7; assert.deepEqual(T.stripInfo(), ['STAGE 7: REDWOOD BURROWS', '']);
+  // longest pairs must fit on the 384 px strip at 8 px a character
+  for (const b of T.BIOMES) { const h = T.HAZ_TXT[b.name]; const len = ('STAGE ' + b.last + ': ' + b.name).length + (h ? h[0].length : 0); assert.ok(len * 8 + 24 <= 384, b.name + ' fits') }
+  T.G.stage = 3; assert.match(T.stripInfo()[0], /^STAGE 3: /);
 });
