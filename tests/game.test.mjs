@@ -2554,7 +2554,7 @@ test('hammerhead smash knocks animals far back and stuns them; bosses stand firm
 const PS_NEW = ['emperorpenguin', 'krill', 'snowpetrel', 'weddellseal', 'narwhal', 'arcticfox', 'walruspup', 'southpolarskua'];
 test('polar shelf: stages 16-20 use its look, song and enemies, unlocking stage by stage; krill come in 4s, skuas on top', () => {
   const { T } = startRun();
-  T.st = 'play'; T.G.quota = 1e9;
+  T.st = 'play'; T.G.quota = 1e9; T.G.bio[16] = 'POLAR SHELF';
   for (let s = 16; s <= 20; s++) { T.G.stage = s; assert.equal(T.TH().name, 'POLAR SHELF'); assert.equal(T.TH().song, 'polar') }
   const types = s => { T.G.stage = s; const seen = new Set(); for (let i = 0; i < 500; i++) { T.en.length = 0; T.spawn(); for (const e of T.en) seen.add(e.type) } return seen };
   const st = [16, 17, 18, 19].map(types);
@@ -2599,7 +2599,7 @@ test('polar enemies: penguin belly-slides, napping seal eats double then rolls, 
 
 test('giant polar bear: the boss after stage 20 (400 food), runs every attack, enrages at half food, the whiteout leaves it stunned', () => {
   const { T, step } = startRun();
-  T.st = 'play'; T.G.quota = 1e9; T.G.stage = 20; T.G.lap = 4; T.G.phase = 'fight'; T.en.length = 0;
+  T.st = 'play'; T.G.quota = 1e9; T.G.stage = 20; T.G.lap = 4; T.G.phase = 'fight'; T.en.length = 0; T.G.bio[16] = 'POLAR SHELF';
   T.spawnBoss();
   const b = T.en.find(e => e.d.boss); assert.equal(b.type, 'polarbear'); assert.equal(b.max, 400); assert.equal(b.lane, 4);
   const seen = new Set(); let waves = false, floe = false, charged = false, white = false, dazed = false;
@@ -2937,4 +2937,136 @@ test('biome backdrops: each of the 7 live biomes draws its own backdrop behind t
   T.G.classic = true; T.G.stage = 7; draw(); T.G.classic = false;
   for (const fn of Object.keys(T.BACKDROPS)) if (fn[0] === '_') { T.BACKDROPS[fn.slice(1)] = T.BACKDROPS[fn]; delete T.BACKDROPS[fn] }
   ctx.fillRect = old;
+});
+
+test('tier 5 tuning: lava vents every 8 s, trench slows lane switching 40%, citadel storm gust sends lightning after the push', () => {
+  const { T, step } = startRun();
+  assert.equal(T.T5.ventGap, 8, 'vents every 8 s');
+  T.st = 'play'; T.G.quota = 1e9; T.G.phase = 'fight';
+  const put = l => { T.P.lane = T.P.from = T.P.to = l; T.P.y = LANES[l]; T.P.x = 80; T.P.jt = 1 };
+  const hopFrames = () => { put(2); T.en.length = 0; T.setBfx([]); T.P.from = 2; T.P.to = 3; T.P.jt = 0; let n = 0; while (T.P.jt < 1 && n < 200) { step(1); n++ } return n };
+  T.G.bio[21] = 'SKYWARD CITADEL'; T.G.stage = 21; const normal = hopFrames();
+  T.G.bio[21] = 'ABYSSAL TRENCH'; const slow = hopFrames();
+  assert.ok(slow >= normal * 1.5 && slow <= normal * 1.8, `trench hop ${slow} vs ${normal} frames`);
+  // storm gust: push, then a bolt on the platform she landed on
+  T.G.bio[21] = 'SKYWARD CITADEL'; T.G.stage = 22; put(2); T.en.length = 0; T.P.inv = 0; T.P.hp = T.P.max;
+  T.setBfx([{ k: 'gust', dir: 1, t: 0, warn: .5, bolt: 1 }]); for (let i = 0; i < 40; i++) step(1);
+  const bolt = T.bfx.find(f => f.k === 'bolt'); assert.ok(bolt && bolt.lane === 3, 'lightning marks the landing platform');
+  for (let i = 0; i < 60; i++) step(1); assert.equal(T.P.lane, 3); assert.ok(T.P.hp < T.P.max, 'staying put gets her struck');
+});
+
+test('polar shelf: a glacier spike warns, juts up and hurts on its spot, then sinks back', () => {
+  const { T, step } = startRun();
+  T.st = 'play'; T.G.quota = 1e9; T.G.phase = 'fight'; T.G.bio[16] = 'POLAR SHELF'; T.G.stage = 17;
+  const put = l => { T.P.lane = T.P.from = T.P.to = l; T.P.y = LANES[l]; T.P.x = 80; T.P.jt = 1 };
+  put(2); T.en.length = 0; T.P.inv = 0; T.P.hp = T.P.max; T.setBfx([]);
+  for (let i = 0; i < 60 * 6 && !T.bfx.some(f => f.k === 'icespike'); i++) { put(2); T.en.length = 0; step(1) }
+  assert.ok(T.bfx.some(f => f.k === 'icespike'), 'a spike is spawned on its own in polar stages 2-4');
+  T.setBfx([{ k: 'icespike', lane: 2, x: T.P.x + 4, t: 0, warn: .9, on: .8 }]); step(30); assert.equal(T.P.hp, T.P.max, 'the warning is harmless');
+  step(30); assert.ok(T.P.hp < T.P.max, 'standing on the spike hurts');
+  for (let i = 0; i < 80; i++) step(1); assert.ok(!T.bfx.some(f => f.k === 'icespike'), 'it sinks away');
+  T.G.stage = 16; T.setBfx([]); for (let i = 0; i < 60 * 12; i++) { put(2); T.en.length = 0; step(1) }
+  assert.ok(!T.bfx.some(f => f.k === 'icespike'), 'no spikes on the first polar stage');
+});
+
+test('caldera vents burn two platforms at once; citadel twister steps 1>5>1 every 3 s and drags Manda right', () => {
+  const { T, step } = startRun();
+  T.st = 'play'; T.G.quota = 1e9; T.G.phase = 'fight';
+  const put = (l, x = 80) => { T.P.lane = T.P.from = T.P.to = l; T.P.y = LANES[l]; T.P.x = x; T.P.jt = 1 };
+  T.G.bio[21] = 'VOLCANIC CALDERA'; T.G.stage = 22; T.setBfx([]);
+  for (let i = 0; i < 60 * 10 && !T.bfx.some(f => f.vent); i++) { put(0); T.P.inv = 99; T.en.length = 0; step(1) }
+  const v = T.bfx.filter(f => f.vent); assert.equal(v.length, 2); assert.notEqual(v[0].lane, v[1].lane, 'two different platforms');
+  T.G.bio[21] = 'SKYWARD CITADEL'; T.setBfx([]); put(4); T.en.length = 0; step(2);
+  assert.ok(T.twister && T.twister.lane === 0, 'starts on platform 1');
+  const lanes = []; for (let i = 0; i < 9; i++) { for (let k = 0; k < 181; k++) { put(4); T.P.inv = 99; T.en.length = 0; step(1) } lanes.push(T.twister.lane) }
+  assert.deepEqual(lanes, [1, 2, 3, 4, 3, 2, 1, 0, 1], 'bounces 1>5>1');
+  put(T.twister.lane, 80); T.twister.t = 0; T.P.inv = 0; T.P.hp = T.P.max; const x0 = T.P.x; step(30);
+  assert.ok(T.P.x > x0 + 25, 'dragged right'); assert.equal(T.P.hp, T.P.max);
+  T.P.x = 320; T.twister.t = 0; step(3); assert.ok(T.P.hp < T.P.max, 'the funnel hurts');
+});
+
+test('tier 4 now rolls Polar Shelf, Mountain Peak or Iron Badlands; each unlocks its enemies stage by stage', () => {
+  const { T } = startRun();
+  T.st = 'play'; T.G.quota = 1e9;
+  const tier = T.bioTier(16).map(b => b.name).sort(); assert.deepEqual(tier, ['IRON BADLANDS', 'MOUNTAIN PEAK', 'POLAR SHELF']);
+  assert.equal(T.BIOMES.find(b => b.name === 'MOUNTAIN PEAK').boss, 'lion'); assert.equal(T.BIOMES.find(b => b.name === 'IRON BADLANDS').boss, 'ironram');
+  const types = s => { T.G.stage = s; const seen = new Set(); for (let i = 0; i < 400; i++) { T.en.length = 0; T.setBfx([]); T.spawn(); for (const e of T.en) seen.add(e.type) } return seen };
+  T.G.bio[16] = 'MOUNTAIN PEAK';
+  assert.deepEqual([...types(16)].sort(), ['alpinechough', 'marmot', 'pika']);
+  assert.ok(types(19).has('snowleopard') && types(18).has('yak') && !types(17).has('yak'));
+  T.G.stage = 16; for (let i = 0; i < 300; i++) { T.en.length = 0; T.spawn(); if (T.en[0].type === 'pika') { assert.equal(T.en.length, 2); break } }
+  T.G.bio[16] = 'IRON BADLANDS';
+  assert.deepEqual([...types(16)].sort(), ['barkscorpion', 'gilamonster', 'roadrunner']);
+  assert.ok(types(19).has('vulture') && types(18).has('jackal') && !types(17).has('warthog'));
+  T.G.stage = 16; for (let i = 0; i < 300; i++) { T.en.length = 0; T.spawn(); if (T.en[0].type === 'barkscorpion') { assert.equal(T.en.length, 3); break } }
+  // the boss pool outside biomes loses the Mountain Lion (it's Mountain Peak's boss now)
+  for (let i = 0; i < 40; i++) { T.G.stage = 5; T.G.fought = []; T.en.length = 0; T.spawnBoss(); assert.notEqual(T.en.find(e => e.d.boss).type, 'lion') }
+});
+
+test('mountain peak enemies: marmot ducks, ibex leaps up, snowcock flushes, yak frost slows, eagle carries you up, leopard drops down, rocks fall', () => {
+  const { T, step } = startRun();
+  T.st = 'play'; T.G.quota = 1e9; T.G.phase = 'fight'; T.G.bio[16] = 'MOUNTAIN PEAK'; T.G.stage = 16;
+  const put = (l, x = 80) => { T.P.lane = T.P.from = T.P.to = l; T.P.y = LANES[l]; T.P.x = x; T.P.jt = 1 };
+  const one = (t, l, x) => { T.en.length = 0; T.setBfx([]); T.mk(t, l, x); const e = T.en[0]; e.hp = e.max = 99; return e };
+  put(4, 20); T.P.inv = 99;
+  let m = one('marmot', 2, 300); m.up = 0; m.cy = 9; assert.equal(T.feed(m, 1, { k: 'shot' }), false, 'a ducked marmot cannot be fed'); m.up = 1; assert.equal(T.feed(m, 1, { k: 'shot' }), true);
+  const ib = one('ibex', 3, 250); ib.switchX = 150; for (let i = 0; i < 200 && ib.lane === 3; i++) { put(4, 20); step(1) } assert.equal(ib.lane, 2, 'ibex leapt up a platform');
+  const sc = one('snowcock', 2, 250); sc.hp = 50; T.feed(sc, 1, { k: 'misc' }); assert.ok(sc.fly); for (let i = 0; i < 40; i++) { put(4, 20); step(1) } assert.notEqual(sc.lane, 2, 'flushed to another platform');
+  put(2, 150); const yk = one('yak', 2, 300); yk.sn = .01; for (let i = 0; i < 40; i++) { put(2, 150); step(1) }
+  const fr = T.bfx.find(f => f.k === 'frost'); assert.ok(fr, 'snorted frost'); put(2, Math.round(fr.x) - 4); step(1); assert.ok(T.P.inkT > 0, 'frost slows Manda');
+  put(3, 60); T.P.inv = 0; T.P.hp = T.P.max; T.P.inkT = 0; const eg = one('goldeneagle', 0, 300); eg.stop = 300;
+  for (let i = 0; i < 300 && !eg.lifted; i++) { if (T.P.jt >= 1 && !eg.lifted) put(3, 60); step(1) } for (let i = 0; i < 30; i++) step(1);
+  assert.ok(eg.lifted && T.P.lane === 2 && T.P.hp < T.P.max, 'the eagle hit and carried her up');
+  put(3, 60); T.P.inv = 99; const lp = one('snowleopard', 2, 200); for (let i = 0; i < 200 && lp.lane === 2; i++) { put(3, 60); step(1) } assert.equal(lp.lane, 3, 'leopard dropped onto her platform');
+  // falling rocks from the biome's 2nd stage
+  T.G.stage = 17; T.en.length = 0; T.setBfx([]); put(2); T.P.inv = 0; T.P.hp = T.P.max;
+  for (let i = 0; i < 60 * 8 && !T.bfx.some(f => f.k === 'rock'); i++) { put(2); T.en.length = 0; step(1) } assert.ok(T.bfx.some(f => f.k === 'rock'), 'rocks fall on peak stages 2-4');
+  T.setBfx([{ k: 'rock', lane: 2, x: T.P.x + 4, t: 0, warn: .9 }]); step(30); assert.equal(T.P.hp, T.P.max, 'the shadow warns first'); step(30); assert.ok(T.P.hp < T.P.max, 'a falling rock hurts');
+});
+
+test('iron badlands enemies: gila ignores small bites, badger rushes, warthog hooks you up, jackal from behind, vulture bones block shots, iron spikes ride the ground', () => {
+  const { T, step } = startRun();
+  T.st = 'play'; T.G.quota = 1e9; T.G.phase = 'fight'; T.G.bio[16] = 'IRON BADLANDS'; T.G.stage = 16;
+  const put = (l, x = 80) => { T.P.lane = T.P.from = T.P.to = l; T.P.y = LANES[l]; T.P.x = x; T.P.jt = 1 };
+  const one = (t, l, x) => { T.en.length = 0; T.setBfx([]); T.mk(t, l, x); const e = T.en[0]; e.hp = e.max = 99; return e };
+  put(4, 20); T.P.inv = 99;
+  const g = one('gilamonster', 2, 300); assert.equal(T.feed(g, .5, { k: 'misc' }), false); assert.equal(g.hp, 99, 'small bite bounced'); T.feed(g, 3, { k: 'misc' }); assert.equal(g.hp, 96);
+  const hb = one('honeybadger', 2, 300); T.feed(hb, .5, { k: 'misc' }); assert.ok(hb.rush > 0, 'soft bite makes it rush'); const x0 = hb.x; step(10); assert.ok(x0 - hb.x > 15);
+  put(2, 60); T.P.inv = 0; T.P.hp = T.P.max; const wh = one('warthog', 2, 140); for (let i = 0; i < 200 && !wh.knocked; i++) { if (!wh.knocked) put(2, 60); step(1) } for (let i = 0; i < 30; i++) step(1);
+  assert.ok(wh.knocked && T.P.lane === 1, 'warthog hooked her up a platform');
+  put(4, 200); T.P.inv = 99; T.G.stage = 18; T.en.length = 0; T.setBfx([]); for (let i = 0; i < 300; i++) { T.en.length = 0; T.setBfx([]); T.spawn(); if (T.en[0].type === 'jackal') break }
+  assert.ok(T.bfx.some(f => f.k === 'alert'), 'a warning shows for the jackal behind'); for (let i = 0; i < 60; i++) step(1);
+  const jr = T.en.find(e => e.type === 'jackal' && e.rev); assert.ok(jr, 'one jackal comes from the left'); const jx = jr.x; step(10); assert.ok(jr.x > jx, 'and runs right');
+  T.en.length = 0; T.setBfx([{ k: 'bone', lane: 2, x: 200, t: 0 }]);
+  T.bul.push({ x: 180, y: LANES[2] - 9, vx: 300, vy: 0, dmg: 1, col: '#fff', w: 4, h: 2, pierce: 0, life: 1, trav: 0, hit: new Set(), k: 'shot' });
+  const b1 = T.bul[T.bul.length - 1]; step(6); assert.ok(b1.dead, 'the bone stopped the shot');
+  // iron spikes: from the 2nd stage, ride the ground, break on contact and give nothing
+  T.G.stage = 17; T.setBfx([]); T.en.length = 0;
+  for (let i = 0; i < 60 * 12 && !T.en.some(e => e.type === 'ironspike'); i++) { put(4, 20); step(1) }
+  const sp = T.en.find(e => e.type === 'ironspike'); assert.ok(sp, 'a spike juts up'); const sx = sp.x; step(30); assert.ok(sx - sp.x > 10 && sx - sp.x < 40, 'rides the ground');
+  const fr0 = T.G.friends; sp.hp = .5; T.feed(sp, 1, { k: 'misc' }); assert.equal(T.G.friends, fr0, 'a broken spike gives no credit');
+});
+
+test('ironhorn ram: Iron Badlands boss runs ledge break, rockslide, horn hook and dust squall; enrages; squall leaves it winded', () => {
+  const { T, step } = startRun();
+  T.st = 'play'; T.G.quota = 1e9; T.G.stage = 20; T.G.lap = 4; T.G.phase = 'fight'; T.en.length = 0; T.G.bio[16] = 'IRON BADLANDS';
+  T.spawnBoss(); const b = T.en.find(e => e.d.boss); assert.equal(b.type, 'ironram'); assert.equal(b.max, 400);
+  const keep = () => { T.P.hp = T.P.max; T.P.inv = 99 };
+  for (let i = 0; i < 200; i++) { keep(); step(1) }
+  const run = (id, f) => { b.gap = 99; b.atk = { id, t: 0 }; let seen = false; for (let i = 0; i < 600 && b.atk; i++) { keep(); step(1); if (f()) seen = true } assert.ok(!b.atk, id + ' finished'); return seen };
+  assert.ok(run('a1', () => T.bfx.some(f => f.k === 'gap')), 'ledge break opens a gap');
+  assert.ok(run('a2', () => T.bfx.filter(f => f.k === 'boulder').length === 4), 'rockslide rolls 4 boulders');
+  assert.ok(run('a3', () => b.charge), 'horn hook charges');
+  assert.ok(run('r1', () => T.squall > .5), 'dust squall');
+  assert.ok(b.daze > 0, 'winded after the squall');
+  b.daze = 0; b.hp = b.max * .4; const n0 = T.en.length; run('a1', () => false); assert.ok(b.rage); assert.ok(T.en.filter(e => e.type === 'barkscorpion').length >= 3, 'enraged: calls scorpions');
+});
+
+test('mountain lion on the peak: landings knock rocks loose and the night hunt turns into a whiteout', () => {
+  const { T, step } = startRun();
+  T.st = 'play'; T.G.quota = 1e9; T.G.stage = 20; T.G.lap = 4; T.G.phase = 'fight'; T.en.length = 0; T.G.bio[16] = 'MOUNTAIN PEAK';
+  T.spawnBoss(); const b = T.en.find(e => e.d.boss); assert.equal(b.type, 'lion');
+  for (let i = 0; i < 200; i++) { T.P.hp = T.P.max; T.P.inv = 99; step(1) }
+  b.gap = 99; b.atk = { id: 'a1', t: 0 }; let rocks = 0; for (let i = 0; i < 400 && b.atk; i++) { T.P.hp = T.P.max; T.P.inv = 99; step(1); rocks = Math.max(rocks, T.bfx.filter(f => f.k === 'rock').length) }
+  assert.ok(rocks >= 1, 'pounce landings drop rocks');
 });
