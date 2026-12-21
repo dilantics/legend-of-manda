@@ -1490,6 +1490,8 @@ function dmgMul(){
 // all food goes through here. src.k: shot / melee / misc (misc skips item effects)
 function feed(e,amt,src){
   if(!solid(e))return false;
+  // a fully puffed pufferfish fires a spine back down its platform whenever Manda hits it, any way (Roger), at llama spit speed
+  if(e.type==='pufferfish'&&e.swollen&&!(e.spineCd>0)){e.spineCd=PUFF_SPINE_CD;eb.push({by:e,x:e.x-4,y:e.y-6,vx:SPIT_V,col:'#fff8d6',spine:1});sfx('tink')}
   if(shelled(e)){burst(e.x+e.w/2,e.y-e.h/2,'#888',2);sfx('tink');
     // bark beetle: food that hits its gold shell bounces back down the platform as a slow spit (one every 0.3 s at most)
     if(e.type==='turtle')e.x=Math.min(W-e.w,e.x+TURTLE_KNOCK); // a shelled turtle gets bonked back a little (Roger: it's funny)
@@ -1643,7 +1645,9 @@ function updFoe(e,dt){
       if(e.jt<1&&!(e.peck>0)){e.jt=Math.min(1,e.jt+dt/.25);e.y=L[e.from]+(L[e.to]-L[e.from])*e.jt-Math.sin(Math.PI*e.jt)*10;if(e.jt>=1){e.lane=e.to;e.y=L[e.lane]}}
       break;
     case 'badger': // every 3 s it stops for 1.2 s to dig; while digging it eats double (see feed)
-      if(e.dig>0){e.dig-=dt;if(Math.random()<.4)pt.push({x:e.x+e.w,y:e.y-2,vx:mr(30,70),vy:mr(-60,-20),l:.3,col:C.dirt})}
+      // ...and it digs up a grub and munches it: if it isn't fed by the end of the dig, it heals half its health (Roger)
+      if(e.dig>0){e.dig-=dt;if(Math.random()<.4)pt.push({x:e.x+e.w,y:e.y-2,vx:mr(30,70),vy:mr(-60,-20),l:.3,col:C.dirt});
+        if(e.dig<=0&&!e.fed&&e.hp<e.max){e.hp=Math.min(e.max,e.hp+BADGER_HEAL*e.max);burst(e.x+7,e.y-8,'#7ee05a',8);sfx('chomp')}}
       else{e.x-=e.sp*dt;e.cd-=dt;if(e.cd<=0&&e.x<W-20){e.cd=3;e.dig=BADGER_DIG;sfx('pop')}}
       break;
     case 'beetle': // shell turns gold for 1.5 s, then normal for 2.5 s; it blinks for 0.4 s before going gold
@@ -1699,7 +1703,7 @@ function updFoe(e,dt){
       if(!e.shellDropped&&e.hp<=e.max/2){e.shellDropped=1;e.sp*=2.2;burst(e.x+8,e.y-6,'#d8a878',8);sfx('tink')}
       e.x-=e.sp*dt;break;
     case 'pufferfish': // swells for 1.6 s every 4 s: stops, and soaks up shots so nothing behind it gets fed
-      {const k=e.t%PUFF_CYC;const was=e.swollen;e.swollen=k>=PUFF_CYC-PUFF_SWELL;if(e.swollen&&!was)sfx('pop');if(!e.swollen)e.x-=e.sp*dt}
+      {if(e.spineCd>0)e.spineCd-=dt;const k=e.t%PUFF_CYC;const was=e.swollen;e.swollen=k>=PUFF_CYC-PUFF_SWELL;if(e.swollen&&!was)sfx('pop');if(!e.swollen)e.x-=e.sp*dt}
       break;
     case 'morayeel': // swims to its coral, lurks; when you stand on its platform it shows its teeth for 0.5 s, then lunges
       if(e.ph===0){e.x-=e.sp*dt;if(e.x<=e.stop){e.ph=1;e.wait=0}}
@@ -1708,7 +1712,7 @@ function updFoe(e,dt){
       else e.x-=EEL_LUNGE*dt;
       break;
     case 'inksquid': // stops and lobs ink onto your platform every 2.6 s; the ink leaves a puddle that slows you
-      if(!e.leave&&e.x<=e.stop){e.life-=dt;e.cd-=dt;if(e.cd<=0){e.cd=2.6;lob(e,P.lane,'inkblob')}if(e.life<=0)e.leave=1}
+      if(!e.leave&&e.x<=e.stop){e.life-=dt;e.cd-=dt;if(e.cd<=0){e.cd=2.6;lob(e,P.lane,'inkblob');lobs[lobs.length-1].big=1}if(e.life<=0)e.leave=1}
       else e.x-=e.sp*dt;
       break;
     case 'pistolshrimp': // stops, raises its claw for 0.4 s, then snaps a fast bubble down its platform
@@ -2363,7 +2367,8 @@ function rootUpd(e,dt){
 let combs=[];
 // lobbed shots (pinecone shrew, twig stickbug): fly in an arc for LOB_T seconds and land on a platform at a marked x
 let lobs=[];
-const LOB_T=.9,BADGER_DIG=1.2,BEETLE_CYC=4,BEETLE_GOLD=1.5;
+const SPIT_V=115,PUFF_SPINE_CD=.25,INK_BIG=2; // llama spit speed; one puffer spine per 0.25 s; the ink squid's blob drawn 2x
+const LOB_T=.9,BADGER_DIG=1.2,BADGER_HEAL=.5,BEETLE_CYC=4,BEETLE_GOLD=1.5;
 const PENG_CYC=4,PENG_SLIDE=1.5,SEAL_NAP=6,NAR_GLINT=.5,NAR_CHARGE=280,FOX_TROT=1.6,FOX_LEAP=.35,FOX_UNDER=.7,SKUA_MARK=.8,SKUA_DIVE=.5;
 const PUFF_CYC=4,PUFF_SWELL=1.6,EEL_WARN=.5,EEL_LUNGE=300,INK_SLOW=2,INK_PUDDLE=3,SHRIMP_AIM=.4;
 const SNAIL_TUCK=1.4,FROG_CYC=2.6,FROG_DUCK=.8,BULL_CROUCH=.7,BULL_LEAP=.5,HERON_GLINT=.7,FISH_AIM=.5;
@@ -3266,7 +3271,7 @@ function octoUpd(e,dt){
 // ink blobs, ink puddles and snapping bubbles
 function drawShallowsFX(p,x,y,f){
   const D=C.dark,t=p.t||0,fl=Math.floor(t*14)%2;
-  if(p.kind==='inkblob'){box(x-2,y-4,5,4,f||'#481c68');box(x-1,y-3,2,1,f||'#b878ff');return}
+  if(p.kind==='inkblob'){const z=p.big?INK_BIG:1;box(x-2*z,y-4*z,5*z,4*z,f||'#481c68');box(x-1*z,y-3*z,2*z,1*z,f||'#b878ff');return} // the ink squid's is drawn 2x (Roger)
   if(p.kind==='inkpuddle'){box(x-8,y-2,16,2,f||'#481c68');box(x-5,y-3+fl,10,1,f||'#9b5de5');return} // 2s slow zone
   if(p.kind==='snapbubble'){box(x-3,y-3+fl,6,4,f||'#6fc3ff');box(x-2,y-2+fl,3,1,f||'#ffffff');return}
 }
@@ -3328,7 +3333,7 @@ function drawRootFx(){
   for(const b of lobs){const k=Math.min(1,b.t/LOB_T),y1=L[b.lane]-4,bx=R(b.x0+(b.x-b.x0)*k),by=R(b.y0+(y1-b.y0)*k-Math.sin(Math.PI*k)*40);
     c.globalAlpha=.35+.3*on;box(R(b.x)-7,L[b.lane]-2,14,2,C.hp);c.globalAlpha=1;
     if(b.kind==='seed'){box(bx-2,by-2,5,4,'#6f8a4a');box(bx-1,by-1,2,2,'#c8e088')}
-    else if(b.kind==='inkblob')drawShallowsFX({kind:'inkblob',t:b.t},bx,by);
+    else if(b.kind==='inkblob')drawShallowsFX({kind:'inkblob',t:b.t,big:b.big},bx,by);
     else if(b.kind==='iceblock')drawPolarFX({kind:'iceblock'},bx,by+3);
     else if(b.kind==='magmablob')drawCalderaFX({kind:'magmablob',t:b.t},bx,by+3);
     else if(b.kind==='venom'){box(bx-2,by-2,4,4,'#48b858');box(bx-1,by-1,2,1,'#98ff78')}
@@ -3798,7 +3803,7 @@ function upd(dt){
   for(const sl of slams){sl.t-=dt;if(!sl.on&&sl.t<=0){sl.on=1;sl.t=.35;shake=Math.max(shake,.12);sfx('thud')}else if(sl.on&&sl.t<=0)sl.dead=1}
   slams=slams.filter(sl=>!sl.dead);
   for(const e of en)updFoe(e,dt);
-  for(const b of eb){b.x-=(b.vx||115)*dt;b.y+=(b.vy||0)*dt}
+  for(const b of eb){b.x-=(b.vx||SPIT_V)*dt;b.y+=(b.vy||0)*dt}
   for(const h of hz){h.x-=spd*dt;h.t-=dt}
   for(const p of pk)p.x-=spd*dt;
   for(const s of snacks){if(s.drop>0)s.drop=Math.max(0,s.drop-dt);if(!s.fixed)s.x-=spd*dt}
@@ -4247,7 +4252,8 @@ function drawFoe(e){
       box(x,y-6+bob,1,1,sn);box(x+2,y-7+bob,1,1,D);
       if(!fl){box(x+3,y-3,2,3,D);box(x+6,y-3,2,2,D);box(x+9,y-3,2,3,D);box(x+11,y-3,2,2,D)}
       else{box(x+4,y-3,2,2,D);box(x+7,y-3,2,3,D);box(x+8,y-3,2,2,D);box(x+11,y-3,2,3,D)}
-      if(dig){const d=f||C.dirt;box(x+15,y-3-fl*2,2,2,d);box(x+18,y-5+fl,2,2,d);box(x+14,y-1,5,1,d);txt('x2',x+7,y-20,C.gold,8,'center')}
+      if(dig){const d=f||C.dirt;box(x+15,y-3-fl*2,2,2,d);box(x+18,y-5+fl,2,2,d);box(x+14,y-1,5,1,d);txt('x2',x+7,y-20,C.gold,8,'center');
+        const g=f||'#f0d090';box(x-3,y-6+fl,4,2,g);box(x-4,y-5+fl,1,1,g);box(x-2,y-6+fl,1,1,f||'#c89a5a')} // a grub in its mouth, munching
       break}
     case 'beetle':{const k=f||'#14111f',g=e.guard||(e.warn&&Math.floor(e.t*10)%2),sh=f||(g?'#ffd84a':e.d.col),hi=f||(g?'#fff4b0':'#6fae8a'),fl=Math.floor(e.t*6)%2;
       box(x+3,y-8,10,5,sh);box(x+4,y-9,8,1,sh);box(x+8,y-9,1,6,k);
@@ -6206,7 +6212,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&st==='play
 
 newSetup();reset();
 // test hook: the automated tests (tests/game.test.mjs) set __MANDA_TEST__ to drive the game without a screen
-if(globalThis.__MANDA_TEST__)globalThis.__MANDA__={get P(){return P},clearStage,MELEE_ANIM,CITY_PLAINS,stripOneLine,CAT_COCOON,CAT_FLY,COCOON_HIT,CAT_WING,cocoon,BACKDROPS,BACKDROP_VEIL,drawWorld,TOP,CVH,drawFrame,quotaOf,shieldDrop,SHOP_MUL,shopMul,ammoDrop,DROP_CUT,dropMul,RELIC_POW,RELIC_TAX,beginStage,FIRST_DATE,SYNS,BOBA_SPD,vinylStep,VINYL_T,VINYL_CD,stripInfo,HAZ_TXT,shopBuy,sellList,sellPrice,sellOK,sellNav,removeItem,get shop(){return shop},get swap(){return swap},HAMMER_KNOCK,QUEEN_BEE_VX,OCT,get swells(){return swells},WALK_MIN,groundSpd,GROUND_RAMP,get spd(){return spd},chimeStep,chimeNext,CHIME_STEP,CHIME_MAX,METRO_BEAT,METRO_WIN,onBeat,SPRING_HOP,get dams(){return dams},DAM_HP,DAM_FOOD,get eb(){return eb},BEAN_BOX,get bul(){return bul},shot,keys,endlessTier,endlessSp,say,SPR,SPR_ALIAS,iconOf,sprite,drawGirl,collIcon,drawSlotTok,get c(){return c},SFX_BASE,MUS_BASE,get mines(){return mines},get overTab(){return overTab},get overSel(){return overSel},OV_LIST_Y,OV_ROWH,hurt,overTap,OV_NEXT,OV_X,OV_W,OV_TAB_Y,get nameTap(){return nameTap},get nameOpen(){return nameOpen},get menu(){return menu},MENU_ROWS,get OPT(){return OPT},get holdFire(){return holdFire},layout,get G(){return G},get st(){return st},set st(v){st=v},get en(){return en},get chest(){return chest},get slot(){return slot},get shop(){return shop},get setup(){return setup},
+if(globalThis.__MANDA_TEST__)globalThis.__MANDA__={get P(){return P},clearStage,MELEE_ANIM,SPIT_V,PUFF_SPINE_CD,INK_BIG,drawShallowsFX,BADGER_HEAL,CITY_PLAINS,stripOneLine,CAT_COCOON,CAT_FLY,COCOON_HIT,CAT_WING,cocoon,BACKDROPS,BACKDROP_VEIL,drawWorld,TOP,CVH,drawFrame,quotaOf,shieldDrop,SHOP_MUL,shopMul,ammoDrop,DROP_CUT,dropMul,RELIC_POW,RELIC_TAX,beginStage,FIRST_DATE,SYNS,BOBA_SPD,vinylStep,VINYL_T,VINYL_CD,stripInfo,HAZ_TXT,shopBuy,sellList,sellPrice,sellOK,sellNav,removeItem,get shop(){return shop},get swap(){return swap},HAMMER_KNOCK,QUEEN_BEE_VX,OCT,get swells(){return swells},WALK_MIN,groundSpd,GROUND_RAMP,get spd(){return spd},chimeStep,chimeNext,CHIME_STEP,CHIME_MAX,METRO_BEAT,METRO_WIN,onBeat,SPRING_HOP,get dams(){return dams},DAM_HP,DAM_FOOD,get eb(){return eb},BEAN_BOX,get bul(){return bul},shot,keys,endlessTier,endlessSp,say,SPR,SPR_ALIAS,iconOf,sprite,drawGirl,collIcon,drawSlotTok,get c(){return c},SFX_BASE,MUS_BASE,get mines(){return mines},get overTab(){return overTab},get overSel(){return overSel},OV_LIST_Y,OV_ROWH,hurt,overTap,OV_NEXT,OV_X,OV_W,OV_TAB_Y,get nameTap(){return nameTap},get nameOpen(){return nameOpen},get menu(){return menu},MENU_ROWS,get OPT(){return OPT},get holdFire(){return holdFire},layout,get G(){return G},get st(){return st},set st(v){st=v},get en(){return en},get chest(){return chest},get slot(){return slot},get shop(){return shop},get setup(){return setup},
   MUS,SONG_IDS,WEAPONS,ITEMS,ACTIVES,addItem,addWeapon,applyRes,befriend,spawnBoss,get mroom(){return mroom},MUS_TABS,saveRun,loadRun,continueRun,setRaw:v=>localStorage.setItem('fl-run',v),get bul(){return bul},get pk(){return pk},get lbv(){return lbv},LB,lbRuns,localRuns,setName,get NAME(){return NAME},boardOf,openBoard,LB_CATS,ASC,AL,unlockAsc,ascOpen,rollItem,tapMenu,SHOP,setChest:c=>{chest=c},TIERS,RAR_POW,rollTier,rollWeapon,openShop,get cn(){return cn},get scents(){return scents},get lionW(){return lionW},get night(){return night},get coll(){return COLL},BOSS_ORDER,get dropped(){return dropped},hurt,equip,takePickup,finite,mk,feed,bearRage,BEAR_SPD,get snacks(){return snacks},CLOV,clovCard,openChest,chamTarget,finite,crownPals,shieldMax,ammoMax,clipEmpty,serpentBonus,dmgMul,goEndless,endBtns,get endSel(){return endSel},get SHIELD_MAX(){return shieldMax()},HEART_ROW,bossChest,get chestS(){return chest},beginStage,priceOf,devStage,neckOf,neckLane,NECK_MAX,spawn,FOES,BIOMES,octoUpd,polarUpd,BEAR,get pwaves(){return pwaves},get floes(){return floes},get bearRush(){return bearRush},get whiteout(){return whiteout},get inks(){return inks},get swells(){return swells},get surge(){return surge},get jetWarn(){return jetWarn},groundSpd,tierOf,foeSpdMul,foeHpAdd,spawnGap,hbox,HIT_H,straightShot,biomeOf,bioTier,rollBiomes,BIOME_BOSSES,devBiome,TH,lob,get lobs(){return lobs},get rwaves(){return rwaves},get caveIn(){return caveIn},get dev(){return dev},shopMul,setChestRaw:c=>{chest=c},get slotS(){return slot},migClassic,setLS:(k,v)=>localStorage.setItem(k,v),copyTarget,get bfx(){return bfx},T4,RAM,bioTier,get squall(){return squall},get twister(){return twister},get abyss(){return abyss},updTier5,pushLane,abyssLights,T5,PHX,LEV,CHI,setBfx:v=>{bfx=v}};
 document.fonts?.load('8px "Press Start 2P"');
 const hot=window.claude?.hot;

@@ -2202,6 +2202,10 @@ test('redwood enemies: badger eats double while digging, beetle bounces food bac
   T.feed(b, 1, { k: 'misc' }); assert.equal(b.hp, 99);
   b.dig = 1; T.feed(b, 1, { k: 'misc' }); assert.equal(b.hp, 97, 'digging: double food');
   b.dig = 0; b.cd = 0; const x0 = b.x; step(2); assert.ok(b.dig > 0, 'starts digging'); const x1 = b.x; step(10); assert.equal(b.x, x1, 'stands still while digging');
+  // it munches a grub while digging: unfed at the end of the dig, it heals half its health
+  T.P.lane = T.P.from = T.P.to = 4; T.P.y = LANES[4]; T.bul.length = 0; b.hp = 20; b.dig = .05; step(5); assert.ok(b.dig <= 0); assert.equal(b.hp, 20 + T.BADGER_HEAL * 100, 'healed 50 of 100');
+  b.hp = 70; b.dig = .05; step(5); assert.equal(b.hp, 100, 'never past full');
+  assert.equal(T.BADGER_HEAL, .5);
   T.en.length = 0; T.mk('beetle', 2, 200); const t = T.en[0]; t.hp = t.max = 50; t.t = 0; t.sp = 0;
   for (let i = 0; i < 60 * 3 && !t.guard; i++) step(1);
   assert.ok(t.guard, 'shell turns gold'); t.hp = 50; t.bcd = 0; const eb0 = T.eb.length;
@@ -3127,4 +3131,22 @@ test('stages 1-5 are CITY PLAINS on the green city look; classic keeps the old r
   T.G.stage = 1; assert.notEqual(T.TH().song, (T.G.stage = 2, T.TH().song), 'music still changes each stage');
   T.G.classic = true; T.G.stage = 1; assert.equal(T.TH().name, 'TWILIGHT', 'classic unchanged'); T.G.classic = false;
   T.G.stage = 6; assert.notEqual(T.TH().name, 'CITY PLAINS', 'stage 6 moves on to a biome');
+});
+
+test('coral shallows: a fully puffed pufferfish fires a spine at llama spit speed when hit; the ink squid blob is drawn 2x', () => {
+  const { T, step } = startRun();
+  T.st = 'play'; T.G.quota = 1e9; T.G.stage = 12; T.G.phase = 'reward';
+  T.en.length = 0; T.mk('pufferfish', 2, 250); const p = T.en[0]; p.hp = p.max = 50;
+  T.eb.length = 0; p.swollen = false; T.feed(p, 1, { k: 'shot' }); assert.equal(T.eb.length, 0, 'no spine when not puffed');
+  p.swollen = true; T.feed(p, 1, { k: 'melee' });
+  assert.equal(T.eb.length, 1, 'spine fired'); assert.equal(T.eb[0].vx, T.SPIT_V); assert.equal(T.SPIT_V, 115, 'llama spit speed'); assert.ok(T.eb[0].x < p.x, 'forward, toward Manda');
+  T.feed(p, 1, { k: 'shot' }); assert.equal(T.eb.length, 1, 'one spine at a time (no spray from a piercing shot)');
+  p.spineCd = 0; T.feed(p, 1, { k: 'shot' }); assert.equal(T.eb.length, 2);
+  // ink squid blob: twice the drawn size; the octopus's ink stays the same
+  const ctx = T.c, old = ctx.fillRect; const rects = []; ctx.fillRect = (x, y, w, h) => rects.push([w, h]);
+  T.drawShallowsFX({ kind: 'inkblob', t: 0 }, 100, 100); const small = rects.splice(0);
+  T.drawShallowsFX({ kind: 'inkblob', t: 0, big: 1 }, 100, 100); const big = rects.splice(0); ctx.fillRect = old;
+  assert.deepEqual(big[0], [small[0][0] * 2, small[0][1] * 2]);
+  T.en.length = 0; T.mk('inksquid', 1, 200); const q = T.en[0]; q.x = q.stop = 200; q.cd = 0; q.life = 9; step(1);
+  assert.ok(T.lobs.some(b => b.kind === 'inkblob' && b.big), 'the squid throws the big blob');
 });
