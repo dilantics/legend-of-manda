@@ -2649,7 +2649,7 @@ function updTier5(dt){
       if(f.bolt)bfx.push({k:'bolt',lane:P.jt<1?P.to:P.lane,x:clamp(P.x+4,10,W-10),t:0,warn:T5.gustBolt,storm:1})}}
   }
   const life={ember:T5.emberT,lava:T5.lavaT,trail:PHX.trailT,venom:3,cloud:1.5};
-  bfx=bfx.filter(f=>life[f.k]?f.t<life[f.k]:f.k==='burn'?f.t<f.warn+f.on:f.k==='coil'?f.t<f.warn+f.on:f.k==='beam'?f.t<f.warn+f.on:f.k==='rush'?f.x>-40:f.k==='bolt'?f.t<f.warn+.25:f.k==='gust'?f.t<f.warn+.4:f.k==='icespike'?f.t<f.warn+f.on+.3:f.k==='rock'?f.t<f.warn+.5:f.k==='alert'?f.t<f.warn:f.k==='bone'?f.t<T4.boneT:f.k==='dust'?f.t<T4.dustT:f.k==='frost'?f.t<T4.frostT:f.k==='gap'?f.t<f.warn+f.on:f.k==='boulder'?f.t>=0&&(f.y>L[4]+6||f.x<-12)?false:true:f.k==='devil'?f.x>-30:f.k==='seed'?f.t<f.warn+.3:f.k==='sweep'?f.x>-12:f.k==='wshadow'?f.x>-50:f.k==='wpuff'?(f.t<WOLF.puffT&&f.x>-10&&f.x<W+10):f.k==='safe'?f.t<f.dur:f.k==='owlshadow'?f.t<f.warn+.1:f.k==='cdust'?f.t<f.warn+.2:false);
+  bfx=bfx.filter(f=>life[f.k]?f.t<life[f.k]:f.k==='burn'?f.t<f.warn+f.on:f.k==='coil'?f.t<f.warn+f.on:f.k==='beam'?f.t<f.warn+f.on:f.k==='rush'?f.x>-40:f.k==='bolt'?f.t<f.warn+.25:f.k==='gust'?f.t<f.warn+.4:f.k==='icespike'?f.t<f.warn+f.on+.3:f.k==='rock'?f.t<f.warn+.5:f.k==='alert'?f.t<f.warn:f.k==='bone'?f.t<T4.boneT:f.k==='dust'?f.t<T4.dustT:f.k==='frost'?f.t<T4.frostT:f.k==='gap'?f.t<f.warn+f.on:f.k==='boulder'?f.t>=0&&(f.y>L[4]+6||f.x<-12)?false:true:f.k==='devil'?f.x>-30:f.k==='seed'?f.t<f.warn+.3:f.k==='sweep'?f.x>-12:f.k==='wshadow'?f.x>-50:f.k==='wpuff'?(f.t<WOLF.puffT&&f.x>-10&&f.x<W+10):f.k==='safe'?f.t<f.dur:f.k==='owlshadow'?f.t<f.warn+.1:f.k==='cdust'?f.t<f.warn+.2:f.k==='spark'?f.t<.25:false);
   // shots on a platform with a Leviathan coil or a manta's cloud in the way hit that instead
   for(const b of bul){if(b.dead||b.k==='lob')continue;const ln=laneShot(b.y);
     for(const f of bfx)if(f.k==='coil'&&f.t>=f.warn&&f.lane===ln&&b.x>f.x&&b.x<f.x+24){b.dead=1;burst(b.x,b.y,'#3affd0',3)}
@@ -2662,7 +2662,7 @@ function updTier5(dt){
 // lobs that land and leave something behind
 function t5Land(b){
   if(b.kind==='magmablob')bfx.push({k:'lava',lane:b.lane,x:b.x,t:0,by:'MAGMA TOAD'});
-  if(b.kind==='venom')bfx.push({k:'venom',lane:b.lane,x:b.x,t:0,by:b.by&&b.by.d?b.by.d.name:undefined});
+  if(b.kind==='venom')bfx.push({k:'venom',lane:b.lane,x:b.x,t:0,by:b.by&&b.by.d?b.by.d.name:undefined,cave:b.by&&b.by.type==='centipede'?1:0});
   if(b.kind==='bone')bfx.push({k:'bone',lane:b.lane,x:b.x,t:0});
 }
 // ---- tier 5 enemies ----
@@ -2925,9 +2925,9 @@ const T3_TYPES='lemming snowshoehare shrike pinemarten capercaillie lynx wolveri
 // food hook: returning false cancels the bite
 function t3Fed(e,a,src){
   const shot=src&&src.k==='shot'&&src.proj&&straightShot(src.proj);
-  if(e.type==='capercaillie'&&e.flap&&shot){burst(e.x+8,e.y-8,'#9ab0c8',3);sfx('tink');return false}
-  if(e.type==='pseudoscorpion'&&shot){burst(e.x+2,e.y-4,'#ffe8a8',3);sfx('tink');return false}
-  if(e.type==='centipede'&&e.coil){burst(e.x+8,e.y-8,'#ffe8a8',3);sfx('tink');return false}
+  if(e.type==='capercaillie'&&e.flap&&shot){burst(e.x+8,e.y-8,'#9ab0c8',3);bfx.push({k:'spark',x:e.x+8,y:e.y-8,t:0});sfx('tink');return false}
+  if(e.type==='pseudoscorpion'&&shot){burst(e.x+2,e.y-4,'#ffe8a8',3);bfx.push({k:'spark',x:e.x+2,y:e.y-4,t:0});sfx('tink');return false}
+  if(e.type==='centipede'&&e.coil){burst(e.x+8,e.y-8,'#ffe8a8',3);bfx.push({k:'spark',x:e.x+8,y:e.y-8,t:0});sfx('tink');return false}
   return true;
 }
 // ---------- GREY WOLF ALPHA (id wolfalpha): Night Taiga boss ----------
@@ -3355,7 +3355,8 @@ function drawTier5Fx(){
   for(const f of bfx){
     if(f.k==='ember')drawCalderaFX({kind:'ember',t},R(f.x),L[f.lane]);
     else if(f.k==='lava'||f.k==='trail')drawCalderaFX({kind:'lavapuddle',t},R(f.x),L[f.lane]);
-    else if(f.k==='venom')drawSkyFX({kind:'venom',t},R(f.x),L[f.lane]);
+    else if(f.k==='venom'){if(f.cave)drawT3FX({kind:'cvenom',t},R(f.x),L[f.lane]);else drawSkyFX({kind:'venom',t},R(f.x),L[f.lane])}
+    else if(f.k==='spark')drawT3FX({kind:'spark',t:f.t},R(f.x),R(f.y));
     else if(f.k==='burn'){if(f.t<f.warn){if(f.vent)drawCalderaFX({kind:'ventcrack',t},W/2,L[f.lane]);c.globalAlpha=.3*on;box(0,L[f.lane]-16,W,14,'#ff6a24');c.globalAlpha=1;if(f.vent)for(let x=40;x<W;x+=80)drawCalderaFX({kind:'ventcrack',t},x,L[f.lane])}
       else for(let x=15;x<W;x+=30)drawCalderaFX({kind:'platfire',t:t+x},x,L[f.lane])}
     else if(f.k==='coil'){if(f.t<f.warn){if(on)for(let i=0;i<3;i++)box(R(f.x)+4+i*7,L[f.lane]-4-((i*5+R(f.t*40))%12),2,2,'#3affd0')}else drawCoil({t:f.t},R(f.x),L[f.lane],null)}
@@ -3707,7 +3708,7 @@ function drawRootFx(){
     else if(b.kind==='inkblob')drawShallowsFX({kind:'inkblob',t:b.t,big:b.big},bx,by);
     else if(b.kind==='iceblock')drawPolarFX({kind:'iceblock'},bx,by+3);
     else if(b.kind==='magmablob')drawCalderaFX({kind:'magmablob',t:b.t},bx,by+3);
-    else if(b.kind==='venom'){box(bx-2,by-2,4,4,'#48b858');box(bx-1,by-1,2,1,'#98ff78')}
+    else if(b.kind==='venom'){if(b.by&&b.by.type==='centipede')drawT3FX({kind:'glob'},bx,by+2);else{box(bx-2,by-2,4,4,'#48b858');box(bx-1,by-1,2,1,'#98ff78')}}
     else if(b.kind==='pebble')drawPeakFX({kind:'pebble',t:b.t},bx,by+2);
     else if(b.kind==='bone')drawBadlandsFX({kind:'bone',t:b.t},bx,by+2);
     else if(b.kind==='fish')drawSkyFX({kind:'fish',t:b.t},bx,by+2);
@@ -4056,7 +4057,7 @@ function updShots(dt){
       if(!solid(e)||b.hit.has(e))continue;
       if(!ov(b.x,b.y,b.w,b.h,...(straightShot(b)?hbox(e):[e.x,e.y-e.h,e.w,e.h])))continue;
       b.hit.add(e);
-      if(e.type==='crystal'&&straightShot(b)){e.dir=e.lane===0?1:e.lane===4?-1:-(e.dir||-1);b.vy=e.dir*T3.crystalDefl;burst(b.x,b.y,'#68f0e8',3);sfx('tink');continue} // straight shots deflect up or down a platform
+      if(e.type==='crystal'&&straightShot(b)){e.dir=e.lane===0?1:e.lane===4?-1:-(e.dir||-1);b.vy=e.dir*T3.crystalDefl;burst(b.x,b.y,'#68f0e8',3);bfx.push({k:'spark',x:b.x,y:b.y,t:0});sfx('tink');continue} // straight shots deflect up or down a platform
       const ok=feed(e,b.dmg,{k:b.nomod?'misc':'shot',proj:b,col:b.col});
       if(ok&&solid(e)){
         if(b.dot)e.dot.push({r:b.dot,t:3});
@@ -5464,11 +5465,10 @@ function drawCentipedeHead(e,x,y,f){
     }
   }
 }
-function drawCentipedeSeg(s,f,e){
-  const x=R(s.x),y=R(s.y),k=f||'#b83a44',md=f||'#ffd84a',cy=f||'#68f0e8',dk=f||'#5a1e26',st=Math.floor((e.t||0)*8+s.i)%2;
-  box(x,y-8,10,6,k);box(x+1,y-8,8,1,dk);box(x+4,y-7,2,4,md);
-  box(x+2+st,y-2,2,2,md);box(x+6-st,y-2,2,2,md);
-  if(s.i%2)box(x+4,y-11,2,3,cy);
+function drawCentipedeSeg(s,f,e){ // Roger's Gemini segment: alternating plates, yellow/cyan legs
+  const x=R(s.x),y=R(s.y),i=s.i,D='#14111f',pl=f||(i%2===0?'#b83a44':'#5a1e26'),lg=f||(i%2===0?'#ffd84a':'#68f0e8'),lo=Math.floor((e.t||0)*10+i)%2;
+  box(x+1,y-7,8,5,pl);box(x+2,y-7,6,1,f||'#e47878');box(x,y-6,1,3,D);box(x+9,y-6,1,3,D);
+  box(x+1+lo,y-2,2,2,lg);box(x+7-lo,y-2,2,2,lg);
 }
 function drawCentipede(e,x,y,f){
   if(e.hidden)return;
@@ -5479,8 +5479,11 @@ function drawCentipede(e,x,y,f){
 function drawT3FX(p,x,y,f){
   const t=p.t||0,fl=Math.floor(t*8)%2;
   if(p.kind==='dart'){box(x-6,y-1,9,2,f||'#d8dce8');box(x-8,y-1,2,2,f||'#ffffff');box(x+3,y-1,2,2,f||'#58546e')}
-  else if(p.kind==='pebble'){box(x-1,y-1,3,3,f||'#a89a8a');box(x,y-1,1,1,f||'#e4d8c8')}
-  else if(p.kind==='ring'){box(x-1,y-9,3,2,f||'#68f0e8');box(x-1,y+7,3,2,f||'#68f0e8');box(x-3,y-7,2,14,f||'#68f0e8');box(x+2,y-7,2,14,f||'#d868ff');box(x-1,y-5,1,10,f||'#ffffff')}
+  else if(p.kind==='pebble'){box(x-1,y-2,3,3,f||'#7c6c64')}
+  else if(p.kind==='ring'){const col=f||(fl?'#b8f8ff':'#68f0e8');box(x-3,y-8,6,2,col);box(x-3,y+2,6,2,col);box(x-3,y-6,2,8,col);box(x+1,y-6,2,8,col)}
+  else if(p.kind==='cvenom'){const bo=(Math.floor(t*6)%3)*5-5;box(x-9,y-3,18,3,f||'#288a78');box(x+bo,y-5,3,2,f||'#68f0e8')}
+  else if(p.kind==='glob'){box(x-2,y-4,4,4,f||'#48d8a8');box(x-1,y-3,2,2,f||'#c8fff0')}
+  else if(p.kind==='spark'){const col=f||(fl?'#ffffff':'#68f0e8');box(x-2,y-3,5,1,col);box(x,y-5,1,5,col)}
   else if(p.kind==='puff'){box(x-5,y-4,10,4,f||'#eef4fc');box(x-3,y-7,6,3,f||'#ffffff');box(x-7,y-2,3,2,f||'#b8c6d8');box(x+4,y-2,3,2,f||'#b8c6d8')}
   else if(p.kind==='owlshadow'){box(x-9,y-2,18,2,f||'#05080e');box(x-5,y-3,10,1,f||'#05080e')}
   else if(p.kind==='safe'){c.globalAlpha=.28+(fl?.1:0);box(0,y-16,W,14,'#58ff9a');c.globalAlpha=1;box(0,y-2,W,2,fl?'#d8ffe8':'#58ff9a');box(W/2-14,y-12,28,3,'#d8ffe8')}
@@ -5499,16 +5502,32 @@ function backdrop_taiga(T, scroll, blink){
   c.globalAlpha=1;
   if(moon>0){c.globalAlpha=.2*moon;box(0,0,W,H,'#ff1a30');c.globalAlpha=1}
 }
-function backdrop_caverns(T, scroll, blink){
-  const farS=scroll*0.15,nearS=scroll*0.35;
-  const stal=(x,h,col)=>{for(let k=0;k<h;k+=3)box(x+R(k*.15),k,R(14-k*14/h)+2,3,col)};
-  for(let i=0;i<9;i++){const x=R(((i*58-farS)%522+522)%522-30);stal(x,26+(i*17)%32,T.far)}
-  for(let i=0;i<8;i++){const x=R(((i*66-farS*1.1)%528+528)%528-30),h=24+(i*13)%26;c.globalAlpha=.55;box(x,H-h,8,h,T.far);box(x+8,H-h*.6,6,h*.6,T.far);c.globalAlpha=.25;box(x+2,H-h,3,h,T.tick);c.globalAlpha=1}
-  for(let i=0;i<6;i++){const x=R(((i*92-nearS)%552+552)%552-40);stal(x,40+(i*23)%34,T.shadow)}
-  for(let i=0;i<6;i++){const x=R(((i*84+30-nearS)%504+504)%504-30),h=34+(i*19)%24;box(x,H-h,10,h,T.shadow);box(x+10,H-h*.55,7,h*.55,T.shadow);
-    if(Math.floor(blink*1.4+i)%3===0){box(x+3,H-h+2,2,4,T.tick);box(x+13,H-h*.55+2,1,3,'#d868ff')}}
-  for(let i=0;i<18;i++){const sx=R(((i*41-nearS*.6+blink*3)%W+W)%W),sy=40+R(((i*61)%140)+Math.sin(blink*1.3+i)*3);c.globalAlpha=.35+.25*Math.sin(blink*2+i);box(sx,sy,1,1,T.tick)}
-  c.globalAlpha=1;
+function backdrop_caverns(T, scroll, blink) { // Roger's Gemini backdrop
+  const farS = scroll * 0.15, nearS = scroll * 0.35;
+  for (let i = 0; i < 8; i++) {
+    const x = R(((i * 60 - farS) % 480 + 480) % 480 - 40);
+    const th = 28 + (i * 17) % 34, bh = 38 + (i * 23) % 42;
+    box(x, 0, 22, th, T.far); box(x + 5, th, 12, 10, T.far);
+    box(x + 14, H - bh, 24, bh, T.far); box(x + 20, H - bh - 10, 12, 10, T.far);
+  }
+  for (let i = 0; i < 5; i++) {
+    const x = R(((i * 96 - nearS) % 480 + 480) % 480 - 32);
+    box(x, 0, 16, H, T.shadow); box(x + 2, 0, 4, H, T.far);
+  }
+  for (let i = 0; i < 6; i++) {
+    const cx = R(((i * 80 - farS * 0.8) % 480 + 480) % 480 - 24);
+    const cy = R(H - 26 - (i % 3) * 36);
+    const col = (i % 2 === 0) ? '#68f0e8' : '#d868ff';
+    c.globalAlpha = 0.3 + 0.3 * (0.5 + 0.5 * Math.sin(blink * 2.2 + i * 1.4));
+    box(cx, cy, 6, 14, col); box(cx - 4, cy + 5, 4, 9, col); box(cx + 6, cy + 4, 4, 10, col);
+  }
+  c.globalAlpha = 0.45;
+  for (let i = 0; i < 10; i++) {
+    const gx = R(((i * 49 - nearS * 0.4 + Math.sin(blink * 1.6 + i) * 5) % 480 + 480) % 480 - 20);
+    const gy = R(24 + ((i * 31 + blink * 8) % 164));
+    box(gx, gy, 2, 2, '#68f0e8');
+  }
+  c.globalAlpha = 1;
 }
 function backdrop_bamboo(T, scroll, blink){
   const farS=scroll*0.15,nearS=scroll*0.35;
