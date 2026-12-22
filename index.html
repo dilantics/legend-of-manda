@@ -969,7 +969,7 @@ const WEAPONS=[
   {id:'hammerhead',name:'HAMMERHEAD',grp:'melee',rar:3,col:'#7a8a9a',cd:1.1,snd:'thud',desc:'HEAVY SMASH - KNOCKBACK + STUN',fire(){melee({reach:22,h:16,dmg:6,stun:.8,knock:HAMMER_KNOCK,style:'smash',dur:.3});shake=Math.max(shake,.08)}},
   {id:'shrimp',name:'MANTIS SHRIMP',grp:'melee',rar:2,col:'#ff8a6a',cd:.5,snd:'punch',desc:'PUNCH + SHOCKWAVE',fire(){melee({reach:18,h:12,dmg:3.5,style:'punch',dur:.22});shot({dmg:.8,vx:300,life:.3,pierce:999,w:6,h:8,y:P.y-12,special:1,nomod:1,col:'#ffd0c0'})}},
   {id:'bearcub',name:'BEAR CUB',grp:'melee',rar:3,col:'#a0703a',cd:1.2,snd:'hug',desc:'BEAR HUG - FEEDS 8',fire(){
-    if(P.hug)return;const t=en.find(e=>solid(e)&&!shelled(e)&&ov(P.x+6,P.y-14,22,12,e.x,e.y-e.h,e.w,e.h));
+    if(P.hug)return;const t=cubTarget();
     if(t){P.hug={e:t,t:1,dmg:8*S};t.stun=Math.max(t.stun,1.1)}}},
   // oddballs
   {id:'luckycat',name:'LUCKY CAT',grp:'odd',rar:4,col:'#ffd0a0',cd:.3,snd:'chirp',desc:'PAWS - HITS DROP COINS',fire(){shot({dmg:.4,coin:.06,col:this.col})}},
@@ -1901,7 +1901,8 @@ const giraffeTouch=(e,px,py)=>ov(px,py,7,18,e.x,e.y-e.h,e.w,e.h)||ov(px,py,7,18,
 // ---------- player ----------
 const EXTRA_MUL=.75,EXTRA_T=.1,EXTRA_NO=['bat','eel','chicken','dungbeetle','octopus','anglerfish','jellyfish','rooster','beaver','goose','orangutan'];
 const SHRIKE_SCALE=1.5,ROLL_GRACE=.6,OVEN_MUL=1.3;
-const invuln=()=>P.inv>0||P.dash||P.roll;
+const invuln=()=>P.inv>0||P.dash||P.roll||P.hug; // nothing can hit her mid bear hug (Roger 2026-12-22)
+const cubFx={on:false},CUB_REACH=32,cubTarget=()=>en.find(e=>solid(e)&&!shelled(e)&&ov(P.x+6,P.y-14,CUB_REACH,12,...hbox(e)));
 // who sent Manda home: an animal (or its spit), else the boss on screen, else a hungry animal
 function byName(src){
   if(typeof src==='string')return src;
@@ -4141,7 +4142,7 @@ function upd(dt){
   if(P.irishT>0){P.irishT-=dt;if(Math.random()<.3)pt.push({x:P.x+mr(0,8),y:P.y-mr(4,18),vx:mr(-10,10),vy:-20,l:.4,col:'#e8d8b0'})}
   giveAmmo(P.w);if(P.emptyOk&&hasShots(P.w))P.emptyOk=null; // refilled: the next empty clip auto-switches again
   // hold fire when there's nothing to feed (between stages, chests, before a wave, a boss hiding) so no ammo is wasted
-  const prey=real(P.w).id==='jellyfish'?en.some(e=>solid(e)&&jellyReach(e)):en.some(e=>solid(e)&&e.x<W+10); // the jellyfish only stings (and spends ammo) with something in reach
+  const prey=real(P.w).id==='jellyfish'?en.some(e=>solid(e)&&jellyReach(e)):real(P.w).id==='bearcub'?!!cubTarget():en.some(e=>solid(e)&&e.x<W+10); // the jellyfish only stings (and spends ammo) with something in reach
   if(!prey||ceaseFire())P.fire=Math.max(P.fire,0);
   else if(P.fire<=0&&!P.hug&&!hasShots(P.w)){
     // out of ammo: click, then switch to the next animal that can still attack.
@@ -4523,6 +4524,9 @@ function drawGirl(x,y){
   else box(x+11,y-10,1,1,C.dark);
   if(hw.dele)box(x+8,art?y-16:y-12,4,1,a.col);
   if(hw.id==='glassfrog'&&G.glass.broken){box(x+9,y-11,1,4,C.dark);box(x+11,y-10,1,3,C.dark)}
+  if(real(P.w).id==='bearcub'){ // bear cub range: a faint bracket that lights up when an animal is close enough to hug (Roger 2026-12-22)
+    if(!P.hug){const on=!!cubTarget();c.globalAlpha=on?.7:.25;const k='#d8a060';box(x+6,y-14,CUB_REACH,1,k);box(x+6,y-2,CUB_REACH,1,k);box(x+5+CUB_REACH,y-14,1,13,k);c.globalAlpha=1;cubFx.on=on}
+    else{const e=P.hug.e,ex=R(e.x),ey=R(e.y),sq=Math.floor(blink*8)%2,k='#f0c890';box(ex-3+sq,ey-R(e.h*.7),3,R(e.h*.5)+2,k);box(ex+e.w-sq,ey-R(e.h*.7),3,R(e.h*.5)+2,k);box(ex-1+sq,ey-R(e.h*.7)-1,e.w+2-sq*2,2,k)}} // little arms squeeze it
   if(P.hug)heart(x+10,y-26-Math.floor(blink*6)%2,C.love);
   if(G.owlC>=1&&real(P.w).id==='owl')box(x+12,y-12,2,2,'#fff2c0');
 }
@@ -6935,7 +6939,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&st==='play
 
 newSetup();reset();
 // test hook: the automated tests (tests/game.test.mjs) set __MANDA_TEST__ to drive the game without a screen
-if(globalThis.__MANDA_TEST__)globalThis.__MANDA__={get P(){return P},clearStage,MELEE_ANIM,SHOP_DELAY,ROLL_GRACE,OVEN_MUL,EXTRA_MUL,SCORP_FIRST,melee,SELL_CUT,ALL_BOSSES,endlessBossHp,bossHP,SPIT_V,PUFF_SPINE_CD,INK_BIG,drawShallowsFX,BADGER_HEAL,CITY_PLAINS,stripOneLine,CAT_COCOON,CAT_FLY,COCOON_HIT,CAT_WING,cocoon,BACKDROPS,BACKDROP_VEIL,drawWorld,TOP,CVH,drawFrame,quotaOf,shieldDrop,SHOP_MUL,shopMul,ammoDrop,DROP_CUT,dropMul,RELIC_POW,RELIC_TAX,beginStage,FIRST_DATE,SYNS,BOBA_SPD,vinylStep,VINYL_T,VINYL_CD,stripInfo,HAZ_TXT,shopBuy,sellList,sellPrice,sellOK,sellNav,removeItem,get shop(){return shop},get swap(){return swap},HAMMER_KNOCK,QUEEN_BEE_VX,OCT,get swells(){return swells},WALK_MIN,groundSpd,GROUND_RAMP,get spd(){return spd},chimeStep,chimeNext,CHIME_STEP,CHIME_MAX,METRO_BEAT,METRO_WIN,onBeat,SPRING_HOP,get dams(){return dams},DAM_HP,DAM_FOOD,get eb(){return eb},BEAN_BOX,get bul(){return bul},shot,keys,endlessTier,endlessSp,say,SPR,SPR_ALIAS,iconOf,sprite,drawGirl,collIcon,drawSlotTok,get c(){return c},SFX_BASE,MUS_BASE,get mines(){return mines},get overTab(){return overTab},get overSel(){return overSel},OV_LIST_Y,OV_ROWH,hurt,overTap,OV_NEXT,OV_X,OV_W,OV_TAB_Y,get nameTap(){return nameTap},get nameOpen(){return nameOpen},get menu(){return menu},MENU_ROWS,get OPT(){return OPT},get holdFire(){return holdFire},layout,get G(){return G},get st(){return st},set st(v){st=v},get en(){return en},get chest(){return chest},get slot(){return slot},get shop(){return shop},get setup(){return setup},
+if(globalThis.__MANDA_TEST__)globalThis.__MANDA__={get P(){return P},clearStage,MELEE_ANIM,SHOP_DELAY,ROLL_GRACE,OVEN_MUL,CUB_REACH,cubFx,EXTRA_MUL,SCORP_FIRST,melee,SELL_CUT,ALL_BOSSES,endlessBossHp,bossHP,SPIT_V,PUFF_SPINE_CD,INK_BIG,drawShallowsFX,BADGER_HEAL,CITY_PLAINS,stripOneLine,CAT_COCOON,CAT_FLY,COCOON_HIT,CAT_WING,cocoon,BACKDROPS,BACKDROP_VEIL,drawWorld,TOP,CVH,drawFrame,quotaOf,shieldDrop,SHOP_MUL,shopMul,ammoDrop,DROP_CUT,dropMul,RELIC_POW,RELIC_TAX,beginStage,FIRST_DATE,SYNS,BOBA_SPD,vinylStep,VINYL_T,VINYL_CD,stripInfo,HAZ_TXT,shopBuy,sellList,sellPrice,sellOK,sellNav,removeItem,get shop(){return shop},get swap(){return swap},HAMMER_KNOCK,QUEEN_BEE_VX,OCT,get swells(){return swells},WALK_MIN,groundSpd,GROUND_RAMP,get spd(){return spd},chimeStep,chimeNext,CHIME_STEP,CHIME_MAX,METRO_BEAT,METRO_WIN,onBeat,SPRING_HOP,get dams(){return dams},DAM_HP,DAM_FOOD,get eb(){return eb},BEAN_BOX,get bul(){return bul},shot,keys,endlessTier,endlessSp,say,SPR,SPR_ALIAS,iconOf,sprite,drawGirl,collIcon,drawSlotTok,get c(){return c},SFX_BASE,MUS_BASE,get mines(){return mines},get overTab(){return overTab},get overSel(){return overSel},OV_LIST_Y,OV_ROWH,hurt,overTap,OV_NEXT,OV_X,OV_W,OV_TAB_Y,get nameTap(){return nameTap},get nameOpen(){return nameOpen},get menu(){return menu},MENU_ROWS,get OPT(){return OPT},get holdFire(){return holdFire},layout,get G(){return G},get st(){return st},set st(v){st=v},get en(){return en},get chest(){return chest},get slot(){return slot},get shop(){return shop},get setup(){return setup},
   MUS,SONG_IDS,WEAPONS,ITEMS,ACTIVES,addItem,addWeapon,applyRes,befriend,spawnBoss,get mroom(){return mroom},MUS_TABS,saveRun,loadRun,continueRun,setRaw:v=>localStorage.setItem('fl-run',v),get bul(){return bul},get pk(){return pk},get lbv(){return lbv},LB,lbRuns,localRuns,setName,get NAME(){return NAME},boardOf,openBoard,LB_CATS,ASC,AL,unlockAsc,ascOpen,rollItem,tapMenu,SHOP,setChest:c=>{chest=c},TIERS,RAR_POW,rollTier,rollWeapon,openShop,get cn(){return cn},get scents(){return scents},get lionW(){return lionW},get night(){return night},get coll(){return COLL},BOSS_ORDER,get dropped(){return dropped},hurt,equip,takePickup,finite,mk,feed,bearRage,BEAR_SPD,get snacks(){return snacks},CLOV,clovCard,openChest,chamTarget,finite,crownPals,shieldMax,ammoMax,clipEmpty,serpentBonus,dmgMul,goEndless,endBtns,get endSel(){return endSel},get SHIELD_MAX(){return shieldMax()},HEART_ROW,bossChest,get chestS(){return chest},beginStage,priceOf,devStage,neckOf,neckLane,NECK_MAX,spawn,FOES,BIOMES,octoUpd,polarUpd,BEAR,get pwaves(){return pwaves},get floes(){return floes},get bearRush(){return bearRush},get whiteout(){return whiteout},get inks(){return inks},get swells(){return swells},get surge(){return surge},get jetWarn(){return jetWarn},groundSpd,tierOf,foeSpdMul,foeHpAdd,spawnGap,hbox,HIT_H,straightShot,biomeOf,bioTier,rollBiomes,BIOME_BOSSES,devBiome,TH,lob,get lobs(){return lobs},get rwaves(){return rwaves},get caveIn(){return caveIn},get dev(){return dev},shopMul,setChestRaw:c=>{chest=c},get slotS(){return slot},migClassic,setLS:(k,v)=>localStorage.setItem(k,v),copyTarget,get bfx(){return bfx},T4,RAM,T2,PANDA,T3,WOLF,CEN,get moon(){return moon},bioTier,get squall(){return squall},get twister(){return twister},get abyss(){return abyss},updTier5,pushLane,abyssLights,T5,PHX,LEV,CHI,setBfx:v=>{bfx=v}};
 document.fonts?.load('8px "Press Start 2P"');
 const hot=window.claude?.hot;

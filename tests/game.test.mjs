@@ -3453,3 +3453,25 @@ test('extra helping re-fires the same attack at 75% food, keeping its effects (p
   assert.ok(Math.abs(b.dmg / a.dmg - T.EXTRA_MUL) < 1e-6, 'second at 75%: ' + b.dmg / a.dmg);
   assert.equal(T.EXTRA_MUL, .75);
 });
+
+test('bear cub: waits for an animal in reach, hugs it safely and feeds 8', () => {
+  const { T, step } = startRun();
+  T.addWeapon('bearcub', 'shop'); T.st = 'play'; T.equip('bearcub');
+  T.G.quota = 1e9; T.G.stage = 3; T.G.phase = 'fight'; T.en.length = 0; T.P.inv = 0; T.P.hp = T.P.max = 99;
+  T.mk('turtle', T.P.lane, 200); const e = T.en[0]; e.hp = e.max = 100;
+  for (let i = 0; i < 30; i++) step(1);
+  assert.ok(T.P.fire <= 0, 'no cooldown spent while nothing is in reach');
+  let hugs = 0; for (let i = 0; i < 600; i++) { const h = !!T.P.hug; step(1); if (!h && T.P.hug) hugs++; if (e.x < -20) e.x = 200 }
+  assert.ok(hugs >= 6, 'hugs: ' + hugs); assert.ok(100 - e.hp >= 6 * 8 - .01, 'food: ' + (100 - e.hp));
+  T.P.hug = { e, t: 1, dmg: 0 }; const hp = T.P.hp; T.P.inv = 0; T.hurt('TEST'); assert.equal(T.P.hp, hp, 'invincible while hugging');
+  assert.equal(T.CUB_REACH, 32);
+});
+
+test('bear cub range bracket lights up when an animal is in reach', () => {
+  const { T, step } = startRun();
+  T.addWeapon('bearcub', 'shop'); T.st = 'play'; T.equip('bearcub');
+  T.G.quota = 1e9; T.G.phase = 'fight'; T.en.length = 0; T.P.inv = 0; T.P.hp = T.P.max = 99;
+  step(1); assert.equal(T.cubFx.on, false, 'dim with nothing close');
+  T.mk('bear', T.P.lane, T.P.x + 20); T.en[0].sp = 0; T.en[0].hp = T.en[0].max = 1e6; T.P.fire = 5; step(1);
+  assert.equal(T.cubFx.on, true, 'lit with an animal in reach');
+});
