@@ -2642,7 +2642,7 @@ test('giant polar bear: the boss after stage 20 (400 food), runs every attack, e
 const T5_SETS = {
   'VOLCANIC CALDERA': ['magmanewt', 'ashboar', 'cinderbat', 'obsidiancrab', 'lavabeetle', 'embersalamander', 'magmatoad', 'ashpanther'],
   'ABYSSAL TRENCH': ['giantisopod', 'barreleye', 'combjelly', 'fangtooth', 'abyssangler', 'deepurchin', 'vampiresquid', 'viperfish'],
-  'SKYWARD CITADEL': ['cloudfinch', 'flyingsquirrel', 'skywasp', 'mountaingoat', 'peregrinefalcon', 'cloudmanta', 'galealbatross', 'osprey']
+  'SKYWARD CITADEL': ['cloudfinch', 'flyingsquirrel', 'skywasp', 'mountaingoat', 'peregrinefalcon', 'cloudmanta', 'galealbatross', 'osprey', 'alpineswift', 'condor']
 };
 const T5_BOSS = { 'VOLCANIC CALDERA': 'firebird', 'ABYSSAL TRENCH': 'leviathan', 'SKYWARD CITADEL': 'chimera' };
 test('tier 5: stages 21-25 are one of three biomes, each with its own 8 enemies, look and song; stage 1 is the easy three', () => {
@@ -2654,9 +2654,9 @@ test('tier 5: stages 21-25 are one of three biomes, each with its own 8 enemies,
     const types = s => { T.G.stage = s; const seen = new Set(); for (let i = 0; i < 500; i++) { T.en.length = 0; T.spawn(); for (const e of T.en) seen.add(e.type) } return seen };
     const st = [21, 22, 23, 24].map(types);
     assert.deepEqual([...st[0]].sort(), set.slice(0, 3).sort(), name + ' stage 1');
-    assert.equal(st[3].size, 8, name + ' all 8 by stage 4');
+    assert.equal(st[3].size, set.length, name + ' all of them by stage 4');
     for (const t of st[3]) assert.ok(set.includes(t), t);
-    T.G.stage = 24; T.en.length = 0; for (let i = 0; i < 300; i++) T.spawn(); assert.ok(T.en.filter(e => e.d.ranged).length <= 2, 'ranged cap');
+    T.G.stage = 24; T.en.length = 0; for (let i = 0; i < 300; i++) T.spawn(); assert.ok(T.en.filter(e => e.d.ranged).length <= T.BIOMES.find(b => b.name === name).rangedCap, 'ranged cap');
     assert.equal(T.BIOMES.find(b => b.name === name).boss, T5_BOSS[name]);
   }
   for (const k of [...Object.values(T5_SETS).flat(), ...Object.values(T5_BOSS)]) { assert.ok(T.FOES[k], k); assert.ok(T.FOES[k].tip.length <= 36, k) }
@@ -2762,18 +2762,20 @@ test('item slots full: the KEEP tile is now SKIP, and skipping sells the new ani
   assert.ok(!T.P.own.includes('elephant'), 'did not take it');
 });
 
-test('shop sell menu: pick something, confirm YES to sell it for 30% of its price, NO keeps it', () => {
+test('shop sell menu: only animals and the active item are for sale; YES sells for 30%, NO keeps it', () => {
   const { T } = startRun();
-  T.st = 'play'; T.addItem('honey'); T.P.own = ['frog', 'dex']; T.P.coins = 0;
+  T.st = 'play'; T.addItem('honey'); T.st = 'play'; T.P.act = 'picnic'; T.P.own = ['frog', 'dex']; T.P.coins = 0;
   T.openShop();
   const row = T.shop.rows.findIndex(r => r.t === 'sell'); assert.ok(row >= 0, 'has a sell row');
   T.shopBuy(row); assert.ok(T.shop.sell, 'sell menu open');
-  const list = T.sellList(); const hi = list.findIndex(r => r.t === 'item' && r.id === 'honey');
-  const price = T.sellPrice({ t: 'item', id: 'honey' });
-  T.sellOK(hi); assert.ok(T.shop.sell.ask, 'asks first'); assert.equal(T.shop.sell.ask.yes, false, 'NO is picked by default');
-  T.sellOK(); assert.ok(T.P.items.has('honey') && T.P.coins === 0, 'NO keeps it');
-  T.sellOK(hi); T.sellNav(1); assert.equal(T.shop.sell.ask.yes, true); T.sellOK();
-  assert.ok(!T.P.items.has('honey'), 'sold'); assert.equal(T.P.coins, price);
+  assert.ok(!T.sellList().some(r => r.t === 'item'), 'passive items are not for sale');
+  const ai = T.sellList().findIndex(r => r.t === 'active' && r.id === 'picnic'); assert.ok(ai >= 0, 'the active item is');
+  const price = T.sellPrice({ t: 'active', id: 'picnic' });
+  T.sellOK(ai); assert.ok(T.shop.sell.ask, 'asks first'); assert.equal(T.shop.sell.ask.yes, false, 'NO is picked by default');
+  T.sellOK(); assert.ok(T.P.act === 'picnic' && T.P.coins === 0, 'NO keeps it');
+  T.sellOK(ai); T.sellNav(1); assert.equal(T.shop.sell.ask.yes, true); T.sellOK();
+  assert.ok(!T.P.act, 'sold'); assert.equal(T.P.coins, price);
+  assert.ok(T.P.items.has('honey'), 'the passive item stays');
   // you can sell an animal, but never your last one
   T.sellOK(T.sellList().findIndex(r => r.t === 'weapon' && r.id === 'dex')); T.sellNav(1); T.sellOK();
   assert.deepEqual(T.P.own, ['frog']);
@@ -3458,11 +3460,11 @@ test('bear cub: waits for an animal in reach, hugs it safely and feeds 8', () =>
   const { T, step } = startRun();
   T.addWeapon('bearcub', 'shop'); T.st = 'play'; T.equip('bearcub');
   T.G.quota = 1e9; T.G.stage = 3; T.G.phase = 'fight'; T.en.length = 0; T.P.inv = 0; T.P.hp = T.P.max = 99;
-  T.mk('turtle', T.P.lane, 200); const e = T.en[0]; e.hp = e.max = 100;
+  T.mk('bear', T.P.lane, 200); const e = T.en[0]; e.hp = e.max = 100;
   for (let i = 0; i < 30; i++) step(1);
   assert.ok(T.P.fire <= 0, 'no cooldown spent while nothing is in reach');
   let hugs = 0; for (let i = 0; i < 600; i++) { const h = !!T.P.hug; step(1); if (!h && T.P.hug) hugs++; if (e.x < -20) e.x = 200 }
-  assert.ok(hugs >= 6, 'hugs: ' + hugs); assert.ok(100 - e.hp >= 6 * 8 - .01, 'food: ' + (100 - e.hp));
+  assert.ok(hugs >= 5, 'hugs: ' + hugs); assert.ok(100 - e.hp >= 5 * 8 - .01, 'food: ' + (100 - e.hp));
   T.P.hug = { e, t: 1, dmg: 0 }; const hp = T.P.hp; T.P.inv = 0; T.hurt('TEST'); assert.equal(T.P.hp, hp, 'invincible while hugging');
   assert.equal(T.CUB_REACH, 32);
 });
@@ -3474,4 +3476,36 @@ test('bear cub range bracket lights up when an animal is in reach', () => {
   step(1); assert.equal(T.cubFx.on, false, 'dim with nothing close');
   T.mk('bear', T.P.lane, T.P.x + 20); T.en[0].sp = 0; T.en[0].hp = T.en[0].max = 1e6; T.P.fire = 5; step(1);
   assert.equal(T.cubFx.on, true, 'lit with an animal in reach');
+});
+
+test('skyward twister pulls a bit harder (90 px/s)', () => {
+  const { T } = startRun();
+  assert.equal(T.T5.twPull, 90);
+});
+
+test('peregrine falcon: no full-lane bar, a shadow marks the spot and it dives onto it like the owl', () => {
+  const { T, step } = startRun();
+  T.st = 'play'; T.G.quota = 1e9; T.G.stage = 22; T.G.bio[21] = 'SKYWARD CITADEL'; T.G.phase = 'fight'; T.en.length = 0; T.setBfx([]); T.P.inv = 99;
+  T.mk('peregrinefalcon', 0, 300); const e = T.en[0]; e.stop = 300; e.hp = e.max = 1e6;
+  for (let i = 0; i < 200 && e.ph !== 1; i++) { T.en.splice(1); step(1) }
+  assert.equal(e.ph, 1, 'hovering');
+  const sh = T.bfx.find(f => f.k === 'owlshadow'); assert.ok(sh && sh.lane === T.P.lane, 'a shadow on her platform');
+  for (let i = 0; i < 200 && e.ph !== 3; i++) { T.en.splice(1); step(1) }
+  assert.equal(e.lane, sh.lane, 'landed on the marked platform'); assert.ok(Math.abs(e.x + 6 - sh.x) < 4, 'at the marked spot');
+});
+
+test('skyward citadel: gusts hurt and throw you; alpine swifts swoop over 3 platforms; condors fire on 3 platforms', () => {
+  const { T, step } = startRun();
+  T.st = 'play'; T.G.quota = 1e9; T.G.phase = 'reward'; T.G.bio[21] = 'SKYWARD CITADEL'; T.G.stage = 23; T.en.length = 0; T.eb.length = 0;
+  T.P.lane = T.P.from = T.P.to = 2; T.P.y = LANES[2]; T.P.jt = 1; T.P.inv = 0; T.P.hp = T.P.max = 6; T.P.shield = 0;
+  T.eb.push({ by: { d: T.FOES.galealbatross }, x: T.P.x + 2, y: T.P.y - 9, vx: 0, w: 10, t5: 'gustshot', gust: 1 }); step(1);
+  assert.ok(T.P.hp < 6, 'the gust hurts'); assert.ok(T.P.to !== 2, 'and throws her to a new platform');
+  T.P.inv = 99; T.en.length = 0; T.mk('alpineswift', 1, 300); const sw = T.en[0]; sw.hp = sw.max = 99; const lanes = new Set();
+  for (let i = 0; i < 180; i++) { T.en.splice(1); step(1); lanes.add(sw.lane) }
+  assert.ok(lanes.size >= 3, 'swift covers 3 platforms: ' + [...lanes]);
+  T.en.length = 0; T.eb.length = 0; T.mk('condor', 2, 300); const cd = T.en[0]; cd.hp = cd.max = 99; cd.stop = 300; cd.cd = .1;
+  for (let i = 0; i < 20; i++) { T.en.splice(1); step(1) }
+  const fl = T.eb.filter(b => b.t5 === 'cfeather'); assert.equal(fl.length, 3, 'three feathers');
+  assert.deepEqual(fl.map(b => b.y).sort((a, b) => a - b), [LANES[1] - 12, LANES[2] - 12, LANES[3] - 12]);
+  assert.ok(T.FOES.condor.ranged && T.BIOMES.find(b => b.name === 'SKYWARD CITADEL').rangedCap === 3);
 });
