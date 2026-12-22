@@ -3314,11 +3314,11 @@ test('giant centipede: coil guard (food bounces), venom spit, ceiling drop, cave
   b.hp = b.max * .5; assert.ok(run('r1', () => T.bfx.filter(f => f.k === 'rock').length >= 1, 2400), 'cave-ins'); assert.ok(b.daze > 0);
   // body is a wall: a straight shot on its platform is stopped by a body segment
   b.daze = 0; b.atk = null; b.gap = 99; for (let i = 0; i < 400; i++) { keep(); lanePut(T, 0, 20); step(1) } const sg = b.segs.find(s => s.x < 370 && s.x > b.x + 20); lanePut(T, b.lane, 20);
-  const bl = { x: sg.x - 8, y: sg.y - 4, w: 3, h: 2, vx: 240, vy: 0, dmg: 1, pierce: 0, life: 1, trav: 0, hit: new Set(), k: 'shot', col: '#fff' }; const hp0 = b.hp; bl.nomod = 1; T.bul.push(bl); step(3); assert.ok(bl.dead, 'shot stopped by a body segment');
+  const bl = { x: sg.x - 8, y: sg.y - 4, w: 3, h: 2, vx: 240, vy: 0, dmg: 1, pierce: 0, life: 1, trav: 0, hit: new Set(), k: 'shot', col: '#fff' }; b.daze = 0; b.coil = 0; b.atk = null; b.gap = 99; T.P.fire = 99; T.bul.length = 0; const hp0 = b.hp; bl.nomod = 1; T.bul.push(bl); step(3); assert.ok(bl.dead, 'shot stopped by a body segment');
   assert.ok(Math.abs(hp0 - b.hp - .5) < 1e-6, 'a body segment takes half food (' + (hp0 - b.hp) + ')');
-  { const sg2 = b.segs.find(s => s.i >= 4 && s.i < 7); T.P.x = sg2.x - 14; const h1 = b.hp; T.melee({ reach: 20, h: 12, dx: 8, lanes: [0], dmg: 2, nofx: 1 }); const d1 = h1 - b.hp; assert.ok(d1 > 0, 'melee on a segment lands');
-    T.P.x = b.x - 20; const h2 = b.hp; T.melee({ reach: 20, h: 12, dx: 8, lanes: [0], dmg: 2, nofx: 1 }); const d2 = h2 - b.hp; assert.ok(Math.abs(d1 - d2 / 2) < 1e-6, 'segment melee is half the head (' + d1 + ' vs ' + d2 + ')'); }
-  T.P.inv = 0; T.P.hp = T.P.max; T.P.x = sg.x; T.P.lane = T.P.from = T.P.to = b.lane; T.P.y = LANES[b.lane]; T.P.jt = 1; step(2); assert.ok(T.P.hp < T.P.max || T.P.inv > 0, 'touching the body hurts');
+  { b.daze = 0; b.coil = 0; b.atk = null; b.gap = 99; b.hidden = 0; const sg2 = b.segs.find(s => s.i >= 4 && s.i < 7); T.P.x = sg2.x - 14; T.P.lane = b.lane; T.P.y = sg2.y; const h1 = b.hp; T.melee({ reach: 20, h: 12, dx: 8, lanes: [0], dmg: 2, nofx: 1 }); const d1 = h1 - b.hp; assert.ok(d1 > 0, 'melee on a segment lands');
+    T.P.x = b.x - 20; T.P.y = b.y; const h2 = b.hp; T.melee({ reach: 20, h: 12, dx: 8, lanes: [0], dmg: 2, nofx: 1 }); const d2 = h2 - b.hp; assert.ok(Math.abs(d1 - d2 / 2) < 1e-6, 'segment melee is half the head (' + d1 + ' vs ' + d2 + ')'); }
+  T.P.inv = 0; T.P.hp = T.P.max; T.P.shield = 0; b.hidden = 0; T.P.lane = T.P.from = T.P.to = b.lane; T.P.y = LANES[b.lane]; T.P.jt = 1; { const g = b.segs.find(s => s.i >= 2 && s.i < 7 && s.x < 370); T.P.x = g.x; for (const q of b.segs) if (q.i < 7) q.y = LANES[b.lane] } step(2); assert.ok(T.P.hp < T.P.max || T.P.inv > 0, 'touching the body hurts ' + JSON.stringify({px: T.P.x, py: T.P.y, pl: T.P.lane, hid: b.hidden, fed: b.fed, bx: b.x, bl: b.lane, ceil: b.ceil, segs: b.segs.slice(0, 8).map(s => [Math.round(s.x), Math.round(s.y)]), hp: T.P.hp, sh: T.P.shield, roll: !!T.P.roll, dash: T.P.dash}));
 });
 
 test('desert eagle and golden eagle with LONG DELIVERY feed a real number (no NaN freezing a boss)', () => {
@@ -3391,4 +3391,65 @@ test('falling rocks show a red ! over the spot for 1 s before they land', () => 
   T.st = 'play'; T.G.quota = 1e9; T.G.phase = 'fight'; T.en.length = 0;
   const f = { k: 'rock', lane: 2, x: 200, t: 0, warn: T.T4.rockWarn }; T.setBfx([f]); step(2);
   assert.ok(f.bang, 'the ! is drawn during the warning');
+});
+
+test('armadillo: a foe that survives the roll cannot hit Manda as she rolls back', () => {
+  const { T, step } = startRun();
+  T.addWeapon('armadillo', 'shop'); T.st = 'play'; T.equip('armadillo');
+  T.G.quota = 1e9; T.G.phase = 'fight'; T.en.length = 0; T.P.inv = 0; T.P.hp = T.P.max;
+  T.mk('bear', T.P.lane, T.P.x + 30); const e = T.en[0]; e.hp = e.max = 1e6;
+  for (let i = 0; i < 120 && !T.P.roll; i++) step(1);
+  assert.ok(T.P.roll, 'she rolls');
+  while (T.P.roll) step(1);
+  assert.ok(T.P.inv >= T.ROLL_GRACE - .02, 'grace after the roll');
+  e.x = T.P.x; e.sp = 0; T.P.fire = 99; step(20);
+  assert.equal(T.P.hp, T.P.max, 'no hit while landing back');
+});
+
+test('fresh from the oven gives +30% food up close', () => {
+  const { T } = startRun();
+  assert.equal(T.OVEN_MUL, 1.3);
+  T.st = 'play'; T.G.quota = 1e9; T.G.phase = 'fight'; T.en.length = 0;
+  T.mk('bear', T.P.lane, T.P.x + 20); const e = T.en[0]; e.hp = e.max = 1000;
+  T.feed(e, 10, { k: 'melee' }); const plain = 1000 - e.hp;
+  T.addItem('oven'); T.st = 'play'; e.hp = 1000; e.bit = 1; T.feed(e, 10, { k: 'melee' }); const ov = 1000 - e.hp;
+  assert.ok(Math.abs(ov / plain - 1.3) < 1e-6, 'ratio ' + ov / plain);
+  assert.ok(T.ITEMS.find(i => i.id === 'oven').desc.includes('30%'));
+});
+
+test('bark scorpions: the first hit only feeds 1, and they have 1 less food', () => {
+  const { T } = startRun();
+  T.st = 'play'; T.G.quota = 1e9; T.G.stage = 16; T.G.phase = 'fight'; T.en.length = 0;
+  T.mk('barkscorpion', 2, 300); const e = T.en[0];
+  T.mk('jackal', 2, 340); const j = T.en[1];
+  assert.equal(e.max, Math.ceil(2 + T.foeHpAdd(16)) - 1, 'one less food than before');
+  T.feed(e, 50, { k: 'misc' }); assert.equal(e.max - e.hp, T.SCORP_FIRST, 'a huge first hit only feeds 1');
+  assert.ok(!e.fed);
+  T.feed(e, 2, { k: 'misc' }); assert.equal(e.max - e.hp, 3, 'later hits feed normally');
+  T.feed(j, 3, { k: 'misc' }); assert.equal(j.max - j.hp, 3, 'other foes are untouched');
+});
+
+test('kangaroo: a small animal the kick finishes still flies down the lane as a projectile', () => {
+  const { T, step } = startRun();
+  const k = T.WEAPONS.find(w => w.id === 'kangaroo');
+  T.st = 'play'; T.G.quota = 1e9; T.G.phase = 'fight'; T.en.length = 0; T.P.lane = 2; T.P.y = 128; T.P.fire = 99;
+  T.mk('grub', 2, T.P.x + 18); const g = T.en[0]; g.sp = 0;
+  T.mk('bear', 2, 200); const a = T.en[1]; a.hp = a.max = 1e6; a.sp = 0;
+  k.fire(); assert.ok(g.fed, 'the kick fed it'); assert.ok(g.kickV > 0, 'it was kicked anyway');
+  for (let i = 0; i < 60; i++) { a.x = 200; step(1) }
+  assert.ok(g.x >= 384 - g.w - 3, 'flew to the end of the lane: ' + g.x.toFixed(0));
+  assert.ok(a.hp < a.max && a.slow > 0, 'and plowed into the bear');
+});
+
+test('extra helping re-fires the same attack at 75% food, keeping its effects (pigeon boomerang)', () => {
+  const { T, step } = startRun();
+  T.addWeapon('pigeon', 'shop'); T.st = 'play'; T.equip('pigeon'); T.addItem('extra'); T.st = 'play';
+  T.G.quota = 1e9; T.G.phase = 'fight'; T.en.length = 0; T.P.inv = 99;
+  T.mk('bear', T.P.lane, 300); T.en[0].hp = T.en[0].max = 1e6; T.en[0].sp = 0;
+  T.bul.length = 0; T.P.fire = 0;
+  let n = 0; for (let i = 0; i < 12 && T.bul.length < 2; i++) step(1);
+  const [a, b] = T.bul; assert.ok(a && b, 'two shots');
+  assert.ok(a.boom && b.boom, 'both are boomerangs');
+  assert.ok(Math.abs(b.dmg / a.dmg - T.EXTRA_MUL) < 1e-6, 'second at 75%: ' + b.dmg / a.dmg);
+  assert.equal(T.EXTRA_MUL, .75);
 });
