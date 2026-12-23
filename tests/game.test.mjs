@@ -1762,16 +1762,19 @@ test('chicken: lobs egg grenades that splash a group, and 1 in 4 throws (random)
   T.mk('bear', 2, 130); T.mk('bear', 2, 145); T.mk('bear', 1, 135);
   for (const e of T.en) { e.max = e.hp = 1e6; e.sp = 0 }
   const [a, b, up] = T.en;
-  let g = 0; while (a.hp === 1e6 && g++ < 600) step(1);
+  // 1 in 4 throws is a chick, which only blows up on the first animal, so wait for an egg (this used to fail now and then)
+  let g = 0; while ((a.hp === 1e6 || b.hp === 1e6) && g++ < 600) step(1);
   assert.ok(a.hp < 1e6 && b.hp < 1e6, 'the egg splashes both animals near where it lands');
   assert.equal(up.hp, 1e6, 'only on its own platform');
   // the 4th egg hatches a chick that runs right and blows up on the next animal
   T.en.length = 0; T.mines.length = 0; T.bul.length = 0;
   T.mk('bear', 2, 300); const far = T.en[0]; far.max = far.hp = 1e6; far.sp = 0;
-  g = 0; while (!T.mines.length && g++ < 1200) step(1);
-  assert.equal(T.mines.length, 1, 'a chick comes out sooner or later'); const x0 = T.mines[0].x; step(10);
+  // newly spawned animals are cleared each frame so the chick can only meet the far bear (a stray spawn made this fail now and then)
+  const only = n => { for (let i = 0; i < n; i++) { T.en.length = 1; T.P.ammo.chicken = 99; step(1) } }; // and keep ammo topped up (a long wait could run it dry)
+  g = 0; while (!T.mines.length && g++ < 4000) only(1); // 1 in 4 throws at random: allow plenty of throws
+  assert.equal(T.mines.length, 1, 'a chick comes out sooner or later'); const x0 = T.mines[0].x; only(10);
   assert.ok(T.mines.length && T.mines[0].x > x0, 'the chick runs ahead');
-  const h0 = far.hp; g = 0; while (T.mines.length && g++ < 300) step(1);
+  const h0 = far.hp; g = 0; while (T.mines.length && g++ < 300) only(1);
   assert.ok(far.hp < h0, 'it explodes on the animal');
 });
 
