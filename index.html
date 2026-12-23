@@ -3100,9 +3100,9 @@ function updShallows(dt){
 }
 // Giant Octopus: Sucker Grab, Camouflage, Ink Screen, Eight-Arm Wheel (Roger 2026-12-23)
 const OCT={armWarn:[.55,.45],armV:400,armStay:.45,armFood:.02,pullT:2.1, // Sucker Grab: 2 waves of 4 arms; food to get free, as a share of his
-  fade:.4,hide:2.5,find:.02,ambush:.5,lungeV:430,backV:300,hides:2, // Camouflage
-  blots:5,shells:8,shellWarn:.38,shellGap:.44,shellV:270, // Ink Screen
-  wheelX:184,wheelMove:.7,wheelWarn:1,wheelT:3,wheelStop:.5,wheelV:[.55,1],armR:4,spokes:8}; // Eight-Arm Wheel: 8 arms; radians a second, the 2nd spin goes the other way and faster (Roger 2026-12-23)
+  fade:.4,hide:6,ambush:.5,lungeV:430,backV:300,hides:2, // Camouflage
+  blots:5,blotMax:10,shells:8,shellWarn:.38,shellGap:.44,shellV:270, // Ink Screen
+  wheelX:184,wheelMove:.7,wheelWarn:1,wheelT:2.2,wheelStop:.5,wheelV:[.4,-.4,.55,-.55],armR:4,spokes:8}; // Eight-Arm Wheel: 8 arms; radians a second: slow there and back, then slightly faster there and back (Roger 2026-12-23)
 // ---------- TIER 5 BIOMES (stages 21-25): Volcanic Caldera, Abyssal Trench, Skyward Citadel ----------
 // bfx: every tier 5 hazard on the field, by k:
 //  ember (newt, 1 s)  lava (burning puddle)  burn (a whole platform on fire after a warning)  coil (Leviathan body through a platform)
@@ -4465,44 +4465,41 @@ function octoUpd(e,dt){
         if(P.x>=e.home-23||a.pt<=0){a.arm.dead=1;P.inv=0;hurt(e);P.inv=Math.max(P.inv,1);P.x=clampX(P.x-60);shake=Math.max(shake,.2);sfx('snap');a.ph='in'}}}
     else if(a.ph==='in'){for(const m of a.arms)m.len-=OCT.armV*1.6*dt;if(a.arms.every(m=>m.len<=0)){if(++a.k<2)wave();else octoEnd(e)}}
   }else if(a.id==='a2'){
-    // W, CAMOUFLAGE: he fades to a faint shimmer on another platform and moves once. Find him and feed him in 2.5 s to call it off;
-    // otherwise he turns up at the end of your platform, it flashes, and he lunges along it. Twice.
-    if(!a.ph){a.k=0;a.ph='fade';a.pt=OCT.fade;sfx('swoop');say('WHERE DID IT GO?','FIND THE SHIMMER AND FEED IT',C.hp)}
-    if(a.ph==='fade'){a.pt-=dt;e.swoop=1;e.alpha=Math.max(0,a.pt/OCT.fade);if(a.pt<=0){e.cloak=1;a.ph='hide';a.pt=OCT.hide;a.hp0=e.hp;a.mv=0;e.lane=pick([0,1,2,3,4].filter(l=>l!==P.lane));e.y=L[e.lane];e.x=rnd(clamp(P.x+90,150,e.home),e.home)}}
-    else if(a.ph==='hide'){a.pt-=dt;
-      if(!a.mv&&a.pt<=OCT.hide/2){a.mv=1;a.to=pick([e.lane-1,e.lane+1].filter(l=>l>=0&&l<5))}
-      if(a.mv===1&&bossHop(e,a,a.to,.35,dt))a.mv=2;
-      if(a.hp0-e.hp>=e.max*OCT.find&&a.mv!==1){a.ph='found';e.cloak=0;e.alpha=1;burst(e.x+e.w/2,e.y-18,C.gold,16);shake=Math.max(shake,.12);say('FOUND IT!','',C.gold);sfx('clear')}
-      else if(a.pt<=0&&a.mv!==1){a.ph='show';a.pt=OCT.ambush;e.lane=at();e.y=L[e.lane];e.x=e.home;e.cloak=0;e.alpha=0;sfx('growl')}}
-    else if(a.ph==='show'){a.pt-=dt;e.alpha=1-Math.max(0,a.pt)/OCT.ambush;if(a.pt<=0){e.alpha=1;a.ph='lunge';e.swoop=0;e.reach=1;sfx('charge')}}
+    // W, CAMOUFLAGE: he turns fully invisible on another platform and stays put. Step onto his platform and he shows himself and jumps at you
+    // half a second later. Feeding him doesn't stop it: you have to hop away (Roger 2026-12-23). If you don't find him in 6 s, he comes to yours. Twice.
+    if(!a.ph){a.k=0;a.ph='fade';a.pt=OCT.fade;sfx('swoop');say('WHERE DID IT GO?','SEARCH EVERY PLATFORM',C.hp)}
+    if(a.ph==='fade'){a.pt-=dt;e.swoop=1;e.alpha=Math.max(0,a.pt/OCT.fade);if(a.pt<=0){e.cloak=1;a.ph='hide';a.pt=OCT.hide;e.lane=pick([0,1,2,3,4].filter(l=>l!==at()));e.y=L[e.lane];e.x=rnd(clamp(P.x+100,170,e.home),e.home)}}
+    else if(a.ph==='hide'){a.pt-=dt;const met=P.jt>=1&&P.lane===e.lane;
+        if(met||a.pt<=0){if(!met){e.lane=at();e.y=L[e.lane];e.x=e.home}e.x=clamp(Math.max(e.x,P.x+80),0,Math.max(e.home,P.x+30));a.ph='show';a.pt=OCT.ambush;e.cloak=0;e.alpha=0;sfx('growl')}}
+    if(a.ph==='show'){a.pt-=dt;e.alpha=1-Math.max(0,a.pt)/OCT.ambush;if(a.pt<=0){e.alpha=1;a.ph='lunge';e.swoop=0;e.reach=1;sfx('charge')}}
     else if(a.ph==='lunge'){e.x-=OCT.lungeV*dt;if(e.x<=4){e.x=4;a.ph='back';e.reach=0;shake=Math.max(shake,.15);sfx('thud')}}
-    else if(a.ph==='back'||a.ph==='found'){if(octoHome(e,dt)){if(a.ph==='back'&&++a.k<OCT.hides){a.ph='fade';a.pt=OCT.fade}else octoEnd(e)}}
+    else if(a.ph==='back'){if(octoHome(e,dt)){if(++a.k<OCT.hides){a.ph='fade';a.pt=OCT.fade}else octoEnd(e)}}
   }else if(a.id==='a3'){
-    // E, INK SCREEN: 5 blots hide parts of the screen (they never hurt) while he throws 8 shells down the platforms, most at yours.
+    // E, INK SCREEN: 5 blots hide parts of the screen (they never hurt, and stay until walked through) while he throws 8 shells down the platforms, most at yours.
     // Moving through a blot wipes it off.
-    if(!a.ph){a.ph='ink';a.k=0;a.shots=[];e.blots=[];
-      for(let i=0;i<60&&e.blots.length<OCT.blots;i++){const b={x:rnd(40,W-90),y:rnd(L[0]-6,L[4]-14),r:rnd(27,37),t:0,w:0};if(e.blots.every(o=>Math.hypot(o.x-b.x,o.y-b.y)>50)&&Math.hypot(b.x-P.x-4,b.y-P.y+9)>b.r+8)e.blots.push(b)}
+    if(!a.ph){a.ph='ink';a.k=0;a.shots=[];e.blots=e.blots||[];const n=Math.min(OCT.blotMax,e.blots.length+OCT.blots);
+      for(let i=0;i<120&&e.blots.length<n;i++){const b={x:rnd(40,W-90),y:rnd(L[0]-6,L[4]-14),r:rnd(27,37),t:0,w:0};if(e.blots.every(o=>Math.hypot(o.x-b.x,o.y-b.y)>50)&&Math.hypot(b.x-P.x-4,b.y-P.y+9)>b.r+8)e.blots.push(b)}
       sfx('splat');sfx('splash');say('INK!','WALK THROUGH IT TO WIPE IT OFF',C.hp)}
     if(a.k<OCT.shells&&a.t>=.6+a.k*OCT.shellGap){a.k++;const l=at();a.shots.push({lane:rng()<.65?l:clamp(l+(rng()<.5?-1:1),0,4),t:OCT.shellWarn})}
     for(const q of a.shots)if(q.t>0&&(q.t-=dt)<=0){eb.push({by:e,x:W-6,y:L[q.lane]-10,vx:OCT.shellV,w:7,shell:1,col:'#ffd0a0'});sfx('spit')}
     if(a.t>=.6+OCT.shells*OCT.shellGap+OCT.shellWarn+.9)octoEnd(e);
   }else if(a.id==='r1'){
     // R, EIGHT-ARM WHEEL: he goes to the middle and stretches his 8 arms like spokes across the whole screen. Faint first, with Manda in
-    // the middle of a gap; then they turn for 3 s, stop, and turn back faster. Move round him with your gap. (A test proves there is
+    // the middle of a gap; then they turn slowly one way and back, then a bit faster one way and back. Move round him with your gap. (A test proves there is
     // always a way round from anywhere.)
     if(!a.ph){a.ph='go';a.pt=OCT.wheelMove;a.x0=e.x;a.y0=e.y;e.swoop=1;a.dir=rng()<.5?-1:1;sfx('growl');say('EIGHT-ARM WHEEL!','STAY BETWEEN THE ARMS',C.hp)}
     a.pt-=dt;
     if(a.ph==='go'){const k=1-Math.max(0,a.pt)/OCT.wheelMove;e.x=a.x0+(OCT.wheelX-e.w/2-a.x0)*k;e.y=a.y0+(L[2]-a.y0)*k;e.lane=laneAt(e.y);if(a.pt<=0){e.lane=2;e.y=L[2];a.ph='warn';a.pt=OCT.wheelWarn;e.wheel=1;sfx('windup')}}
-    else if(a.ph==='warn'){if(a.pt>OCT.wheelWarn*.55){const o=wheelC(e);a.ang=Math.atan2(P.y-9-o.y,P.x+4-o.x)+Math.PI/OCT.spokes}if(a.pt<=0){a.ph='spin1';a.pt=OCT.wheelT;e.swoop=0;sfx('charge')}}
-    else if(a.ph==='spin1'||a.ph==='spin2'){a.ang+=(a.ph==='spin1'?OCT.wheelV[0]*a.dir:-OCT.wheelV[1]*a.dir)*dt;
-      if(a.pt<=0){if(a.ph==='spin1'){a.ph='stop';a.pt=OCT.wheelStop;sfx('windup');say('OTHER WAY!','AND FASTER',C.hp)}else{a.ph='home';e.wheel=0}}}
-    else if(a.ph==='stop'){if(a.pt<=0){a.ph='spin2';a.pt=OCT.wheelT;sfx('charge')}}
+    else if(a.ph==='warn'){if(a.pt>OCT.wheelWarn*.55){const o=wheelC(e);a.ang=Math.atan2(P.y-9-o.y,P.x+4-o.x)+Math.PI/OCT.spokes}if(a.pt<=0){a.ph='spin';a.n=0;a.pt=OCT.wheelT;e.swoop=0;sfx('charge')}}
+    else if(a.ph==='spin'){a.ang+=OCT.wheelV[a.n]*a.dir*dt;
+      if(a.pt<=0){if(++a.n<OCT.wheelV.length){a.ph='stop';a.pt=OCT.wheelStop;sfx('windup');say('OTHER WAY!',a.n===2?'A BIT FASTER NOW':'',C.hp)}else{a.ph='home';e.wheel=0}}}
+    else if(a.ph==='stop'){if(a.pt<=0){a.ph='spin';a.pt=OCT.wheelT;sfx('charge')}}
     else if(a.ph==='home'&&octoHome(e,dt))octoEnd(e);
-    if((a.ph==='spin1'||a.ph==='spin2'||a.ph==='stop')&&armHit(e,a))hurt(e);
+    if((a.ph==='spin'||a.ph==='stop')&&armHit(e,a))hurt(e);
   }
 }
-// the ink on the screen: it fades when Manda moves through it, and by itself once the attack is over
-function octoInk(dt){for(const e of en)if(e.blots){for(const b of e.blots){b.t+=dt;if(!b.w&&(Math.hypot(b.x-P.x-4,b.y-P.y+9)<b.r+2||e.fed||!e.atk||e.atk.id!=='a3')){b.w=.001;if(!e.fed&&e.atk)burst(b.x,b.y,'#481c68',10)}if(b.w)b.w+=dt}e.blots=e.blots.filter(b=>b.w<.35)}}
+// the ink on the screen: it stays for the whole fight, until Manda walks through it (Roger 2026-12-23)
+function octoInk(dt){for(const e of en)if(e.blots){for(const b of e.blots){b.t+=dt;if(!b.w&&(Math.hypot(b.x-P.x-4,b.y-P.y+9)<b.r+2||e.fed)){b.w=.001;if(!e.fed)burst(b.x,b.y,'#481c68',10)}if(b.w)b.w+=dt}e.blots=e.blots.filter(b=>b.w<.35)}}
 // ink blobs, ink puddles and snapping bubbles
 function drawShallowsFX(p,x,y,f){
   const D=C.dark,t=p.t||0,fl=Math.floor(t*14)%2;
@@ -4523,8 +4520,6 @@ function drawOctoFx(e,a,on){
   if(a.id==='a1'&&a.arms){
     if(a.ph==='warn')for(const m of a.arms){if(on){c.globalAlpha=.3;box(0,L[m.lane]-16,W,14,C.hp);c.globalAlpha=1}drawTentacle(m.lane,m.dir,12+R(Math.sin(a.t*20)*2),0)}
     else for(const m of a.arms)drawTentacle(m.lane,m.dir,m.len,a.ph==='held')}
-  else if(a.id==='a2'&&a.ph==='hide'){ // only a shimmer gives him away
-    const x=R(e.x),y=R(e.y);c.globalAlpha=.07+.045*Math.sin(a.t*7);for(let i=0;i<7;i++){const w=R(Math.sin(a.t*5+i)*2);box(x+8+w+(i<2||i>5?5:0),y-34+i*5,26-(i<2||i>5?10:0),1,'#d8fff4')}c.globalAlpha=.16;if(Math.floor(a.t*2.5)%4===1){box(x+12,y-20,2,1,'#fff');box(x+22,y-20,2,1,'#fff')}c.globalAlpha=1}
   else if(a.id==='a2'&&a.ph==='show'&&on){c.globalAlpha=.32;box(0,L[e.lane]-16,W,14,C.hp);c.globalAlpha=1}
   else if(a.id==='a3'){for(const q of a.shots||[])if(q.t>0&&on){box(W-14,L[q.lane]-13,14,9,'#ffb060');box(W-12,L[q.lane]-11,12,5,'#fff0c0')}}
   else if(a.id==='r1'&&e.wheel){
@@ -6224,7 +6219,7 @@ case 'vulture':{const D='#14111f',fl=Math.floor(e.t*8)%2,b=f||'#383036',dk=f||'#
     case 'dragon':{const k=f||(e.ph===1&&Math.floor(e.wind*10)%2?'#ffd84a':e.d.col),fl=Math.floor(e.t*8)%2;box(x+12,fl?y-26:y-22,12,8,'#c03a2a');box(x+6,y-14,24,10,k);box(x-4,y-17,11,8,k);box(x-2,y-15,2,2,D);box(x+1,y-20,2,3,C.gold);box(x+30,y-11,8,3,k);box(x+36,y-13,3,3,k);if(e.cd<.3)box(x-8,y-14,4,3,'#ff8a3a');break}
   }
   if(e.fed)heart(x+R(e.w/2)-2,y-e.h-6,C.love);
-  else if((e.max>1||e.hp<e.max)&&!e.hidden&&!(e.type==='bamboorat'&&e.dig>0)&&!((e.type==='mole'||e.type==='dormouse'||e.type==='marmot')&&!e.up)&&!(e.type==='stickbug'&&!e.aim)&&!(e.type==='bogfroglet'&&e.submerged)&&!(e.type==='arcticfox'&&e.under)&&!(e.type==='polarbear'&&e.whiteout)&&!(e.type==='leviathan'&&e.surge)){const hy=e.type==='cinderbat'?y+2:y-e.h-4; // a cinder bat's bar sits under it, so it doesn't look like a shot on the platform above
+  else if((e.max>1||e.hp<e.max)&&!e.hidden&&!(e.type==='octopus'&&e.cloak)&&!(e.type==='bamboorat'&&e.dig>0)&&!((e.type==='mole'||e.type==='dormouse'||e.type==='marmot')&&!e.up)&&!(e.type==='stickbug'&&!e.aim)&&!(e.type==='bogfroglet'&&e.submerged)&&!(e.type==='arcticfox'&&e.under)&&!(e.type==='polarbear'&&e.whiteout)&&!(e.type==='leviathan'&&e.surge)){const hy=e.type==='cinderbat'?y+2:y-e.h-4; // a cinder bat's bar sits under it, so it doesn't look like a shot on the platform above
     box(x,hy,e.w,2,D);box(x,hy,R(e.w*Math.min(1,(e.max-e.hp)/e.max)),2,C.gold)}
   if(!e.fed&&e.sleep>0&&Math.floor(blink*3)%2)txt('z',x+e.w,y-e.h-10,'#d0b8ff');
   if(!e.fed&&e.dot.length)box(x+e.w-2,y-e.h-1,2,2,'#9be36b');

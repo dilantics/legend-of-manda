@@ -2708,7 +2708,7 @@ test('giant octopus: the boss after stage 15 (320 food), runs every attack witho
     if (b.atk) { seen.add(b.atk.id); did.add(b.atk.ph) } if (b.blots && b.blots.length) did.add('blots'); if (T.eb.some(e => e.shell)) did.add('shells');
   }
   assert.deepEqual([...seen].sort(), ['a1', 'a2', 'a3', 'r1']);
-  for (const k of ['out', 'hide', 'lunge', 'blots', 'shells', 'spin1', 'stop', 'spin2']) assert.ok(did.has(k), k);
+  for (const k of ['out', 'hide', 'lunge', 'blots', 'shells', 'spin', 'stop']) assert.ok(did.has(k), k);
 });
 const stage15 = (id, atk) => { // a stage 15 boss at home, starting one attack, with Manda holding fire
   const s = beaver(), { T } = s; T.en.length = 0; T.G.stage = 15; T.G.lap = 3; T.G.bio[11] = id === 'octopus' ? 'CORAL SHALLOWS' : 'NIGHT TAIGA'; T.spawnBoss(id); const b = T.en.find(e => e.d.boss);
@@ -2732,12 +2732,14 @@ test('Sucker Grab: always your platform, always a free one next to you; an arm h
   const q = stage15('octopus', 'a1'); q.at(2, 80); let all = 0; for (let i = 0; i < 400 && (!i || q.b.atk.k === 0 || q.b.atk.k == null); i++) { all += frame(q); if (all === 2) break } assert.equal(all, 2, 'not getting free costs a second bite'); assert.ok(!q.T.grabbed());
 });
 
-test('Camouflage: he hides on another platform; feeding him calls it off, otherwise he lunges along yours and hopping off is enough', () => {
-  const f = stage15('octopus', 'a2'); f.at(2, 60); assert.ok(f.until(() => f.b.atk.ph === 'hide')); assert.ok(f.b.cloak && f.b.lane !== 2); f.tick(5); f.T.feed(f.b, 8, { k: 'misc' }); f.tick(1); assert.equal(f.b.atk.ph, 'found'); assert.ok(!f.b.cloak);
-  assert.ok(f.until(() => !f.b.atk, 300)); assert.equal(f.b.x, f.b.home);
-  for (const dodge of [true, false]) for (const lane of [0, 2, 4]) {
+test('Camouflage: fully invisible and still; entering his platform makes him jump at her, feeding him does not stop it, hopping off does', () => {
+  const f = stage15('octopus', 'a2'); f.at(2, 60); assert.ok(f.until(() => f.b.atk.ph === 'hide')); assert.ok(f.b.cloak && f.b.lane !== 2 && !f.b.alpha); const l0 = f.b.lane, x0 = f.b.x; f.tick(90); assert.equal(f.b.atk.ph, 'hide'); assert.equal(f.b.lane, l0, 'stays put'); assert.equal(f.b.x, x0);
+  f.at(l0, 60); f.tick(1); assert.equal(f.b.atk.ph, 'show', 'met on his platform'); assert.ok(!f.b.cloak); f.T.feed(f.b, 60, { k: 'misc' }); f.tick(1); assert.equal(f.b.atk.ph, 'show'); assert.ok(f.until(() => f.b.atk.ph === 'lunge', 60), 'feeding him does not stop the jump');
+  const g = stage15('octopus', 'a2'); g.at(2, 60); g.until(() => g.b.atk.ph === 'hide'); g.T.feed(g.b, 60, { k: 'misc' }); g.tick(1); assert.equal(g.b.atk.ph, 'hide', 'nor does a lucky shot');
+  for (const dodge of [true, false]) for (const lane of [0, 2, 4]) for (const seek of [true, false]) {
     const s = stage15('octopus', 'a2'), { T, b, key } = s; s.at(lane, 100); let hits = 0, shows = 0, wait = 0, ph = '';
-    for (let i = 0; i < 1500 && b.atk; i++) { const a = b.atk; if (a.ph !== ph) { ph = a.ph; wait = 0; if (ph === 'show') { shows++; assert.equal(b.lane, T.P.lane) } } wait += 1 / 60;
+    for (let i = 0; i < 1500 && b.atk; i++) { const a = b.atk; if (a.ph !== ph) { ph = a.ph; wait = 0; if (ph === 'show') { shows++; assert.equal(b.lane, T.P.lane); assert.ok(b.x > T.P.x + 20) } } wait += 1 / 60;
+      if (seek && ph === 'hide' && wait > .3 && T.P.jt >= 1) key(b.lane > T.P.lane ? 's' : 'w');
       if (dodge && (ph === 'show' || ph === 'lunge') && wait > .25 && T.P.lane === b.lane && T.P.jt >= 1) key(b.lane === 4 ? 'w' : 's'); hits += frame(s) }
     assert.equal(shows, 2); if (dodge) assert.equal(hits, 0); else assert.ok(hits >= 2);
   }
@@ -2750,16 +2752,17 @@ test('Ink Screen: 5 blots that never hurt and never start on you, wiped by movin
   for (let i = 0; i < 900 && d.b.atk; i++) { for (const q of d.T.eb) if (q.shell && !seen.has(q)) { seen.add(q); shells++ }
     const near = d.T.eb.filter(q => q.shell && q.x > d.T.P.x && q.x < d.T.P.x + 90), bad = l => near.some(q => Math.abs(q.y - LANES[l] + 10) < 3);
     if (d.T.P.jt >= 1 && bad(d.T.P.lane)) { const l = d.T.P.lane, to = [l - 1, l + 1].find(x => x >= 0 && x < 5 && !bad(x)); if (to != null) d.key(to < l ? 'w' : 's') } hits += frame(d) }
-  assert.equal(shells, 8); assert.equal(hits, 0); d.tick(40); assert.ok(!d.b.blots.length, 'the ink clears afterwards');
+  assert.equal(shells, 8); assert.equal(hits, 0); const left = d.b.blots.length; assert.ok(left >= 3); d.b.gap = 99; d.at(2, 60); d.tick(300); assert.ok(d.b.blots.length >= left - 1, 'the ink stays after the attack');
+  d.b.atk = { id: 'a3', t: 0 }; d.tick(2); assert.ok(d.b.blots.length > left && d.b.blots.length <= T.OCT.blotMax, 'the next one adds more'); d.T.feed(d.b, 1e6, { k: 'misc' }); d.tick(40); assert.ok(!(d.b.blots || []).length, 'gone once he is fed');
 });
 
 test('Eight-Arm Wheel: from anywhere there is a way round it, both ways, at walking speed and with time to react; standing still gets you hit', () => {
   const V = 110 * .05;
   for (const dir of [1, -1]) for (const lane of [0, 1, 2, 3, 4]) for (const x0 of [4, 60, 120, 250, 316]) {
-    const s = stage15('octopus', 'r1'), { T, b } = s; s.at(lane, x0); s.tick(1); b.atk.dir = dir; assert.ok(s.until(() => b.atk.ph === 'spin1', 300)); const a = { ...b.atk };
+    const s = stage15('octopus', 'r1'), { T, b } = s; s.at(lane, x0); s.tick(1); b.atk.dir = dir; assert.ok(s.until(() => b.atk.ph === 'spin', 300)); const a = { ...b.atk };
     // search every way she could walk and hop: position in steps, platform, hop progress, target
-    let S = new Map([['s', [Math.round(x0 / V), lane, 0, lane]]]); const N = Math.floor(316 / V); assert.equal(T.OCT.spokes, 8); assert.ok(T.OCT.wheelV[1] > T.OCT.wheelV[0] * 1.5, 'the second spin is much faster');
-    for (const [dur, w] of [[T.OCT.wheelT, T.OCT.wheelV[0] * dir], [T.OCT.wheelStop, 0], [T.OCT.wheelT, -T.OCT.wheelV[1] * dir]]) for (let t = .05; t <= dur + 1e-9; t += .05) {
+    let S = new Map([['s', [Math.round(x0 / V), lane, 0, lane]]]); const N = Math.floor(316 / V); assert.equal(T.OCT.spokes, 8); assert.deepEqual(T.OCT.wheelV.map(v => Math.sign(v)), [1, -1, 1, -1], 'there and back, twice'); assert.ok(T.OCT.wheelV[2] > T.OCT.wheelV[0] && T.OCT.wheelV[2] < T.OCT.wheelV[0] * 1.5, 'then slightly faster');
+    for (const [dur, w] of T.OCT.wheelV.flatMap((v, i) => (i ? [[T.OCT.wheelStop, 0]] : []).concat([[T.OCT.wheelT, v * dir]]))) for (let t = .05; t <= dur + 1e-9; t += .05) {
       a.ang += w * .05; const n = new Map(), frozen = w && t < .3;
       for (const [i, l, h, to] of S.values()) for (const d of frozen ? [0] : [-1, 0, 1]) { const i2 = i + d; if (i2 < 0 || i2 > N) continue;
         for (let [p, q, r] of h ? [[l, h + 1, to]] : frozen ? [[l, 0, l]] : [[l, 0, l], [l, 1, l - 1], [l, 1, l + 1]]) { if (r < 0 || r > 4) continue; if (q >= 4) { p = r; q = 0 }
@@ -4322,5 +4325,5 @@ test('The Chase: she must keep running from the avalanche; the boulders always l
       const px = T.P.x + 4, near = (a.rocks || []).filter(r => r.x > px - 14).sort((p, q) => p.x - q.x), f = near[0]; if (f && T.P.jt >= 1) { const w = near.filter(r => r.x < f.x + 20).map(r => r.lane); if (w.includes(T.P.lane) && f.x - px < 130) { const free = [0, 1, 2, 3, 4].filter(l => !w.includes(l)).sort((p, q) => Math.abs(p - T.P.lane) - Math.abs(q - T.P.lane))[0]; key(free < T.P.lane ? 'w' : 's') } }
       hits += frame(s) }
     if (held) key('d', 1); assert.ok(!b.atk); assert.ok(waves >= 6, 'waves ' + waves); assert.equal(hits, 0, 'a good run is clean') }
-  const q = lionFight(2, 100, 'r1'); let h = 0, k = 0; for (let i = 0; i < 900 && q.b.atk; i++) { h += frame(q); k = Math.max(k, q.b.atk ? q.b.atk.k : 0) } assert.ok(h >= 3, 'standing still is caught'); assert.ok(k >= 1, 'a boulder lets him gain');
+  let k = 0; for (let n = 0; n < 5; n++) { const q = lionFight(n, 100, 'r1'); let h = 0; for (let i = 0; i < 900 && q.b.atk; i++) { h += frame(q); k = Math.max(k, q.b.atk ? q.b.atk.k : 0) } assert.ok(h >= 3, 'standing still is caught') } assert.ok(k >= 1, 'a boulder lets him gain'); // the gaps can miss one lucky run
 });
