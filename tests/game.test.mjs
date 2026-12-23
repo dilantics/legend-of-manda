@@ -458,14 +458,14 @@ test('Beaver dams: food breaks a dam before it can reach anything behind it, and
   assert.equal(T.feed(d, 1, { k: 'shot' }), false, 'the dam soaks up the shot'); assert.ok(d.hp < d.max && !d.hidden);
   s.tick(400); assert.ok(!b.fixing && d.hp < d.max, 'a cracked dam is left alone');
   s.breakIt(d); assert.ok(d.hidden && !d.dead && !d.fed); assert.equal(T.feed(d, 1, { k: 'shot' }), false);
-  s.tick(120); assert.ok(d.hidden && !b.fixing, 'he waits a while first');
+  s.tick(280); assert.ok(d.hidden && !b.fixing, 'he leaves it broken for 5 s first');
   assert.ok(s.until(() => b.fixing)); assert.equal(b.fixing.dam, d);
-  assert.ok(s.until(() => !d.hidden)); assert.equal(d.hp, d.max, 'as good as new');
+  assert.ok(s.until(() => b.fixing.ph === 'fix')); s.tick(170); assert.ok(d.hidden, 'the repair takes 3 s'); assert.ok(s.until(() => !d.hidden)); assert.equal(d.hp, d.max, 'as good as new');
 });
 
 test('Beaver repairs: enough food while he rebuilds knocks him off the job and dazes him; the dam stays broken', () => {
   const s = beaver(), { T, b } = s, d = T.redDams(b)[2]; b.gap = 99; s.breakIt(d);
-  assert.ok(s.until(() => b.fixing && b.fixing.ph === 'fix')); T.feed(b, b.max * .05, { k: 'misc' }); s.tick(2);
+  assert.ok(s.until(() => b.fixing && b.fixing.ph === 'fix')); T.feed(b, b.max * .06, { k: 'misc' }); s.tick(2);
   assert.ok(b.daze > 1 && d.hidden && !b.fed);
   assert.ok(s.until(() => !b.fixing)); assert.ok(d.hidden); assert.equal(b.x, b.home);
 });
@@ -609,19 +609,32 @@ test('Mr. Freeze: rare, slow heavy ice blocks that freeze animals (not bosses) f
   assert.ok(frozen, 'an animal got frozen ' + JSON.stringify({ w: T.P.w, ammo: T.P.ammo.mrfreeze, en: T.en.map(e => e.type + ':' + e.stun), st: T.st }));
 });
 
-test('the Hornet Queen: swarm waves, a homing hornet, nest chunks with sticky comb, and the fury with a moving safe platform', () => {
+function stage5(id, atk) { // a stage 5 boss at home, starting one attack, with Manda holding fire
+  const s = beaver(), { T } = s; T.en.length = 0; T.G.stage = 5; T.G.lap = 1; T.spawnBoss(id); const b = T.en.find(e => e.d.boss); b.x = b.home; b.gap = 99; b.atk = { id: atk, t: 0 };
+  return { ...s, b };
+}
+test('the Hornet Queen: swarm waves, homing hornets, wax walls, and the fury with a moving safe platform', () => {
   const { T, key, step } = boot();
   step(2); for (const k of ['s', 's', 's', 's', 's', 's', 'Enter']) key(k);
-  let bees = 0, hornet = 0, safeMoves = new Set(), marks = 0;
-  const { seen } = bossCycle(T, step, 'queenbee', b => {
-    bees = Math.max(bees, T.en.length && 0, 0);
-    hornet = Math.max(hornet, T.en.filter(e => e.type === 'hornet' && !e.fed).length);
-    const a = b.atk; if (!a) return;
-    if (a.id === 'r1' && a.safe != null && a.t > 1.5) safeMoves.add(a.safe);
-    if (a.id === 'a3' && a.marks) marks = Math.max(marks, a.marks.length);
-  });
-  assert.deepEqual([...seen].sort(), ['a1', 'a2', 'a3', 'r1']);
-  assert.ok(hornet === 3 && marks === 4 && safeMoves.size >= 2, JSON.stringify({ hornet, marks, safe: [...safeMoves] }));
+  let safeMoves = new Set(), walls = 0;
+  const { seen } = bossCycle(T, step, 'queenbee', b => { const a = b.atk; walls = Math.max(walls, T.waxWalls(b).length); if (a && a.id === 'r1' && a.safe != null && a.t > 1.5) safeMoves.add(a.safe) });
+  assert.deepEqual([...seen].sort(), ['a1', 'a2', 'a3', 'r1']); assert.ok(walls >= 3 && safeMoves.size >= 2, JSON.stringify({ walls, safe: [...safeMoves] }));
+  const h = stage5('queenbee', 'a2'); assert.ok(h.until(() => h.T.en.filter(e => e.type === 'hornet').length === 3), 'three homing hornets');
+});
+test('Wax Walls: 4 walls on 4 platforms, one in front of you, never on you; they block walking and food, and hatch after 5 s unless broken', () => {
+  const s = stage5('queenbee', 'a3'), { T, b } = s; s.at(2, 60); T.P.shield = 0; T.P.inv = 0; const h = T.G.hits;
+  assert.ok(s.until(() => !b.atk, 400, false)); b.gap = 99; const w = T.waxWalls(b); assert.equal(w.length, 4); assert.equal(new Set(w.map(o => o.lane)).size, 4); assert.equal(T.G.hits, h, 'landing never hurts');
+  const front = w.find(o => o.lane === 2); assert.ok(front && front.x > 68 && front.x < 140);
+  s.key('d'); s.tick(70); s.key('d', 1); assert.ok(T.P.x <= front.x - 8 + .01, 'blocked at the wall: ' + T.P.x);
+  const hp = front.hp; assert.equal(T.feed(front, 1, { k: 'shot' }), false); assert.ok(front.hp < hp); s.breakIt(front); assert.ok(front.dead);
+  s.at(4, 20); assert.ok(s.until(() => !T.waxWalls(b).length)); assert.equal(T.en.filter(e => e.type === 'hornet' && !e.dead).length, 3, 'the 3 left hatched');
+});
+test('Eagle Eye: the laser follows you, holds still, then the bullet flies along that line and bounces once; 3 shots', () => {
+  const s = stage5('eagle', 'a1'), { T, b } = s, a = b.atk; s.at(0, 40); s.tick(3); const d0 = a.dy; s.at(4, 40); s.tick(3); assert.notEqual(a.dy, d0, 'follows');
+  assert.ok(s.until(() => a.ph === 'hold')); assert.ok(a.pt > .4); const aim = [a.dx, a.dy]; s.at(1, 200); s.tick(5); assert.deepEqual([a.dx, a.dy], aim, 'holds still');
+  let shots = 0, bounced = false, last = null; assert.ok(s.until(() => { for (const x of b.eye || []) { if (x !== last && x.n === 0 && !x.seen) { x.seen = 1; shots++; last = x } if (x.n === 1) bounced = true; assert.ok(x.n < 2) } return !b.atk }, 900)); assert.equal(shots, 3); assert.ok(bounced);
+  const run = move => { const q = stage5('eagle', 'a1'); q.at(2, 60); q.until(() => q.b.atk.ph === 'hold'); if (move) { q.key(move) } q.T.P.shield = 0; q.T.P.inv = 0; const h = q.T.G.hits; q.until(() => (q.b.eye || []).length, 200, false); q.b.atk = null; q.b.gap = 99; q.until(() => !q.b.eye.length, 200, false); return q.T.G.hits - h };
+  assert.ok(run(null) >= 1, 'standing still gets shot'); assert.equal(Math.min(run('w'), run('s')), 0, 'a hop dodges it');
 });
 
 test('Pipaw: rare, slow, a sprinting black dog that pierces everything on its platform', () => {
