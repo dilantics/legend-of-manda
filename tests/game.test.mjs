@@ -445,7 +445,7 @@ function beaver(atk) { // the beaver at home with his dams up, about to start on
 const build = (s, id) => { s.b.atk = { id, t: 0 }; assert.ok(s.until(() => !s.b.atk)); s.b.gap = 99 };
 
 test('the Redwood Beaver is the Redwood Burrows boss, starts with a dam on every platform, and runs all four attacks', () => {
-  const s = beaver(), { T, b } = s; assert.equal(b.type, 'redbeaver'); assert.equal(b.max, 240);
+  const s = beaver(), { T, b } = s; assert.equal(b.type, 'redbeaver'); assert.equal(b.max, 360);
   assert.ok(T.ALL_BOSSES.includes('redbeaver') && !T.ALL_BOSSES.includes('rootmaw'));
   assert.deepEqual(T.redDams(b).map(d => d.lane).sort(), [0, 1, 2, 3, 4]); assert.ok(T.redDams(b).every(d => !d.hidden));
   for (const k of ['redbeaver', 'logdam', 'trebuchet', 'watercannon']) assert.ok(T.FOES[k].tip.length <= 34, k);
@@ -2475,7 +2475,7 @@ test('rootmaw badger (shelved, still playable from old saves): runs every attack
   T.st = 'play'; T.G.quota = 1e9; T.G.stage = 10; T.G.lap = 2; T.G.phase = 'fight'; T.en.length = 0;
   T.spawnBoss('rootmaw');
   const b = T.en.find(e => e.d.boss); assert.equal(b.type, 'rootmaw');
-  assert.equal(b.max, 240, '2nd boss food, like every other boss');
+  assert.equal(b.max, 360, '2nd boss food, like every other boss');
   const seen = new Set(); let logs = 0, waves = 0, cave = false, dazed = false, marks = 0;
   for (let i = 0; i < 60 * 90 && !(seen.size === 4 && !b.atk && b.queue.length === 0); i++) {
     if (i % 90 === 0) { const l = (i / 90) % 5; T.P.lane = T.P.from = T.P.to = l; T.P.y = LANES[l] }
@@ -2531,7 +2531,7 @@ test('whispering marsh: each run picks redwood or marsh for stages 6-10; marsh h
   for (const k of WM_NEW) assert.ok(T.FOES[k].tip.length <= 32, k + ' tip is short');
 });
 
-test('whispering marsh: the alligator is its boss (240 food) and never a random boss anywhere else', () => {
+test('whispering marsh: the alligator is its boss (360 food) and never a random boss anywhere else', () => {
   const { T } = startRun();
   T.st = 'play'; T.G.quota = 1e9;
   assert.ok(T.BIOME_BOSSES.has('gator'));
@@ -2540,7 +2540,7 @@ test('whispering marsh: the alligator is its boss (240 food) and never a random 
     const b = T.en.find(e => e.d.boss); assert.ok(!['gator', 'redbeaver'].includes(b.type), 'stage ' + s + ' got ' + b.type);
   }
   T.en.length = 0; T.G.bio[6] = 'WHISPERING MARSH'; T.G.stage = 10; T.G.lap = 2; T.G.fought = []; T.spawnBoss();
-  const g = T.en.find(e => e.d.boss); assert.equal(g.type, 'gator'); assert.equal(g.max, 240);
+  const g = T.en.find(e => e.d.boss); assert.equal(g.type, 'gator'); assert.equal(g.max, 360);
   // a full run's 5 bosses: 4 different random ones plus the tier 2 biome boss
   T.G.fought = []; for (const s of [5, 10, 15, 20, 25]) { T.en.length = 0; T.G.stage = s; T.G.lap = s / 5; T.spawnBoss() }
   assert.equal(new Set(T.G.fought).size, 5); assert.equal(T.G.fought[1], 'gator');
@@ -2696,11 +2696,11 @@ test('coral enemies: hermit crab drops its shell and sprints, swollen pufferfish
   for (const k of CS_NEW) { T.en.length = 0; T.mk(k, 2, 250); for (let i = 0; i < 120; i++) step(1); assert.ok(T.en.every(e => Number.isFinite(e.x) && Number.isFinite(e.y)), k) }
 });
 
-test('giant octopus: the boss after stage 15 (320 food), runs every attack without a daze', () => {
+test('giant octopus: the boss after stage 15 (720 food), runs every attack without a daze', () => {
   const { T, step } = startRun();
   T.st = 'play'; T.G.quota = 1e9; T.G.stage = 15; T.G.lap = 3; T.G.phase = 'fight'; T.en.length = 0; T.G.bio[11] = 'CORAL SHALLOWS';
   T.spawnBoss();
-  const b = T.en.find(e => e.d.boss); assert.equal(b.type, 'octopus'); assert.equal(b.max, 320);
+  const b = T.en.find(e => e.d.boss); assert.equal(b.type, 'octopus'); assert.equal(b.max, 720);
   const seen = new Set(), did = new Set();
   for (let i = 0; i < 60 * 150 && !(seen.size === 4 && !b.atk && b.queue.length === 0); i++) {
     if (i % 90 === 0) { const l = (i / 90) % 5; T.P.lane = T.P.from = T.P.to = l; T.P.y = LANES[l] }
@@ -2933,11 +2933,11 @@ test('polar enemies: penguin belly-slides, napping seal eats double then rolls, 
   for (const k of PS_NEW) { T.en.length = 0; T.mk(k, 2, 250); for (let i = 0; i < 120; i++) step(1); assert.ok(T.en.every(e => Number.isFinite(e.x) && Number.isFinite(e.y)), k) }
 });
 
-test('giant polar bear: the boss after stage 20 (400 food), runs every attack on thin ice, no daze, and can be befriended', () => {
+test('giant polar bear: the boss after stage 20 (1200 food), runs every attack on thin ice, no daze, and can be befriended', () => {
   const { T, step } = startRun();
   T.st = 'play'; T.G.quota = 1e9; T.G.stage = 20; T.G.lap = 4; T.G.phase = 'fight'; T.en.length = 0; T.G.bio[16] = 'POLAR SHELF';
   T.spawnBoss();
-  const b = T.en.find(e => e.d.boss); assert.equal(b.type, 'polarbear'); assert.equal(b.max, 400);
+  const b = T.en.find(e => e.d.boss); assert.equal(b.type, 'polarbear'); assert.equal(b.max, 1200);
   const seen = new Set(), did = new Set();
   for (let i = 0; i < 60 * 150 && !(seen.size === 4 && !b.atk && b.queue.length === 0); i++) {
     T.P.hp = T.P.max; T.P.fire = 9; if (i % 50 === 0 && T.P.jt >= 1 && !T.P.sink) { const l = (i / 50) % 5; T.P.lane = T.P.from = T.P.to = l; T.P.y = LANES[l]; T.P.x = 20 + (i * 7) % 290 }
@@ -3074,7 +3074,7 @@ for (const [name, boss] of Object.entries(T5_BOSS)) test('tier 5 boss ' + boss +
   const { T, step } = startRun();
   T.st = 'play'; T.G.quota = 1e9; T.G.bio[21] = name; T.G.stage = 25; T.G.lap = 5; T.G.phase = 'fight'; T.en.length = 0;
   T.spawnBoss();
-  const b = T.en.find(e => e.d.boss); assert.equal(b.type, boss); if (boss === 'firebird') step(1); assert.equal(b.max, boss === 'firebird' ? 288 : 480);
+  const b = T.en.find(e => e.d.boss); assert.equal(b.type, boss); if (boss === 'firebird') step(1); assert.equal(b.max, boss === 'firebird' ? 1500 : 3000, 'final bosses: 3000 food, for the Phoenix 1500 a life');
   const seen = new Set(); let dazed = false;
   for (let i = 0; i < 60 * 150 && !(seen.size === 4 && !b.atk && (boss !== 'firebird' || b.day)); i++) {
     if (i % 90 === 0) { const l = (i / 90) % 5; T.P.lane = T.P.from = T.P.to = l; T.P.y = LANES[l] }
@@ -3471,7 +3471,7 @@ test('endless bosses: any live boss can show up regardless of biome, and boss fo
   T.G.endless = 1; const seen = new Set(); let prev = null;
   for (let i = 0; i < 200; i++) { T.en.length = 0; T.G.stage = 30 + 5 * (i % 6); T.spawnBoss(); const b = T.en.find(e => e.d.boss);
     seen.add(b.type); assert.notEqual(b.type, prev, 'never the same boss twice in a row'); prev = b.type;
-    assert.equal(b.max, Math.round(T.endlessBossHp(T.G.stage)), 'food set by the stage') }
+    assert.ok(Math.abs(b.max - T.endlessBossHp(T.G.stage) * 4) < 1, 'food set by the stage') }
   assert.equal(seen.size, 15, 'every boss shows up: ' + [...seen].join(','));
   assert.deepEqual([30, 35, 40, 50].map(x => Math.round(T.endlessBossHp(x))), [840, 1440, 2430, 6683], 'as high as the old endless bosses');
   assert.ok(T.endlessBossHp(33) > T.endlessBossHp(32), 'grows every stage');
@@ -4510,11 +4510,11 @@ test('Pounce Chain: 3 pounces at where she is, each quicker; hopping once the ma
   assert.ok(boot().T.CHI.lock.every((v, i, l) => !i || v < l[i - 1]));
 });
 
-test('Forked Path: all 5 platforms are struck; 4 tails hurt, the head only steals the held animal until 10% of its health is dealt', () => {
+test('Forked Path: all 5 platforms are struck; 4 tails hurt, the head only steals the held animal until 5% of its health is dealt', () => {
   for (let n = 0; n < 15; n++) { const s = chiFight(n % 5, 60 + n * 15, 'a3'), { T, b, key } = s; T.P.own = ['archerfish', 'owl', 'pigeon']; T.P.w = 'owl'; let hits = 0, wait = 0, hd = null; T.P.fire = 99;
     for (let i = 0; i < 300 && b.atk; i++) { const a = b.atk; hd = a.head; wait += 1 / 60; if (wait > .25 && T.P.jt >= 1 && a.ph === 'warn' && T.P.lane !== hd) key(T.P.lane > hd ? 'w' : 's'); hits += frame(s) }
     assert.equal(hits, 0, 'the head does no damage'); assert.ok(Math.abs(hd - n % 5) <= 2 && hd !== n % 5, 'near enough to reach'); assert.deepEqual(T.P.own, ['archerfish', 'pigeon']); assert.equal(b.loot.length, 1); assert.notEqual(T.P.w, 'owl');
-    b.hp -= b.max * .09; frame(s); assert.equal(b.loot.length, 1, 'not yet'); b.hp -= b.max * .02; frame(s); assert.equal(b.loot.length, 0); assert.ok(T.P.own.includes('owl'), 'back') }
+    b.hp -= b.max * .04; frame(s); assert.equal(b.loot.length, 1, 'not yet'); b.hp -= b.max * .02; frame(s); assert.equal(b.loot.length, 0); assert.ok(T.P.own.includes('owl'), 'back') }
   const t = chiFight(2, 100, 'a3'); t.T.P.own = ['archerfish', 'owl']; t.T.P.w = 'owl'; let h = 0; for (let i = 0; i < 300 && t.b.atk; i++) h += frame(t); assert.ok(h >= 1, 'a tail hurts'); assert.equal(t.T.P.own.length, 2);
   const o = chiFight(2, 100, 'a3'); o.T.P.own = ['archerfish']; o.T.P.w = 'archerfish'; frame(o); o.b.atk.head = 2; h = 0; for (let i = 0; i < 300 && o.b.atk; i++) h += frame(o); assert.equal(h, 0); assert.deepEqual(o.T.P.own, ['archerfish'], 'never her last one');
   const w = chiFight(2, 100); w.T.P.own = ['archerfish', 'owl']; w.T.P.w = 'owl'; w.b.loot = [{ id: 'pigeon', at: -1 }]; w.b.moon = 1; w.T.feed(w.b, 1e6, { k: 'misc' }); assert.ok(w.b.fed && w.T.P.own.includes('pigeon'), 'befriending it gives everything back');
@@ -4573,11 +4573,11 @@ test('peregrine falcon: big single shots, but no more food per second than the b
   assert.ok(f.d >= best * .75, 'still a top-tier gun');
 });
 
-test('centipede: goes for crystals before her until he has eaten 6, and each one he eats heals 5%', () => {
+test('centipede: goes for crystals before her until he has eaten 6, and each one he eats heals 16 food', () => {
   const s = pede(200, 2, -1), { T, b } = s; b.gap = 1e9; b.cryT = 0; s.at(0, 300); let near = 0; for (let i = 0; i < 60 * 40 && !((b.ate || 0) >= 6); i++) { b.gap = 1e9; b.biteCd = 9; T.P.hp = T.P.max; T.P.inv = 9; T.P.fire = 9; s.step(1) } assert.equal(b.ate, 6);
   const q = pede(200, 2, -1), B = q.b; q.at(2, 100); B.cryT = 1e9; B.cry.push({ x: 300, lane: 4, t: 1 }); for (let i = 0; i < 60 * 9 && B.cry.length; i++) { B.gap = 1e9; q.T.P.inv = 9; q.T.P.fire = 9; q.step(1) } assert.equal(B.cry.length, 0, 'the far crystal, not her'); assert.equal(B.ate, 1);
   B.ate = 6; B.cry.push({ x: B.hx < 160 ? 310 : 20, lane: 0, t: 1 }); q.at(4, 160); for (let i = 0; i < 60 * 9 && Math.hypot(B.hx - 164, B.hy - 200) > 14; i++) { B.gap = 1e9; q.T.P.inv = 9; q.T.P.fire = 9; q.step(1) } assert.ok(Math.hypot(B.hx - 164, B.hy - 200) <= 14, 'after 6 he hunts her');
-  const h = pede(200, 2, -1); h.at(4, 20); h.b.hp = h.b.max * .5; h.b.cry.push({ x: h.b.hx - 4, lane: 2, t: 1 }); h.step(3); assert.ok(Math.abs(h.b.hp / h.b.max - .55) < .001, 'healed ' + h.b.hp / h.b.max); h.b.hp = h.b.max * .98; h.b.cry.push({ x: h.b.hx - 4, lane: 2, t: 1 }); h.step(3); assert.equal(h.b.hp, h.b.max, 'never over full');
+  const h = pede(200, 2, -1); h.at(4, 20); h.b.hp = h.b.max * .5; h.b.cry.push({ x: h.b.hx - 4, lane: 2, t: 1 }); h.step(3); assert.ok(Math.abs(h.b.hp / h.b.max - .5 - 16 / 720) < .001, 'healed ' + h.b.hp / h.b.max); h.b.hp = h.b.max * .98; h.b.cry.push({ x: h.b.hx - 4, lane: 2, t: 1 }); h.step(3); assert.equal(h.b.hp, h.b.max, 'never over full');
 });
 
 test('phoenix art: every pose is a clean grid in the night and the day colors, and the mirage pose fits on one platform', () => {
@@ -4622,8 +4622,8 @@ test('leviathan: every 3 s everything slides up one platform; on the top one she
   for (const [l, k, to] of [[1, 's', 1], [2, 'w', 0], [0, 's', 0]]) { const m = levFight(l, 150); m.b.sinkT = .1; m.key(k); for (let i = 0; i < 40; i++) { frame(m); assert.ok(Number.isFinite(m.T.P.y)) } assert.equal(m.T.P.lane, to); assert.equal(m.T.P.y, LANES[to]) }
 });
 
-test('leviathan: her animals attack 0, 10, 20, 30, 40% slower from the top platform down, and any platform can feed it', () => {
-  const s = levFight(0, 150), { T, b } = s; for (let l = 0; l < 5; l++) { s.at(l, 150); assert.ok(Math.abs(T.levSlow() - (1 - l * .1)) < 1e-9); b.sinkT = 9; T.P.w = 'piper'; T.P.fire = 0; const h = b.hp; s.step(1); const cd = T.P.fire; if (l) assert.ok(Math.abs(cd / s.cd0 - 1 / (1 - l * .1)) < .06, `lane ${l}: ${cd / s.cd0}`); else s.cd0 = cd; for (let i = 0; i < 90; i++) { b.sinkT = 9; s.step(1) } assert.ok(b.hp < h, 'fed from platform ' + l) }
+test('leviathan: her animals attack 50% and 20% faster on the top two platforms, then 10, 40, 70% slower, and any platform can feed it', () => {
+  const V = [1.5, 1.2, .9, .6, .3], s = levFight(0, 150), { T, b } = s; for (let l = 0; l < 5; l++) { s.at(l, 150); assert.ok(Math.abs(T.levSlow() - V[l]) < 1e-9); b.sinkT = 9; T.P.w = 'piper'; T.P.fire = 0; const h = b.hp; s.step(1); const cd = T.P.fire; if (l) assert.ok(Math.abs(cd / s.cd0 - V[0] / V[l]) < .2, `lane ${l}: ${cd / s.cd0}`); else s.cd0 = cd; for (let i = 0; i < 90; i++) { b.sinkT = 9; s.step(1) } assert.ok(b.hp < h, 'fed from platform ' + l) }
   T.en.length = 0; assert.equal(T.levSlow(), 1, 'only in this fight');
 });
 
@@ -4652,4 +4652,24 @@ test('leviathan: a long, thin serpent: every picture is whole, uses its own colo
   assert.equal(pics.wall.length % 144, 0, 'the wall pattern repeats every 4 platforms, so it slides with the drop');
   const [w, h] = T.FOES.leviathan.art; assert.ok(w === pics.card[0].length && h === pics.card.length, 'its Bestiary card shows all of it, not shrunk');
   assert.ok(pics.open.filter(r => r.includes('r')).length > pics.shut.filter(r => r.includes('r')).length + 8, 'the mouth really opens');
+});
+
+test('boss food by tier: 160, 360, 720, 1200, 3000, endless ones above that; classic keeps the old bars; long fights drop more ammo', () => {
+  const at = (lap, o = {}) => { const s = beaver(), { T } = s; T.en.length = 0; T.pk.length = 0; Object.assign(T.G, { lap, stage: lap * 5, classic: 0, rush: 0, endless: 0 }, o); T.spawnBoss('gator'); return { s, T, b: T.en.find(e => e.d.boss) } };
+  assert.deepEqual([1, 2, 3, 4, 5].map(l => at(l).b.max), [160, 360, 720, 1200, 3000]);
+  assert.deepEqual([1, 3, 5].map(l => at(l, { classic: 1 }).b.max), [160, 320, 480]);
+  assert.ok(at(6, { endless: 1, stage: 30 }).b.max > 3000);
+  const { s, T, b } = at(5); T.P.x = 4; T.P.lane = T.P.from = T.P.to = 0; for (let k = 99; k > 0; k--) { b.hp = b.max * k / 100; T.P.inv = 9; b.gap = 9; b.atk = null; s.step(1) }
+  const n = T.pk.filter(p => p.kind === 'brown').length; assert.equal(b.drops, 17); assert.ok(n >= 8, 'ammo boxes: ' + n);
+  assert.deepEqual([2, 3, 4].map(l => { const q = at(l); q.s.step(1); return q.b.dropList.filter(d => d[1] === 'brown').length }), [2, 2, 4], 'brown boxes in tiers 2, 3 and 4 (it was 1)');
+});
+
+test('leviathan: it throws down ammo like every other boss (its drop counter used to hide that)', () => {
+  const s = levFight(2, 60), { T, b } = s; for (let i = 0; i < 60 * 14; i++) { s.at(2, 60); T.P.inv = 9; T.P.fire = 9; s.step(1) } T.pk.length = 0; const d0 = b.drops || 0; b.hp = b.max * .5; s.step(2); assert.ok(b.drops > d0 && T.pk.length > 0);
+});
+
+test('earrings are capped: dragon at +100% food, serpent at +40% speed (+80% with the twin set), however long the fight', () => {
+  const { T } = startRun(); T.G.stageFood = 0; const m0 = T.dmgMul(); T.addItem('dragonear');
+  T.G.stageFood = 500; assert.ok(Math.abs(T.dmgMul() / m0 - 1.5) < 1e-9, 'still grows 5% per 50 food'); T.G.stageFood = 5000; assert.ok(Math.abs(T.dmgMul() / m0 - 2) < 1e-9, 'stops at +100%');
+  T.addItem('serpentear'); assert.ok(T.G.synOn.has('twinear')); assert.ok(Math.abs(T.dmgMul() / m0 - 2) < 1e-9); assert.ok(Math.abs(T.serpentBonus() - .8) < 1e-9);
 });
