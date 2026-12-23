@@ -180,7 +180,7 @@ const FOES={
   muntjac: {name:'MUNTJAC',tip:'HOPS DOWN, THEN BACK UP',w:13,h:12,hp:5,sp:[46,54],pts:50,col:'#b45c3c',from:99,wt:1.3},
   civet:   {name:'CIVET',tip:'HIDES IN THE BAMBOO',w:16,h:8,hp:5,sp:[44,50],pts:50,col:'#c8bea8',from:99,wt:1.2},
   myna:    {name:'CRESTED MYNA',tip:'PECKS SEEDS DOWN ON YOU',w:11,h:9,hp:3,sp:[40,48],pts:45,col:'#22202c',from:99,wt:1,ranged:1},
-  giantpanda:{name:'GIANT PANDA',tip:'BELLY ROLL, PAW SWEEP, JAVELIN',w:40,h:28,hp:160,sp:[40,40],pts:2400,col:'#f4f4f0',from:99,wt:0,boss:1,big:1,hl:4},
+  giantpanda:{name:'GIANT PANDA',tip:'WATCH OUT, HE IS CLUMSY',w:40,h:28,hp:160,sp:[40,40],pts:2400,col:'#f4f4f0',from:99,wt:0,boss:1,big:1,hl:4},
   // ---- Mountain Peak (tier 4, stages 16-20; spec biomes/mountain-peak.js, sprites from Roger's Gemini export) ----
   pika:    {name:'PIKA',tip:'SCURRIES IN PAIRS',w:8,h:7,hp:2,sp:[45,55],pts:20,col:'#8f8072',from:99,wt:2.2},
   marmot:  {name:'MARMOT',tip:'POPS UP FROM ITS BURROW',w:12,h:11,hp:4,sp:[0,0],pts:40,col:'#a87c4a',from:99,wt:1.6},
@@ -2516,9 +2516,13 @@ const redParts=e=>en.filter(o=>o.owner===e&&!o.dead&&(o.type==='trebuchet'||o.ty
 const redDams=e=>en.filter(o=>o.owner===e&&!o.dead&&o.type==='logdam');
 const trunkOn=l=>en.some(e=>e.type==='redbeaver'&&!e.fed&&e.eng&&e.eng.trees&&e.eng.trees.safe!==l);
 function redMk(e,type,lane,x,slot){mk(type,lane,x);const o=en[en.length-1];Object.assign(o,{owner:e,fx:x,fl:lane,slot,red:0,swoop:1,wind:0,ang:Math.PI,brk:0});o.hp=o.max=Math.max(1,Math.round(e.max*(type==='logdam'?RED.damHp:RED.partHp)));return o}
+const DAM_AMMO=1/3; // chance that a broken dam drops a brown ammo box (Roger, 2026-12-23)
 function partBreak(e){
   e.hp=0;burst(e.x+e.w/2,e.y-e.h/2,e.d.col,14);shake=Math.max(shake,.1);sfx('thud');
-  if(e.type==='logdam'){e.hidden=1;e.brk=0}else e.dead=1; // a broken dam leaves a stump he can rebuild
+  if(e.type==='logdam'){ // a broken dam leaves a stump he can rebuild
+    e.hidden=1;e.brk=0;
+    if(rng()<DAM_AMMO){pk.push({x:e.x,lane:e.lane,kind:'brown'});burst(e.x+3,L[e.lane]-6,'#b07a3a',10);sfx('pickup')}
+  }else e.dead=1;
 }
 function partUpd(e,dt){
   const b=e.owner;if(!b||b.fed||b.dead||!en.includes(b)){e.dead=1;return}
@@ -3078,7 +3082,6 @@ function updTier5(dt){
     else if(f.k==='wpuff'){f.x+=f.dir*WOLF.puffV*dt;if(onLane(f.lane,f.x,6))hurt('GREY WOLF ALPHA')}
     else if(f.k==='rock'){if(f.t>=f.warn&&f.t<f.warn+.2&&onLane(f.lane,f.x,8))hurt(f.by||'FALLING ROCK');if(f.t>=f.warn&&!f.thud){f.thud=1;sfx('thud')}}
     else if(f.k==='seed'){if(f.t>=f.warn&&f.t<f.warn+.15&&onLane(f.lane,f.x,6))hurt('CRESTED MYNA')}
-    else if(f.k==='sweep'){f.x-=T2.sweepV*dt;if(onLane(f.lane,f.x,7))hurt('GIANT PANDA')}
     else if(f.k==='alert'){if(f.t+dt>=f.warn&&!f.done){f.done=1;mk('jackal',f.lane,-14);const j=en[en.length-1];j.rev=1;sfx('growl')}}
     else if(f.k==='bone'){if(onLane(f.lane,f.x,6))hurt('CINEREOUS VULTURE')}
     else if(f.k==='frost'){f.x-=spd*dt;if(P.lane===f.lane&&P.jt>=1&&P.x+4>f.x-20&&P.x+4<f.x+20)P.inkT=Math.max(P.inkT||0,T4.frostSlow)}
@@ -3107,7 +3110,7 @@ function updTier5(dt){
     if(!b.dead&&!b.vy)for(const e of en)if(e.type==='cloudmanta'&&!e.fed&&e.cloud>0&&e.lane===ln&&b.x>e.x-26&&b.x<e.x-2){b.dead=1;burst(b.x,b.y,'#ffffff',3);
       if((e.cloud-=b.dmg||1)<=0){e.cloud=0;e.cloudT=T5.cloudBack;burst(e.x-14,e.y-8,'#ffffff',10);sfx('pop')}break}
     if(!b.dead)for(const e of en)if(e.type==='centipede'&&e.segs&&!e.hidden&&!e.fed)for(const g of e.segs)if(g.x<W&&b.x+b.w>g.x&&b.x<g.x+10&&Math.abs(b.y-(g.y-4))<8){b.dead=1;burst(b.x,b.y,'#ffd84a',3);if(!b.hit.has(e)){b.hit.add(e);feed(e,(b.dmg||1)*CEN.segMul,{k:b.nomod?'misc':'shot',proj:b,col:b.col})}break}} // the centipede's body is a wall, but any segment takes half food (Roger 2026-12-21)
-  if(!en.some(e=>e.d.boss&&!e.fed))bfx=bfx.filter(f=>f.k!=='coil'&&f.k!=='beam'&&f.k!=='rush'&&!(f.k==='bolt'&&!f.storm)&&!(f.k==='burn'&&!f.vent)&&f.k!=='gap'&&f.k!=='boulder'&&f.k!=='devil'&&f.k!=='sweep'&&f.k!=='wshadow'&&f.k!=='wpuff'&&f.k!=='safe'&&f.k!=='cdust');
+  if(!en.some(e=>e.d.boss&&!e.fed))bfx=bfx.filter(f=>f.k!=='coil'&&f.k!=='beam'&&f.k!=='rush'&&!(f.k==='bolt'&&!f.storm)&&!(f.k==='burn'&&!f.vent)&&f.k!=='gap'&&f.k!=='boulder'&&f.k!=='devil'&&f.k!=='wshadow'&&f.k!=='wpuff'&&f.k!=='safe'&&f.k!=='cdust');
 }
 // lobs that land and leave something behind
 function t5Land(b){
@@ -3172,25 +3175,27 @@ function drawBadlandsFX(p,x,y,f){
   else if(p.kind==='alert'){box(x-1,y-9,3,6,f||'#ff3a4a');box(x-1,y-2,3,2,f||'#ff3a4a')}
 }
 function drawGiantPanda(e,x,y,f){
-  const D=C.dark,b=flipper(e,x,y),t=e.t||0,step=Math.floor(t*6)%2;
-  const w=f||'#f4f4f0',bk=f||'#1c1a22',pk=f||'#ff9ab8',gn=f||'#4aa844',gnd=f||'#2b6e2a';
+  const D=C.dark,t=e.t||0,step=Math.floor(t*6)%2;
+  if(e.shove)x+=R(Math.max(0,Math.sin(t*7))*7); // shoving the grove behind him
+  const b=flipper(e,x,y),w=f||'#f4f4f0',bk=f||'#3d3850',pk=f||'#ff9ab8';
   if(e.tuck){
-    const rot=Math.floor(t*8)%2;
-    b(7,-26,26,13,rot?bk:w);b(7,-13,26,13,rot?w:bk);
-    b(16,-14,8,4,D);
-  }else if(e.rear){
-    b(10,-24,20,16,w);b(12,-34,16,12,w);b(9,-36,6,5,bk);b(25,-36,6,5,bk);
-    b(14,-30,4,4,bk);b(15,-29,1,1,D);
-    b(4,-34+step*2,7,11,bk);b(29,-22,7,10,bk);
-    b(12,-8,7,8,bk);b(21,-8,7,8,bk);
-    b(19,-24,2,1,D);
-  }else if(e.munch){
-    const ch=Math.floor(t*8)%2;
-    b(10,-24,20,16,w);b(12,-34,16,12,w);b(9,-36,6,5,bk);b(25,-36,6,5,bk);
-    b(14,-30,4,3,bk);b(15,-29,1,1,D);
-    b(6,-20+ch,18,3,gn);b(12,-20+ch,1,3,gnd);b(18,-20+ch,1,3,gnd);
-    b(12,-8,7,8,bk);b(21,-8,7,8,bk);
-    b(19,-24,2,1,D);
+    const q=Math.floor(t*12)%4,g=[[8,-24],[22,-24],[22,-10],[8,-10]]; // a round ball; ears, face and paws go round with each quarter turn
+    b(12,-29,16,29,w);b(8,-26,24,23,w);b(5,-22,30,15,w);
+    const o=k=>g[(k+q)%4];
+    b(o(0)[0],o(0)[1],7,7,bk);b(o(1)[0],o(1)[1],7,7,bk);b(o(2)[0]+1,o(2)[1]+1,6,6,bk);b(o(3)[0]+1,o(3)[1]+1,6,6,bk);
+    b(q%2?17:13,q%2?-19:-16,q%2?6:14,q%2?10:4,bk);b(18,-16,4,3,pk);
+  }else if(e.hang){ // dangling by his paws; his feet swing behind him, and one paw lets go when he slips
+    const v=e.atk&&e.atk.ph==='sway'?R(Math.cos(e.atk.w)*4):R(Math.sin(t*40)*1.4),s=e.slip;
+    b(12,-34,5,13,bk);if(s)b(29,-24+step*3,9,5,bk);else b(25,-34,5,13,bk);
+    b(11+(v>>1),-14,20,14,w);b(12,-27,17,13,w);b(10,-29,5,5,bk);b(26,-29,5,5,bk);
+    b(15,-23,4,4,bk);b(22,-23,4,4,bk);b(16,-22,s?2:1,s?2:1,s?w:D);b(23,-22,s?2:1,s?2:1,s?w:D);b(19,-18,s?3:2,s?3:1,D);
+    b(11+v,-1,7,7,bk);b(23+v,-1,7,7,bk);
+  }else if(e.puff||e.achoo){ // breathing in: the chest swells and the head tips back; then the sneeze throws it forward
+    const q=R((e.puff||0)*5),hx=e.achoo?-5:R((e.puff||0)*3),hy=e.achoo?5:-q;
+    b(8-q,-23-q,24+q,14+q,w);b(12,-22-q,16,5,bk);
+    b(3+hx,-27+hy,13,11,w);b(1+hx,-30+hy,5,5,bk);b(13+hx,-30+hy,5,5,bk);b(4+hx,-24+hy,5,e.achoo?2:3,bk);
+    b(0+hx,-20+hy,3,2,pk);if(e.puff>.5)b(1+hx,-18+hy,3,3+step,D);if(e.achoo)b(-3+hx,-20+hy,6,5,D);
+    b(31,-20,7,6,bk);b(9,-9,6,9,bk);b(25,-9,6,9,bk);
   }else{
     b(8,-22,24,13,w);b(12,-22,16,5,bk);
     b(3,-26,13,11,w);b(1,-29,5,5,bk);b(13,-29,5,5,bk);
@@ -3198,11 +3203,35 @@ function drawGiantPanda(e,x,y,f){
     b(31,-21+step,7,6,bk);
     b(9+step*2,-9,6,9,bk);b(25-step*2,-9,6,9,bk);
     b(3,-18,2,1,D);
-    if(e.aim){b(2,-33,28,3,gn);b(8,-33,1,3,gnd);b(14,-33,1,3,gnd);b(20,-33,1,3,gnd)}
   }
-  if(e.rage){b(4,-26,5,2,'#ff2e4c')}
-  b(8,-1,24,1,f||D);
+  if(!e.hang)b(8,-1,24,1,f||D);
   if(e.daze>0)for(let i=0;i<3;i++){const a=t*4+i*2.1;box(R(x+8+Math.cos(a)*12),R(y-34+Math.sin(a)*3),2,2,'#ffd84a')}
+}
+// one tall bamboo stalk hanging down from (x,y), h long
+function drawStalk(x,y,h){
+  if(h<=0)return;box(x-4,y,8,h,'#1c3a1c');box(x-3,y,6,h,'#4aa844');box(x-3,y,2,h,'#8ad868');
+  for(let i=14;i<h-2;i+=18){box(x-4,y+i,8,2,'#2b6e2a');const s=i%36<18?1:-1;box(x+(s>0?4:-9),y+i-3,5,2,'#84d468')}
+  box(x-2,y+h-2,4,3,'#d8f0a0');
+}
+// the warnings and wind of his attacks
+function drawPandaFx(e,a,on){
+  if(a.id==='a1'&&(a.ph==='slip'||a.ph==='fall')){ // the column he is about to fall down
+    const x=R(e.x+e.w/2-PANDA.fallR);
+    if(a.ph==='slip'){c.globalAlpha=on?.34:.2;box(x,L[0],PANDA.fallR*2,L[4]-L[0],C.hp);c.globalAlpha=1}
+    for(const l of L)if(l>e.y||a.ph==='slip'){c.globalAlpha=.5;box(x+3,l-1,PANDA.fallR*2-6,3,'#14111f');c.globalAlpha=1}
+  }else if(a.id==='a2'&&a.ph==='flash'){if(on){c.globalAlpha=.3;for(const l of a.lanes)box(0,L[l]-16,R(e.x),14,C.hp);c.globalAlpha=1}}
+  else if(a.id==='a2'&&a.ph==='blast'){
+    for(const l of a.lanes){c.globalAlpha=.55;for(let i=0;i<7;i++){const x=R(a.wx+i*17),y=L[l]-4-((i*7+l*5)%14);if(x<e.x)box(x,y,14-i,1,'#dff4ff')}
+      c.globalAlpha=.9;box(R(a.wx)-4,L[l]-15,4,13,'#eefaff');box(R(a.wx)-8,L[l]-11,4,6,'#c8ecff');for(let i=0;i<3;i++)box(R(a.wx)+6+i*13,L[l]-6-((i*5+l*3)%9),2,2,'#a8e07a');c.globalAlpha=1}
+  }else if(a.id==='r1'&&e.bam)for(const b of e.bam){
+    const x=R(b.x),top=20,h=L[4]-top;
+    if(!b.up){ // its shadow on every platform, and the stalk shaking loose above
+      const k=1-b.t/b.warn;if(on){c.globalAlpha=.22;box(x-PANDA.stalkR,top,PANDA.stalkR*2,h,C.hp);c.globalAlpha=1}
+      c.globalAlpha=.6;for(const l of L)box(x-R(3+k*6),l-1,R(3+k*6)*2,3,'#14111f');c.globalAlpha=1;
+      const y=b.t<.12?top+R((1-b.t/.12)*h):top+6+(on?1:0);drawStalk(x,top,y-top)}
+    else if(a.ph==='flat'){const k=Math.min(1,1-a.pt/PANDA.flatT);const g=k*k*Math.PI/2;for(const l of L)for(let i=0;i<11;i++)box(R(x-Math.sin(g)*i*3)-2,R(l-4-Math.cos(g)*i*3),4,4,i%4===3?'#2b6e2a':i%2?'#4aa844':'#6cc85a')}
+    else drawStalk(x,top,h)}
+  else if(a.id==='a3'&&a.ph==='warn'&&on){c.globalAlpha=.3;box(0,L[0]-16,W,14,C.hp);c.globalAlpha=1}
 }
 function drawBambooFX(p,x,y,f){
   const t=p.t||0,fl=Math.floor(t*8)%2;
@@ -3210,14 +3239,15 @@ function drawBambooFX(p,x,y,f){
   else if(p.kind==='seed'){box(x-1,y-2,3,2,f||'#c8a674')}
   else if(p.kind==='seedmark'){if(fl)box(x-5,y-2,10,2,f||'#3e2e1e')}
   else if(p.kind==='mound'){const s=R(Math.sin(t*10));box(x-6,y-3,12,3,f||'#6b4c32');box(x-4+s,y-4,2,1,f||'#a8825a');box(x+2-s,y-4,2,1,f||'#a8825a')}
-  else if(p.kind==='javelin'){box(x-12,y-3,24,3,f||'#58b84c');box(x-6,y-3,1,3,f||'#2d6e28');box(x,y-3,1,3,f||'#2d6e28');box(x+6,y-3,1,3,f||'#2d6e28');box(x-14,y-2,2,1,f||'#d8f0a0')}
-  else if(p.kind==='sweep'){box(x-7,y-4,14,4,f||'#9ae688');box(x-4,y-6,8,3,f||'#d8f8b8')}
   else if(p.kind==='leaves'){box(x-5,y-4,4,2,f||'#84d468');box(x+1,y-6,4,2,f||'#b8e07a');box(x-2,y-2,3,2,f||'#58a844')}
 }
 // ---------- TIER 2: Bamboo Grove enemies + GIANT PANDA (Roger 2026-12-21; spec biomes/bamboo-grove.js) ----------
 const T2={rpGap:[1.6,2.4],rpCrouch:.3,rpLeap:.4,pelletV:110,pelletCd:2.4,ratDig:.8,ratDist:70,pangoCurl:1.5,pangoTake:2,
-  muntCrouch:.3,muntLeap:.4,muntRun:1,civetSee:80,mynaCd:2.4,mynaPeck:.5,mynaLife:5,seedWarn:.5,sweepV:200};
-const PANDA={tuck:.8,rollV:260,rear:.7,aim:.6,javV:150,munchT:3,heal:.1,sleepy:3};
+  muntCrouch:.3,muntLeap:.4,muntRun:1,civetSee:80,mynaCd:2.4,mynaPeck:.5,mynaLife:5,seedWarn:.5};
+const PANDA={  falls:3,climb:.35,sway:62,swayV:3.4,hangMin:.8,hangMax:2.1,slip:[.62,.54,.47],fallT:.42,fallR:17,sit:.45,dizzy:1.5, // Oops
+  puff:.5,flash:[.68,.58],blast:.45,windV:430,blowV:240,fake:.4, // Sneeze
+  stalks:7,stalkWarn:[.85,.8,.75,.7,.65,.6,.55],stalkGap:.3,stalkR:9,room:26,flatT:.6,winded:3, // Bamboo Drop
+  tuck:.65,tumV:[[190,235,280,325,370],[250,295,340,385,430]],drop:.16}; // Downhill Tumble: speed on each platform, first and second trip
 function t2Foe(e,dt){
   switch(e.type){
     case 'leafbeetle':e.x-=e.sp*dt;break;
@@ -3259,38 +3289,98 @@ function t2Foe(e,dt){
 function t2Fed(e,a){
   if(e.type==='pangolin'){if(e.curl>0){burst(e.x+7,e.y-5,'#c8be8a',3);sfx('tink');return false}
     if((e.taken=(e.taken||0)+a)>=T2.pangoTake){e.taken=0;e.curl=T2.pangoCurl}} // the bite lands, then it curls
-  if(e.type==='giantpanda')e.lastFed=e.t;
   return true;
 }
 // ---------- GIANT PANDA (id giantpanda): Bamboo Grove boss. Low stakes: long telegraphs and long recoveries ----------
-function pandaEnd(e){e.tuck=0;e.rear=0;e.aim=0;e.munch=0;e.face=0;bossEnd(e)}
+function pandaEnd(e){e.tuck=0;e.hang=0;e.slip=0;e.puff=0;e.achoo=0;e.shove=0;e.bam=null;e.face=0;e.swoop=0;bossEnd(e)}
+// he trots back to his own spot, harmless on the way
+function pandaHome(e,a,dt){
+  e.swoop=1;e.tuck=0;e.face=e.x<e.home-2?1:0;
+  const ty=L[e.hl],dx=e.home-e.x,dy=ty-e.y;e.x+=Math.sign(dx)*Math.min(Math.abs(dx),300*dt);e.y+=Math.sign(dy)*Math.min(Math.abs(dy),220*dt);e.lane=laneAt(e.y);
+  if(Math.abs(e.x-e.home)<1&&Math.abs(e.y-ty)<1){e.x=e.home;e.y=ty;e.lane=e.hl;pandaEnd(e)}
+}
 function pandaUpd(e,dt){
   if(e.daze>0){e.daze-=dt;return}
   if(e.x>e.home&&!e.atk){e.x=Math.max(e.home,e.x-e.sp*dt);return}
   if(!e.atk){bossWander(e,dt);e.gap-=dt;if(e.gap<=0&&!e.ih)bossNext(e);return}
   const a=e.atk;a.t+=dt;
   if(a.id==='a1'){
-    // BELLY ROLL: its platform flashes while it tucks into a ball, rolls left to the edge, bounces and rolls home
-    if(!a.ph){a.ph='warn';a.lane=e.lane;e.tuck=1;sfx('windup')}
-    if(a.ph==='warn'&&a.t>=PANDA.tuck){a.ph='out';sfx('charge')}
-    else if(a.ph==='out'){e.x-=PANDA.rollV*dt;if(e.x<=6){e.x=6;a.ph='back';e.face=1;shake=Math.max(shake,.1);sfx('thud')}}
-    else if(a.ph==='back'){e.x+=PANDA.rollV*dt;if(e.x>=e.home){e.x=e.home;pandaEnd(e)}}
+    // Q, OOPS (Roger 2026-12-23): he dangles from the top, swaying over Manda, until one paw slips. Then he hangs still for a moment
+    // and crashes straight down through every platform. 3 falls, each with a shorter slip, and the last one leaves him dizzy.
+    if(!a.ph){a.ph='climb';a.k=0;a.pt=0;a.y0=e.y;a.x0=e.x;e.swoop=1;sfx('pop')}
+    const over=()=>clamp(P.x+4-e.w/2,8,W-66);
+    if(a.ph==='climb'){a.pt+=dt;const k=Math.min(1,a.pt/PANDA.climb);e.y=a.y0+(L[0]-a.y0)*k;if(!a.k)e.x=a.x0+(over()+PANDA.sway-a.x0)*k;e.lane=laneAt(e.y);
+      if(k>=1){a.ph='sway';a.pt=0;a.w=a.k?Math.asin(clamp((e.x-over())/PANDA.sway,-1,1)):Math.PI/2;a.cx=e.x-Math.sin(a.w)*PANDA.sway;a.let=rnd(PANDA.hangMin,PANDA.hangMin+.6);e.hang=1}}
+    else if(a.ph==='sway'){a.pt+=dt;a.w+=PANDA.swayV*dt;const d=over()-a.cx;a.cx+=Math.sign(d)*Math.min(Math.abs(d),70*dt);e.x=clamp(a.cx+Math.sin(a.w)*PANDA.sway,4,W-60);
+      if(a.pt>=a.let&&Math.abs(e.x-over())<34||a.pt>=PANDA.hangMax){a.ph='slip';a.pt=PANDA.slip[a.k];e.slip=1;sfx('windup')}}
+    else if(a.ph==='slip'){a.pt-=dt;if(a.pt<=0){a.ph='fall';a.pt=0;e.hang=0;e.slip=0;e.tuck=1;sfx('swoop')}}
+    else if(a.ph==='fall'){a.pt+=dt;const k=Math.min(1,a.pt/PANDA.fallT),y0=e.y;e.y=L[0]+(L[4]-L[0])*k*k;e.lane=laneAt(e.y);
+      for(const l of L)if(y0<l&&e.y>=l){burst(e.x+e.w/2,l,'#9ac86a',7);shake=Math.max(shake,.08)}
+      if(Math.abs(P.x+4-(e.x+e.w/2))<PANDA.fallR&&P.y>y0-e.h&&P.y-18<e.y)hurt(e);
+      if(k>=1){e.y=L[4];e.lane=4;e.tuck=0;shake=Math.max(shake,.25);sfx('thud');burst(e.x+e.w/2,L[4],'#c8b088',14);a.ph='sit';a.pt=PANDA.sit;
+        if(++a.k>=PANDA.falls){a.ph='home';e.daze=PANDA.dizzy;say('OOPS!','DIZZY - EATS 50% MORE',C.gold)}}}
+    else if(a.ph==='sit'){a.pt-=dt;if(a.pt<=0){a.ph='climb';a.pt=0;a.y0=e.y;sfx('pop')}}
+    else pandaHome(e,a,dt);
   }else if(a.id==='a2'){
-    // PAW SWEEP: rears up, swipes; a leafy wave runs left along its platform and the one above
-    if(!a.ph){a.ph='rear';e.rear=1;sfx('growl')}
-    if(a.ph==='rear'&&a.t>=PANDA.rear){a.ph='swipe';e.rear=0;sfx('swoop');for(const l of[e.lane,e.lane-1].filter(l=>l>=0))bfx.push({k:'sweep',lane:l,x:e.x,t:0})}
-    if(a.t>=PANDA.rear+1.6)pandaEnd(e);
+    // W, SNEEZE (Roger 2026-12-23): he shuffles onto Manda's platform, breathes in, and sneezes over it and the ones above and below.
+    // 2 sneezes, the second quicker. One of them can be a false alarm first: the same wind-up, then nothing.
+    const go=()=>{a.ph='hop';a.lane=P.jt<1?P.to:P.lane;e.puff=0};
+    if(!a.ph){a.k=0;a.fk=rng()<PANDA.fake?(rng()<.5?0:1):-1;go()}
+    if(a.ph==='hop'){if(bossHop(e,a,a.lane,.25,dt)){a.ph='puff';a.pt=PANDA.puff;sfx('windup')}}
+    else if(a.ph==='puff'){a.pt-=dt;e.puff=.5*(1-Math.max(0,a.pt)/PANDA.puff);if(a.pt<=0){a.ph='turn';a.lane=P.jt<1?P.to:P.lane}}
+    else if(a.ph==='turn'){if(a.lane===e.lane&&a.hf==null||bossHop(e,a,a.lane,.14,dt)){a.ph='flash';a.pt=PANDA.flash[a.k];a.lanes=[e.lane-1,e.lane,e.lane+1].filter(l=>l>=0&&l<5);sfx('growl')}}
+    else if(a.ph==='flash'){a.pt-=dt;e.puff=.5+.5*(1-Math.max(0,a.pt)/PANDA.flash[a.k]);
+      if(a.pt<=0){e.puff=0;
+        if(a.fk===a.k){a.fk=-1;a.ph='fizz';a.pt=.45;say('...FALSE ALARM','',C.gold);sfx('pop')}
+        else{a.ph='blast';a.pt=PANDA.blast;a.wx=e.x;a.hit=0;e.achoo=1;shake=Math.max(shake,.25);sfx('charge');say('ACHOO!','',C.hp)}}}
+    else if(a.ph==='fizz'){a.pt-=dt;if(a.pt<=0)go()}
+    else if(a.ph==='blast'){const x0=a.wx;a.wx-=PANDA.windV*dt;e.x=Math.min(e.home+12,e.x+90*dt); // the kick pushes him back a little
+      if(!a.hit&&a.lanes.includes(P.lane)&&P.jt>=1&&P.x+8>a.wx-16&&P.x<x0){a.hit=.35;hurt(e)}
+      if(a.hit>0){a.hit=Math.max(.001,a.hit-dt);if(a.hit>.002)P.x=clampX(P.x-PANDA.blowV*dt)}
+      if(a.wx<e.x-120)e.achoo=0;
+      if(a.wx<-30&&!(a.hit>.002)){e.achoo=0;e.x=Math.min(e.x,e.home);if(++a.k<2)go();else a.ph='home'}}
+    else pandaHome(e,a,dt);
   }else if(a.id==='a3'){
-    // BAMBOO JAVELIN: pulls a stalk, throws it straight down YOUR platform (long and slow)
-    if(!a.ph){a.ph='aim';e.aim=1;a.lane=P.lane;sfx('windup')}
-    if(a.ph==='aim'){a.lane=P.lane;if(a.t>=PANDA.aim){a.ph='throw';e.aim=0;eb.push({by:e,x:W-4,y:L[a.lane]-9,vx:PANDA.javV,w:24,t5:'javelin'});sfx('swoop')}}
-    if(a.t>=PANDA.aim+1.4)pandaEnd(e);
+    // E, DOWNHILL TUMBLE (Roger 2026-12-23): he trips at the top and somersaults down, crossing each platform the opposite way to the
+    // last and faster every time. Slip onto a platform he has already left. Then a second, quicker trip from the other side.
+    const lo=4,hi=W-46,right=()=>(a.k+e.lane)%2===1; // the first trip starts at the right edge, the second at the left
+    if(!a.ph){a.ph='up';a.k=0;a.pt=0;a.x0=e.x;a.y0=e.y;e.swoop=1;sfx('pop')}
+    if(a.ph==='up'){a.pt+=dt;const k=Math.min(1,a.pt/.4);e.x=a.x0+((a.k?lo:hi)-a.x0)*k;e.y=a.y0+(L[0]-a.y0)*k;e.lane=laneAt(e.y);if(k>=1){e.y=L[0];e.lane=0;a.ph='warn';a.pt=PANDA.tuck;e.tuck=1;e.swoop=0;sfx('windup')}}
+    else if(a.ph==='warn'){a.pt-=dt;if(a.pt<=0){a.ph='roll';sfx('roll')}}
+    else if(a.ph==='roll'){const r=right();e.face=r?1:0;e.x+=(r?1:-1)*PANDA.tumV[a.k][e.lane]*dt;
+      if(r?e.x>=hi:e.x<=lo){e.x=r?hi:lo;shake=Math.max(shake,.1);sfx('thud');
+        if(e.lane<4){a.ph='drop';a.pt=0;a.l=e.lane}else if(++a.k<2){a.ph='up';a.pt=0;a.x0=e.x;a.y0=e.y;e.tuck=0;e.swoop=1}else a.ph='home'}}
+    else if(a.ph==='drop'){a.pt+=dt;const k=Math.min(1,a.pt/PANDA.drop);e.y=L[a.l]+(L[a.l+1]-L[a.l])*k*k;if(k>=1){e.lane=a.l+1;e.y=L[e.lane];a.ph='roll';sfx('roll')}}
+    else pandaHome(e,a,dt);
   }else if(a.id==='r1'){
-    // SNACK BREAK (rare): sits and munches 3 s, healing unless you keep feeding it; then it's sleepy (dazed 3 s)
-    if(!a.ph){a.ph='munch';e.munch=1;say('SNACK BREAK!','KEEP FEEDING IT OR IT HEALS',C.hp);sfx('munch');e.lastFed=-9}
-    if(e.t-e.lastFed>1)e.hp=Math.min(e.max,e.hp+e.max*PANDA.heal/PANDA.munchT*dt);
-    if(a.t>=PANDA.munchT){e.munch=0;e.daze=PANDA.sleepy;say('THE PANDA IS SLEEPY!','FEED IT NOW - EATS 50% MORE',C.gold);pandaEnd(e)}
+    // R, BAMBOO DROP (Roger 2026-12-23): he backs into the grove and stalks come loose. Each one shows where it lands, then spears down
+    // through all five platforms and stays as a wall Manda can't pass, so her space keeps shrinking. After 7 he trips and they all fall flat.
+    if(!a.ph){a.ph='bump';a.k=0;a.pt=.7;e.bam=[];e.shove=1;sfx('growl');say('BAMBOO DROP!','KEEP ROOM TO MOVE',C.hp)}
+    const m=P.x+4;a.pt-=dt;
+    if(a.ph==='bump'&&a.pt<=0){a.ph='drop';a.pt=PANDA.stalkWarn[a.k]+PANDA.stalkGap;shake=Math.max(shake,.12);sfx('thud');pandaStalks(e,a)}
+    else if(a.ph==='drop'&&a.pt<=0){if(++a.k<PANDA.stalks){a.ph='bump';a.pt=0}
+      else{a.ph='flat';a.pt=PANDA.flatT;e.shove=0;e.tuck=1;shake=Math.max(shake,.25);sfx('charge');say('TIMBER... OOPS!','DIZZY - EATS 50% MORE',C.gold)}}
+    else if(a.ph==='flat'&&a.pt<=0){e.tuck=0;e.bam=null;e.daze=PANDA.winded;pandaEnd(e);return}
+    for(const b of e.bam)if(b.t>0&&(b.t-=dt)<=0){
+      b.t=0;shake=Math.max(shake,.12);sfx('thud');for(const l of L)burst(b.x,l,'#9ac86a',3);
+      if(Math.abs(m-b.x)<PANDA.stalkR)hurt(e);
+      const[l,r]=pandaRoom(e,b);b.side=m<b.x?-1:1;if(Math.abs(m-b.x)<8&&(b.side<0?b.x-8-l:r-b.x-8)<1)b.side*=-1;b.up=1}
+    if(a.ph!=='flat')for(const b of e.bam)if(b.up&&(P.x+4-b.x)*b.side<8)P.x=clampX(b.x+b.side*8-4); // she can't walk through a standing stalk
   }
+}
+// how far left and right the middle of Manda can go from where she is, between the stalks that are standing
+function pandaRoom(e,but){let l=8,r=W-60;for(const b of e.bam)if(b!==but&&b.up){if(b.side>0)l=Math.max(l,b.x+8);else r=Math.min(r,b.x-8)}return[l,r]}
+// one stalk over Manda, and from the third on a second one elsewhere. There is always a side with room, close enough to walk to in time.
+function pandaStalks(e,a){
+  const m=P.x+4,warn=PANDA.stalkWarn[a.k],reach=Math.min(110,P.spd||110)*(warn-.3),R9=PANDA.stalkR;
+  const free=(x,d)=>x>=12&&x<=W-64&&e.bam.every(b=>Math.abs(b.x-x)>=d);
+  const ok=x=>{const[l,r]=pandaRoom(e);return free(x,20)&&(x-R9-l>=PANDA.room&&m-(x-R9)<=reach||r-x-R9>=PANDA.room&&x+R9-m<=reach)};
+  const add=x=>e.bam.push({x,t:warn,warn,up:0,side:0});
+  const aim=()=>shuffle([0,-6,6,-3,3]).map(d=>Math.round(m+d)).find(ok);let at=aim();
+  // no camping in a tight corner: if she has no room left to dodge, the closest stalks snap until she does, and then he aims at her
+  while(at==null&&e.bam.some(b=>b.up)){const n=e.bam.filter(b=>b.up).sort((p,q)=>Math.abs(p.x-m)-Math.abs(q.x-m))[0];e.bam.splice(e.bam.indexOf(n),1);for(const l of L)burst(n.x,l-12,'#9ac86a',4);sfx('tink');at=aim()}
+  if(at!=null)add(at);
+  if(at==null||a.k>=2)for(let i=0;i<30;i++){const x=Math.round(rnd(12,W-64));if(free(x,26)&&Math.abs(x-m)>=70){add(x);break}}
 }
 // ---------- TIER 3: Night Taiga + Crystal Caverns enemies and bosses (Roger 2026-12-21; specs in biomes/night-taiga.js, crystal-caverns.js) ----------
 const T3={hareSit:.5,hareDash:3,martenGap:1.5,martenLeap:.35,flapEvery:3,flapT:1,lynxFast:1.4,wolvRage:1.5,
@@ -3830,7 +3920,6 @@ function drawTier5Fx(){
 const k=(f.t-(f.warn-.35))/.35;if(k>0)drawPeakFX({kind:'rock',t:f.t},x,R(24+(y-24)*k))}
       else{drawPeakFX({kind:'rock',t:f.t},x-R((f.t-f.warn)*30),y);if(f.t<f.warn+.3)drawPeakFX({kind:'rockdust',t:f.t},x,y)}}
     else if(f.k==='seed'){if(f.t<f.warn)drawBambooFX({kind:'seedmark',t:f.t},R(f.x),L[f.lane]);else drawBambooFX({kind:'seed',t:f.t},R(f.x),L[f.lane])}
-    else if(f.k==='sweep')drawBambooFX({kind:'sweep',t:f.t},R(f.x),L[f.lane]);
     else if(f.k==='wshadow')drawWolfShadow({face:0,w:42},R(f.x),L[f.lane],null);
     else if(f.k==='wpuff')drawT3FX({kind:'puff',t},R(f.x),L[f.lane]);
     else if(f.k==='safe')drawT3FX({kind:'safe',t:f.t},0,L[f.lane]);
@@ -3847,7 +3936,7 @@ const k=(f.t-(f.warn-.35))/.35;if(k>0)drawPeakFX({kind:'rock',t:f.t},x,R(24+(y-2
   }
   for(const e of en){if(e.fed)continue;
     if(e.type==='cloudmanta'&&e.cloud>0)drawSkyFX({kind:'cloud',t},R(e.x)-14,R(e.y-e.hop)+2);
-    if(e.type==='giantpanda'&&e.atk&&e.atk.id==='a1'&&e.atk.ph==='warn'&&on){c.globalAlpha=.3;box(0,L[e.atk.lane]-16,W,14,C.hp);c.globalAlpha=1}
+    if(e.type==='giantpanda'&&e.atk)drawPandaFx(e,e.atk,on);
     if(e.type==='goldeneagle'&&e.ph===1&&on){c.globalAlpha=.3;box(0,L[e.mlane]-16,W,14,'#ffd84a');c.globalAlpha=1}
     if((e.type==='warthog'&&e.ph===1||e.type==='ironram'&&e.atk&&e.atk.id==='a3'&&e.atk.ph==='warn')&&on){c.globalAlpha=.3;box(0,L[e.type==='ironram'?e.atk.lane:e.lane]-16,W,14,C.hp);c.globalAlpha=1}
     if(e.type==='firebird'&&e.atk&&e.atk.ph==='mark')drawCalderaFX({kind:'divemark',t},W/2,L[e.atk.lane]),drawCalderaFX({kind:'divemark',t},W/2-120,L[e.atk.lane]),drawCalderaFX({kind:'divemark',t},W/2+120,L[e.atk.lane]);
@@ -3870,7 +3959,6 @@ function drawT5Shot(b){
   else if(b.t5==='cfeather'){box(x,y+2,6,2,'#f4f0e8');box(x+1,y+1,4,1,'#c8c0b8');box(x+5,y+2,2,1,'#26222c')}
   else if(b.t5==='grit')drawBadlandsFX({kind:'grit',t},x+1,y+3);
   else if(b.t5==='pellet')drawBambooFX({kind:'pellet',t},x+1,y+3);
-  else if(b.t5==='javelin')drawBambooFX({kind:'javelin',t},x+12,y+3);
   else if(b.t5==='dart'||b.t5==='pebble'||b.t5==='ring')drawT3FX({kind:b.t5,t},x+2,y+1);
 }
 // ---------- tier 5 boss and effect sprites (Roger's Gemini export, 2026-12-20) ----------
@@ -7473,7 +7561,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&st==='play
 
 newSetup();reset();
 // test hook: the automated tests (tests/game.test.mjs) set __MANDA_TEST__ to drive the game without a screen
-if(globalThis.__MANDA_TEST__)globalThis.__MANDA__={EYE,WAX,waxWalls,GATOR,get slams(){return slams},RED,redParts,redDams,trunkOn,RAC,racLids,BOSS_POOL,feed,get P(){return P},clearStage,MELEE_ANIM,SHOP_DELAY,ROLL_GRACE,OVEN_MUL,LLAMA_SPLASH,LLAMA_R,LLAMA_SLOW,WOLF_MARK,WOLF_RAMP,actFrac,drawButtons,setActive,ACTIVES,FREE_MISS,FALCON_DMG,WOLF_MAX,cdOf,RICO_VY,DUCK_KILLS,LOOP_CD,LOOP_DMG,LOOP_BONUS,LOOP_COL,ducks,devList,devPick,get dev(){return dev},set dev(v){dev=v},NEEDLE_MUL,NEEDLE_DMG,NPOP_T,needlePop,get fx(){return fx},SHOP_ENDLESS,rematchBoss,BIOMES,RED_EVERY,ASC_GROUND,AL,SLUG_PELLETS,SLUG_RANGE,FOX_GAP,TIGER_EVERY,TIGER_CRIT,ORCA_SPLIT,TRASH,CUB_REACH,cubFx,EXTRA_MUL,SCORP_FIRST,melee,SELL_CUT,ALL_BOSSES,endlessBossHp,bossHP,SPIT_V,PUFF_SPINE_CD,INK_BIG,drawShallowsFX,BADGER_HEAL,CITY_PLAINS,stripOneLine,CAT_COCOON,CAT_FLY,COCOON_HIT,CAT_WING,cocoon,BACKDROPS,BACKDROP_VEIL,drawWorld,TOP,CVH,drawFrame,quotaOf,shieldDrop,SHOP_MUL,shopMul,ammoDrop,DROP_CUT,dropMul,RELIC_POW,RELIC_TAX,beginStage,FIRST_DATE,SYNS,BOBA_SPD,vinylStep,VINYL_T,VINYL_CD,stripInfo,HAZ_TXT,shopBuy,sellList,sellPrice,sellOK,sellNav,removeItem,get shop(){return shop},get swap(){return swap},HAMMER_KNOCK,QUEEN_BEE_VX,OCT,get swells(){return swells},WALK_MIN,groundSpd,GROUND_RAMP,get spd(){return spd},chimeStep,chimeNext,CHIME_STEP,CHIME_MAX,METRO_BEAT,METRO_WIN,onBeat,SPRING_HOP,get dams(){return dams},DAM_HP,DAM_FOOD,get eb(){return eb},BEAN_BOX,get bul(){return bul},shot,keys,endlessTier,endlessSp,say,SPR,SPR_ALIAS,iconOf,sprite,drawGirl,collIcon,drawSlotTok,get c(){return c},SFX_BASE,MUS_BASE,get mines(){return mines},get overTab(){return overTab},get overSel(){return overSel},OV_LIST_Y,OV_ROWH,hurt,overTap,OV_NEXT,OV_X,OV_W,OV_TAB_Y,get nameTap(){return nameTap},get nameOpen(){return nameOpen},get menu(){return menu},MENU_ROWS,get OPT(){return OPT},get holdFire(){return holdFire},layout,get G(){return G},get st(){return st},set st(v){st=v},get en(){return en},get chest(){return chest},get slot(){return slot},get shop(){return shop},get setup(){return setup},
+if(globalThis.__MANDA_TEST__)globalThis.__MANDA__={PANDA,pandaRoom,EYE,WAX,waxWalls,GATOR,get slams(){return slams},RED,redParts,redDams,trunkOn,RAC,racLids,BOSS_POOL,feed,get P(){return P},clearStage,MELEE_ANIM,SHOP_DELAY,ROLL_GRACE,OVEN_MUL,LLAMA_SPLASH,LLAMA_R,LLAMA_SLOW,WOLF_MARK,WOLF_RAMP,actFrac,drawButtons,setActive,ACTIVES,FREE_MISS,FALCON_DMG,WOLF_MAX,cdOf,RICO_VY,DUCK_KILLS,LOOP_CD,LOOP_DMG,LOOP_BONUS,LOOP_COL,ducks,devList,devPick,get dev(){return dev},set dev(v){dev=v},NEEDLE_MUL,NEEDLE_DMG,NPOP_T,needlePop,get fx(){return fx},SHOP_ENDLESS,rematchBoss,BIOMES,RED_EVERY,ASC_GROUND,AL,SLUG_PELLETS,SLUG_RANGE,FOX_GAP,TIGER_EVERY,TIGER_CRIT,ORCA_SPLIT,TRASH,CUB_REACH,cubFx,EXTRA_MUL,SCORP_FIRST,melee,SELL_CUT,ALL_BOSSES,endlessBossHp,bossHP,SPIT_V,PUFF_SPINE_CD,INK_BIG,drawShallowsFX,BADGER_HEAL,CITY_PLAINS,stripOneLine,CAT_COCOON,CAT_FLY,COCOON_HIT,CAT_WING,cocoon,BACKDROPS,BACKDROP_VEIL,drawWorld,TOP,CVH,drawFrame,quotaOf,shieldDrop,SHOP_MUL,shopMul,ammoDrop,DROP_CUT,dropMul,RELIC_POW,RELIC_TAX,beginStage,FIRST_DATE,SYNS,BOBA_SPD,vinylStep,VINYL_T,VINYL_CD,stripInfo,HAZ_TXT,shopBuy,sellList,sellPrice,sellOK,sellNav,removeItem,get shop(){return shop},get swap(){return swap},HAMMER_KNOCK,QUEEN_BEE_VX,OCT,get swells(){return swells},WALK_MIN,groundSpd,GROUND_RAMP,get spd(){return spd},chimeStep,chimeNext,CHIME_STEP,CHIME_MAX,METRO_BEAT,METRO_WIN,onBeat,SPRING_HOP,get dams(){return dams},DAM_HP,DAM_FOOD,get eb(){return eb},BEAN_BOX,get bul(){return bul},shot,keys,endlessTier,endlessSp,say,SPR,SPR_ALIAS,iconOf,sprite,drawGirl,collIcon,drawSlotTok,get c(){return c},SFX_BASE,MUS_BASE,get mines(){return mines},get overTab(){return overTab},get overSel(){return overSel},OV_LIST_Y,OV_ROWH,hurt,overTap,OV_NEXT,OV_X,OV_W,OV_TAB_Y,get nameTap(){return nameTap},get nameOpen(){return nameOpen},get menu(){return menu},MENU_ROWS,get OPT(){return OPT},get holdFire(){return holdFire},layout,get G(){return G},get st(){return st},set st(v){st=v},get en(){return en},get chest(){return chest},get slot(){return slot},get shop(){return shop},get setup(){return setup},
   MUS,SONG_IDS,WEAPONS,ITEMS,ACTIVES,addItem,addWeapon,applyRes,befriend,spawnBoss,bossNext,get mroom(){return mroom},MUS_TABS,saveRun,loadRun,continueRun,setRaw:v=>localStorage.setItem('fl-run',v),get bul(){return bul},get pk(){return pk},get lbv(){return lbv},LB,lbRuns,localRuns,setName,get NAME(){return NAME},boardOf,openBoard,LB_CATS,ASC,AL,unlockAsc,ascOpen,rollItem,tapMenu,SHOP,setChest:c=>{chest=c},TIERS,RAR_POW,rollTier,rollWeapon,openShop,get cn(){return cn},get scents(){return scents},get lionW(){return lionW},get night(){return night},get coll(){return COLL},BOSS_ORDER,get dropped(){return dropped},hurt,equip,takePickup,finite,mk,feed,bearRage,BEAR_SPD,get snacks(){return snacks},CLOV,clovCard,openChest,chamTarget,finite,crownPals,shieldMax,ammoMax,clipEmpty,serpentBonus,dmgMul,goEndless,endBtns,get endSel(){return endSel},get SHIELD_MAX(){return shieldMax()},HEART_ROW,bossChest,get chestS(){return chest},beginStage,priceOf,devStage,neckOf,neckLane,NECK_MAX,spawn,FOES,BIOMES,octoUpd,polarUpd,BEAR,get pwaves(){return pwaves},get floes(){return floes},get bearRush(){return bearRush},get whiteout(){return whiteout},get inks(){return inks},get swells(){return swells},get surge(){return surge},get jetWarn(){return jetWarn},groundSpd,tierOf,foeSpdMul,foeHpAdd,spawnGap,hbox,HIT_H,straightShot,biomeOf,bioTier,rollBiomes,BIOME_BOSSES,devBiome,TH,lob,get lobs(){return lobs},get rwaves(){return rwaves},get caveIn(){return caveIn},get dev(){return dev},shopMul,setChestRaw:c=>{chest=c},get slotS(){return slot},migClassic,setLS:(k,v)=>localStorage.setItem(k,v),copyTarget,get bfx(){return bfx},T4,RAM,T2,PANDA,T3,WOLF,CEN,get moon(){return moon},bioTier,get squall(){return squall},get twister(){return twister},get abyss(){return abyss},updTier5,pushLane,abyssLights,T5,PHX,LEV,CHI,setBfx:v=>{bfx=v}};
 document.fonts?.load('8px "Press Start 2P"');
 const hot=window.claude?.hot;

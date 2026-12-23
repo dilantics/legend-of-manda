@@ -463,6 +463,18 @@ test('Beaver dams: food breaks a dam before it can reach anything behind it, and
   assert.ok(s.until(() => b.fixing.ph === 'fix')); s.tick(170); assert.ok(d.hidden, 'the repair takes 3 s'); assert.ok(s.until(() => !d.hidden)); assert.equal(d.hp, d.max, 'as good as new');
 });
 
+test('Beaver dams: about 1 in 3 broken dams drops a brown ammo box on its platform, and broken machines never do', () => {
+  const s = beaver(), { T } = s, dam = T.redDams(s.b)[0];
+  let boxes = 0;
+  for (let i = 0; i < 600; i++) {
+    T.pk.length = 0; dam.hidden = 0; dam.hp = 1; s.breakIt(dam); assert.ok(dam.hidden);
+    assert.ok(T.pk.length <= 1);
+    if (T.pk.length) { boxes++; assert.equal(T.pk[0].kind, 'brown'); assert.equal(T.pk[0].lane, dam.lane); assert.ok(Math.abs(T.pk[0].x - dam.x) < 1) }
+  }
+  assert.ok(boxes > 150 && boxes < 250, `${boxes} boxes from 600 dams`);
+  build(s, 'a3'); T.pk.length = 0;
+  const m = T.redParts(s.b).find(e => e.type !== 'logdam'); assert.ok(m); s.breakIt(m); assert.ok(m.dead); assert.equal(T.pk.length, 0);
+});
 test('Beaver repairs: enough food while he rebuilds knocks him off the job and dazes him; the dam stays broken', () => {
   const s = beaver(), { T, b } = s, d = T.redDams(b)[2]; b.gap = 99; s.breakIt(d);
   assert.ok(s.until(() => b.fixing && b.fixing.ph === 'fix')); T.feed(b, b.max * .06, { k: 'misc' }); s.tick(2);
@@ -3460,17 +3472,75 @@ test('bamboo grove animals: rat tunnels, pangolin curls after 2 food, muntjac ho
   for (let i = 0; i < 40; i++) { put(3, Math.round(sd.x) - 4); step(1) } assert.ok(T.P.hp < T.P.max, 'staying under it gets her pecked');
 });
 
-test('giant panda: Bamboo Grove boss runs belly roll, paw sweep, javelin and snack break (heals unless fed, then sleepy)', () => {
-  const { T, step } = startRun();
-  T.st = 'play'; T.G.quota = 1e9; T.G.stage = 10; T.G.lap = 2; T.G.phase = 'fight'; T.en.length = 0; T.G.bio[6] = 'BAMBOO GROVE';
-  T.spawnBoss(); const b = T.en.find(e => e.d.boss); assert.equal(b.type, 'giantpanda');
-  const keep = () => { T.P.hp = T.P.max; T.P.inv = 99 };
-  for (let i = 0; i < 200; i++) { keep(); step(1) }
-  const run = (id, f) => { b.gap = 99; b.atk = { id, t: 0 }; let seen = false; for (let i = 0; i < 600 && b.atk; i++) { keep(); step(1); if (f()) seen = true } assert.ok(!b.atk, id + ' finished'); return seen };
-  assert.ok(run('a1', () => b.tuck && b.x < 100), 'belly roll crosses the platform');
-  assert.ok(run('a2', () => T.bfx.some(f => f.k === 'sweep')), 'paw sweep wave');
-  assert.ok(run('a3', () => T.eb.some(s => s.t5 === 'javelin')), 'javelin thrown');
-  b.hp = b.max * .5; const h0 = b.hp; run('r1', () => { T.bul.length = 0; return false }); assert.ok(b.hp > h0, 'unfed snack break heals'); assert.ok(b.daze > 0, 'sleepy afterwards');
+const panda = atk => { // the panda at home, starting one attack, with Manda holding fire
+  const s = beaver(), { T } = s; T.en.length = 0; T.G.bio[6] = 'BAMBOO GROVE'; T.spawnBoss(); const b = T.en.find(e => e.d.boss); assert.equal(b.type, 'giantpanda');
+  b.x = b.home; b.gap = 99; b.atk = { id: atk, t: 0 }; T.P.shield = 0; return { ...s, b };
+};
+const walkTo = (T, cx) => { const d = cx - (T.P.x + 4), v = 110 / 60; T.P.x = Math.max(4, Math.min(320, T.P.x + Math.sign(d) * Math.min(Math.abs(d), v))) };
+
+test('Oops: the panda dangles, slips, and crashes through every platform 3 times; walking off his column always works, standing still never does', () => {
+  for (const lane of [0, 2, 4]) for (const dodge of [true, false]) for (const x of [4, 150, 310]) {
+    const s = panda('a1'), { T, b } = s; s.at(lane, x); let falls = 0, hits = 0, ph = '', wait = 0;
+    for (let i = 0; i < 1500 && b.atk && b.atk.id === 'a1' && b.atk.ph !== 'home'; i++) {
+      const a = b.atk; if (a.ph !== ph) { ph = a.ph; if (ph === 'slip') { falls++; wait = 0; assert.ok(Math.abs(b.x + 20 - (T.P.x + 4)) < 75, 'he lets go near her') } }
+      wait += 1 / 60; if (ph === 'slip') b.x0 = b.x;
+      if (dodge && ph === 'slip' && wait > .2) { const m = T.P.x + 4, c = b.x + 20, side = m < c ? (c - 20 < 8 ? 1 : -1) : (c + 20 > 324 ? -1 : 1); walkTo(T, c + side * 20) }
+      T.P.inv = 0; T.P.fire = 9; T.P.hp = T.P.max; const h = T.P.hp; s.step(1); if (T.P.hp < h) hits++;
+      if (!dodge && a.ph === 'slip') T.P.x = Math.max(4, Math.min(320, b.x + 16));
+      if (a.ph === 'fall') assert.ok(Math.abs(b.x - b.x0) < 1e-6, 'straight down');
+    }
+    assert.equal(falls, 3); if (dodge) assert.equal(hits, 0, `lane ${lane} x ${x}`); else assert.ok(hits >= 3, `${hits}`);
+    assert.ok(b.daze > 0 && b.lane === 4, 'dizzy at the bottom'); assert.ok(s.until(() => !b.atk, 600)); assert.equal(b.x, b.home); assert.equal(b.lane, 4);
+  }
+});
+
+test('Sneeze: two sneezes over 3 platforms that you can always leave in time, sometimes with a false alarm first; a hit blows you left', () => {
+  let fakes = 0, runs = 0;
+  for (let n = 0; n < 12; n++) for (const lane of [0, 1, 2, 3, 4]) {
+    const s = panda('a2'), { T, b, key } = s, dodge = n % 2 === 0; s.at(lane, 200); let blasts = 0, hits = 0, ph = '', wait = 0, x0 = 0; runs++;
+    for (let i = 0; i < 1500 && b.atk && b.atk.ph !== 'home'; i++) {
+      const a = b.atk; if (a.ph !== ph) { ph = a.ph; wait = 0; if (ph === 'blast') { blasts++; x0 = T.P.x } if (ph === 'fizz') fakes++; if (ph === 'flash') { assert.ok(a.lanes.includes(T.P.lane)); assert.ok(a.lanes.length <= 3) } }
+      wait += 1 / 60; if (dodge && ph === 'flash' && wait > .2 && a.lanes.includes(T.P.lane) && T.P.jt >= 1) { const up = a.lanes[0], dn = 4 - a.lanes[a.lanes.length - 1]; key(up > 0 && (dn === 0 || T.P.lane - up < a.lanes[a.lanes.length - 1] - T.P.lane + 1) ? 'w' : 's') }
+      T.P.inv = 0; T.P.fire = 9; T.P.hp = T.P.max; const h = T.P.hp; s.step(1); if (T.P.hp < h) hits++;
+      if (!dodge && ph === 'blast' && b.atk.wx < -20) assert.ok(T.P.x < x0 - 40 || x0 < 60, 'blown left');
+    }
+    assert.equal(blasts, 2); assert.equal(hits, dodge ? 0 : 2); assert.ok(s.until(() => !b.atk, 600)); assert.equal(b.x, b.home);
+  }
+  assert.ok(fakes > 5 && fakes < runs * .75, `${fakes} false alarms in ${runs}`);
+});
+
+test('Downhill Tumble: two trips from top to bottom, crossing every platform the other way and faster each time', () => {
+  const s = panda('a3'), { T, b } = s; s.at(2, 100); const seen = []; let last = '';
+  for (let i = 0; i < 2500 && b.atk && b.atk.ph !== 'home'; i++) { const x = b.x; s.tick(1); const a = b.atk; if (a && a.ph === 'roll' && b.x !== x) { const k = a.k + ':' + b.lane; if (k !== last && Math.abs(b.x - x) > 1) { last = k; seen.push([a.k, b.lane, Math.sign(b.x - x), Math.abs(b.x - x)]) } } }
+  assert.deepEqual(seen.map(r => r[0] * 5 + r[1]), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+  for (let i = 1; i < 10; i++) if (i !== 5) { assert.equal(seen[i][2], -seen[i - 1][2], 'turns round'); assert.ok(seen[i][3] > seen[i - 1][3], 'faster') }
+  assert.ok(seen[5][2] === 1 && seen[0][2] === -1, 'the second trip starts from the other side');
+  for (const dodge of [true, false]) { // slip up behind him once he has passed overhead
+    const d = panda('a3'), T2 = d.T; d.at(2, 160); let hits = 0;
+    for (let i = 0; i < 2500 && d.b.atk && d.b.atk.ph !== 'home'; i++) { const e = d.b, a = e.atk;
+      if (dodge && a.ph === 'roll' && T2.P.jt >= 1 && e.lane === T2.P.lane - 1) { const r = (a.k + e.lane) % 2 === 1; if (r ? e.x > T2.P.x + 14 : e.x + e.w < T2.P.x - 6) d.key('w') }
+      if (dodge && a.ph === 'up' && T2.P.lane < 2 && T2.P.jt >= 1) d.key('s');
+      T2.P.inv = 0; T2.P.fire = 9; T2.P.hp = T2.P.max; const h = T2.P.hp; d.step(1); if (T2.P.hp < h) hits++ }
+    if (dodge) assert.equal(hits, 0); else assert.ok(hits >= 2);
+  }
+});
+
+test('Bamboo Drop: 7 rounds of stalks wall off your space on every platform, there is always room to step aside, then he ends up dazed', () => {
+  for (let n = 0; n < 24; n++) {
+    const s = panda('r1'), { T, b } = s, dodge = n < 18; s.at(n % 4, [4, 60, 150, 240, 310, 100][n % 6]); let hits = 0, most = 0; // (never on his own platform next to him)
+    for (let i = 0; i < 1500 && b.atk; i++) {
+      const bam = b.bam || [], m = T.P.x + 4, near = bam.find(o => !o.up && Math.abs(o.x - m) < 11);
+      if (dodge && near && near.warn - near.t > .2) { // walk to the nearest side that has room
+        const [l, r] = T.pandaRoom(b, near), L1 = near.x - 11, R1 = near.x + 11, okL = L1 >= l, okR = R1 <= r; assert.ok(okL || okR, 'a way out');
+        walkTo(T, okL && (!okR || m - L1 < R1 - m) ? L1 : R1) }
+      T.P.inv = 0; T.P.fire = 9; T.P.hp = T.P.max; const h = T.P.hp; s.step(1); if (T.P.hp < h) hits++;
+      if (b.atk && b.atk.ph !== 'flat') { const up = bam.filter(o => o.up); most = Math.max(most, up.length); for (const o of up) assert.ok((T.P.x + 4 - o.x) * o.side >= 7.9, 'walls hold') }
+    }
+    assert.ok(most >= 4, `${most} stalks`); if (dodge) assert.equal(hits, 0, `run ${n}`); else assert.ok(hits >= 4, `standing still: ${hits} hits, run ${n}`);
+    assert.ok(b.daze > 2.5 && !b.bam, 'dazed, and the stalks are gone');
+  }
+  const s = panda('r1'), { T, b } = s; s.at(2, 100); s.until(() => b.bam && b.bam.some(o => o.up)); const o = b.bam.find(o => o.up); s.key(o.side > 0 ? 'a' : 'd'); s.tick(16); assert.ok(b.bam.includes(o));
+  assert.ok((T.P.x + 4 - o.x) * o.side >= 7.9, 'she cannot walk through a stalk');
 });
 
 // ---------- tier 3: Night Taiga + Crystal Caverns ----------
