@@ -2703,7 +2703,7 @@ test('citadel and trench: gusts and albatross shots push Manda a platform, goat 
   T.st = 'play'; T.G.quota = 1e9; T.G.phase = 'fight'; T.G.bio[21] = 'SKYWARD CITADEL'; T.G.stage = 22;
   const put = l => { T.P.lane = T.P.from = T.P.to = l; T.P.y = LANES[l]; T.P.x = 80 };
   put(2); T.en.length = 0; T.setBfx([{ k: 'gust', dir: 1, t: 0, warn: .5 }]); step(40); for (let i = 0; i < 30; i++) step(1); assert.equal(T.P.lane, 3, 'gust pushed her down');
-  put(2); T.P.inv = 99; T.eb.length = 0; T.eb.push({ by: null, x: T.P.x + 2, y: T.P.y - 9, vx: 0, t5: 'gustshot', gust: 1, w: 10 }); step(2); for (let i = 0; i < 30; i++) step(1); assert.equal(T.P.lane, 3, 'albatross gust pushed her');
+  put(2); T.P.inv = 99; T.eb.length = 0; T.eb.push({ by: null, x: T.P.x + 2, y: T.P.y - 9, vx: 0, t5: 'gustshot', gust: 1, w: 10 }); step(2); for (let i = 0; i < 30; i++) step(1); assert.ok([1, 3].includes(T.P.lane), 'albatross gust pushed her a platform up or down (random)');
   put(1); T.P.inv = 0; T.P.hp = T.P.max; T.en.length = 0; T.mk('mountaingoat', 1, 140); const g = T.en[0]; g.hp = g.max = 99;
   for (let i = 0; i < 120 && !g.knocked; i++) { put(1); step(1) } for (let i = 0; i < 30; i++) step(1);
   assert.ok(g.knocked && T.P.lane === 2, 'headbutted down a platform');
@@ -3508,4 +3508,65 @@ test('skyward citadel: gusts hurt and throw you; alpine swifts swoop over 3 plat
   const fl = T.eb.filter(b => b.t5 === 'cfeather'); assert.equal(fl.length, 3, 'three feathers');
   assert.deepEqual(fl.map(b => b.y).sort((a, b) => a - b), [LANES[1] - 12, LANES[2] - 12, LANES[3] - 12]);
   assert.ok(T.FOES.condor.ranged && T.BIOMES.find(b => b.name === 'SKYWARD CITADEL').rangedCap === 3);
+});
+
+// ---------- 12 generalist animals (Dec 2026) ----------
+const NEW_GUNS = { spitllama: 1, redsquirrel: 1, otter: 1, hedgehog: 1, wolf: 2, fox: 2, toucan: 2, raccoon: 2, falcon: 3, orca: 3, tiger: 3, dolphin: 3 };
+// fires one animal at a row of tough grubs on Manda's platform and returns them (and every shot it made)
+function gunRange(id, frames, xs = [120, 150, 180]) {
+  const { T, step } = startRun();
+  T.addWeapon(id, 'shop'); T.st = 'play'; T.equip(id);
+  T.G.quota = 1e9; T.G.phase = 'fight'; T.en.length = 0; T.P.inv = 99;
+  const ln = T.P.lane, made = [];
+  for (const x of xs) { T.mk('grub', ln, x); const e = T.en[T.en.length - 1]; e.sp = 0; e.hp = e.max = 500 }
+  const grubs = T.en.slice(); T.bul.length = 0; T.P.fire = 0;
+  for (let i = 0; i < frames; i++) { grubs.forEach((e, j) => { e.x = xs[j] }); for (const b of T.bul) if (!made.includes(b)) made.push(b); step(1) }
+  return { T, grubs, made };
+}
+
+test('the 12 new animals are in the game at their rarities, with sprites and short tooltips', () => {
+  const { T } = startRun();
+  for (const [id, rar] of Object.entries(NEW_GUNS)) {
+    const w = T.WEAPONS.find(x => x.id === id); assert.ok(w, id + ' exists');
+    assert.equal(w.rar, rar, id + ' rarity'); assert.equal(w.grp, 'ranged', id + ' is a gun');
+    assert.ok(w.desc.length <= 32, id + ' tooltip');
+    assert.equal(T.SPR[id].r.length, 10); assert.equal(T.SPR[id + '_icon'].r.length, 16);
+    assert.ok(T.finite(id), id + ' uses ammo');
+  }
+});
+
+test('new guns: llama, squirrel, hedgehog and falcon feed the first animal; otter and hedgehog pierce 1; dolphin pierces all', () => {
+  for (const id of ['spitllama', 'redsquirrel', 'falcon']) {
+    const { grubs } = gunRange(id, 60);
+    assert.ok(grubs[0].hp < 500 && grubs[1].hp === 500, id + ' hits only the first');
+  }
+  for (const id of ['otter', 'hedgehog']) {
+    const { grubs } = gunRange(id, 60);
+    assert.ok(grubs[0].hp < 500 && grubs[1].hp < 500 && grubs[2].hp === 500, id + ' hits two');
+  }
+  const { grubs } = gunRange('dolphin', 60);
+  assert.ok(grubs.every(e => e.hp < 500), 'dolphin sonar hits all three');
+  // squirrel is the rapid one: far more shots than the llama in the same second
+  assert.ok(gunRange('redsquirrel', 60).made.length >= 2 * gunRange('spitllama', 60).made.length);
+});
+
+test('new guns: wolf fires 3 in a row, fox double-taps with a harder 2nd shot, tiger crits every 4th', () => {
+  const wolf = gunRange('wolf', 20).made; assert.equal(wolf.length, 3);
+  const fox = gunRange('fox', 15).made; assert.equal(fox.length, 2); assert.ok(fox[1].dmg > 2 * fox[0].dmg);
+  const { T, made } = gunRange('tiger', 60 * 1.3);
+  assert.ok(made.length >= 4);
+  const big = made.filter(b => b.dmg > made[0].dmg * 2); assert.ok(big.length >= 1, 'a crit');
+  assert.equal(made.indexOf(big[0]) % T.TIGER_EVERY, T.TIGER_EVERY - 1, 'the 4th shot crits');
+});
+
+test('new guns: toucan fruit is slow and heavy, raccoon throws all three kinds of trash, orca torpedo splits on hit', () => {
+  const tou = gunRange('toucan', 5).made[0], ll = gunRange('spitllama', 5).made[0];
+  assert.ok(tou.vx < ll.vx && tou.dmg > 2 * ll.dmg);
+  const rac = gunRange('raccoon', 60 * 8, [300]).made.filter(b => b.trash);
+  assert.equal(new Set(rac.map(b => b.col)).size, 3, 'can, core and cap all show up');
+  const { T, grubs, made } = gunRange('orca', 60, [150]);
+  assert.ok(grubs[0].hp < 500);
+  const kids = made.filter(b => b.seed); assert.ok(kids.length >= 2, 'two split shots');
+  assert.ok(kids.some(b => b.vy < 0) && kids.some(b => b.vy > 0), 'one up, one down');
+  assert.ok(Math.abs(kids[0].dmg - made[0].dmg * T.ORCA_SPLIT) < 1e-9);
 });
