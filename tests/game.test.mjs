@@ -3571,7 +3571,7 @@ test('blue rework: otter stone ricochets onto the next platform toward an animal
 test('hedgehog needles stick and only pop, all at once, when you swap away or run out of ammo', () => {
   const r = gunRange('hedgehog', 60 * 2, [150]); const { T, grubs, made } = r; const e = grubs[0];
   assert.ok(made.length >= 10, 'fast stream');
-  assert.ok(made.every(b => b.home && b.homeV < 180), 'light homing');
+  assert.ok(made.every(b => !b.home && b.dmg > 0), 'no homing (Roger 2026-12-23)');
   const hits = made.filter(b => b.hit.size).length;
   assert.ok(e.needles >= 5 && e.needles === hits, 'every needle is still stuck (no pops yet)');
   const before = e.hp, stored = e.needleF;
@@ -3647,4 +3647,15 @@ test('appetite 10 final boss: classic mode keeps the first-boss rematch', () => 
   T.G.fought = ['lion']; T.G.classic = 1; assert.equal(T.rematchBoss(), 'lion');
   T.G.classic = 0; T.G.bio[21] = 'ABYSSAL TRENCH';
   for (let i = 0; i < 20; i++) assert.ok(['firebird', 'chimera'].includes(T.rematchBoss()));
+});
+
+test('hedgehog: holding fire pops the needles with a small burst animation', () => {
+  const r = gunRange('hedgehog', 60, [150]); const { T, grubs } = r; const e = grubs[0];
+  assert.ok(e.needles > 0);
+  const stored = e.needleF, hp0 = e.hp; T.fx.length = 0;
+  T.keys.hold = 1; r.step(1);
+  assert.equal(e.needles, 0, 'popped'); assert.ok(hp0 - e.hp >= stored - 1e-6, 'paid out');
+  assert.ok(T.fx.some(f => f.k === 'npop'), 'pop animation');
+  r.step(Math.ceil(T.NPOP_T * 60) + 2); assert.ok(!T.fx.some(f => f.k === 'npop'), 'animation ends');
+  T.keys.hold = 0;
 });
