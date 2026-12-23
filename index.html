@@ -909,7 +909,7 @@ function drawJelly(){
 // straight ahead, the attack runs as always, and everything is turned back: foes, new shots, swings and sparks.
 let aiming=0,aimA=0;
 const freeAim=()=>en.some(e=>e.d.aim&&!e.fed);
-function aimHead(x=P.x+4,y=P.y-9){let t=null,bd=1e9;for(const e of en)if(e.d.aim&&solid(e)){const d=Math.hypot(e.x+e.w/2-x,e.y-e.h/2-y);if(d<bd){bd=d;t=e}}return t}
+function aimHead(x=P.x+4,y=P.y-9,not){let t=null,bd=1e9;for(const e of en)if(e.d.aim&&solid(e)&&!(not&&not.has(e))){const d=Math.hypot(e.x+e.w/2-x,e.y-e.h/2-y);if(d<bd){bd=d;t=e}}return t}
 const AIM_RAY=['goldeagle','deserteagle','eel','anglerfish'],AIM_OWN=['octopus']; // rays are stopped by his body; the octopus already reaches anywhere
 function aimed(f,id){
   const t=aiming||!freeAim()||AIM_OWN.includes(id)?null:aimHead();if(!t)return f();
@@ -921,7 +921,10 @@ function aimed(f,id){
   for(const b of bul.slice(nb)){
     if(b.k==='lob'){const l=laneAt(t.y+(t.vy||0)*b.T);b.tg=t;b.lane=l;b.tx=clamp(tx+(t.vx||0)*b.T,6,W-6);continue} // eggs and dung land where the head will be
     if(b.bounce)b.vy=0; // no platforms to bounce between: it flies straight at him
-    turn(b);b.fa=1;b.bounce=null;b.rico=0;b.wo=0}
+    turn(b);b.fa=1;b.bounce=null;b.rico=0;b.wo=0;
+    // animals that sweep a whole lane (Pipaw, penguin, snail, dolphin, pigeon, barrel) have no lane here, so they run after the head instead until they
+    // have hit it once (Roger 2026-12-23); the falcon stays a sniper
+    if(b.pierce>=99&&!b.snipe&&b.life>.5){b.chase=1;b.got=new Set()}}
   for(const o of pt.slice(np))turn(o);
   const spin={a:A,x:ox,y:oy};for(const m of P.mfx)if(!nm.has(m))m.spin=spin;for(const m of tracers)if(!nt.has(m))m.spin=spin;
   for(const m of fx)if(!nf.has(m)){m.spin=spin;if(m.k==='ring'&&m.hit)for(const e of en)if(e.d.aim&&solid(e)&&!m.hit.has(e)){m.hit.add(e);feed(e,m.dmg,{k:'shot'})}}
@@ -931,7 +934,8 @@ function aimed(f,id){
 function spun(o,f){if(!o.spin)return f();c.save();c.translate(o.spin.x,o.spin.y);c.rotate(o.spin.a);c.translate(-o.spin.x,-o.spin.y);f();c.restore()}
 // a free-aim shot flies straight at any angle until it leaves the screen
 function aimShot(b,dt){
-  if(b.home){const t=aimHead(b.x,b.y);if(t){const v=Math.hypot(b.vx,b.vy),a=Math.atan2(b.vy,b.vx),dx=t.x+t.w/2-b.x,dy=t.y-t.h/2-b.y,D=Math.hypot(dx,dy)||1,o=fanOff(b,D),w=Math.atan2(dy+dx/D*o,dx-dy/D*o);let d=w-a;d=Math.atan2(Math.sin(d),Math.cos(d));const n=a+clamp(d,-6*dt,6*dt);b.vx=Math.cos(n)*v;b.vy=Math.sin(n)*v}}
+  if(b.chase)for(const e of b.hit)b.got.add(e);
+  if(b.home||(b.chase&&!b.back)){const t=aimHead(b.x,b.y,b.got);if(t){const v=Math.hypot(b.vx,b.vy),a=Math.atan2(b.vy,b.vx),dx=t.x+t.w/2-b.x,dy=t.y-t.h/2-b.y,D=Math.hypot(dx,dy)||1,o=fanOff(b,D),w=Math.atan2(dy+dx/D*o,dx-dy/D*o);let d=w-a;d=Math.atan2(Math.sin(d),Math.cos(d));const n=a+clamp(d,-6*dt,6*dt);b.vx=Math.cos(n)*v;b.vy=Math.sin(n)*v}}
   if(b.back){const v=Math.hypot(b.vx,b.vy),dx=P.x+4-b.x,dy=P.y-9-b.y,d=Math.hypot(dx,dy)||1;b.vx=dx/d*v;b.vy=dy/d*v;if(d<8)b.dead=1}
   const v=Math.hypot(b.vx,b.vy)||1;b.x+=b.vx*dt;b.y+=b.vy*dt;b.trav+=v*dt;b.life-=dt;
   if(b.wave){const t=aimHead(b.x,b.y),near=t?clamp((Math.hypot(t.x+t.w/2-b.x,t.y-t.h/2-b.y)-14)/50,.15,1):1,o=Math.sin(b.trav/30+b.wave.ph)*b.wave.a*.5*near;b.x-=b.vy/v*(o-b.wo);b.y+=b.vx/v*(o-b.wo);b.wo=o}
@@ -1072,7 +1076,8 @@ const WEAPONS=[
   {id:'axolotl',name:'AXOLOTL',grp:'odd',rar:2,col:'#ffa8c8',cd:.3,snd:'bloop',desc:'MORE SHOTS WHEN HURT',fire(){const n=1+Math.ceil((P.max-P.hp)/2);for(let i=0;i<n;i++)shot({dmg:.5,vy:(i-(n-1)/2)*60,col:this.col})}},
   {id:'chameleon',name:'CHAMELEON',grp:'odd',rar:3,col:'#6ad86a',dele:()=>chamTarget(),scale:1,desc:'COPIES THE ANIMAL TO ITS LEFT'},
   {id:'mamaduck',name:'MAMA DUCK',grp:'odd',rar:4,col:'#f0e070',cd:.6,snd:'quack',desc:'MELEE FEEDS HATCH DUCKLINGS',fire(){
-    melee({reach:14,h:10,dmg:1,style:'peck',dur:.2,duck:1});ducks().forEach(d=>shot({dmg:.3,x:d.x+5,y:d.y-4,w:3,h:2,col:'#ffe890'}))}},
+    melee({reach:14,h:10,dmg:5,style:'peck',dur:.2,duck:1}); // Roger 2026-12-23: the peck was 1, far below every other melee
+    ducks().forEach(d=>shot({dmg:.3,x:d.x+5,y:d.y-4,w:3,h:2,col:'#ffe890'}))}},
   {id:'phoenix',name:'BABY PHOENIX',grp:'odd',rar:4,col:'#ff8a3a',cd:.3,snd:'fire',desc:'GROWS AS YOU FEED, HITS RESET',fire(){const k=Math.min(PHX_MAX,G.phx||0);shot({dmg:.5+.5*k,dot:.3,col:k?'#ffcf3a':this.col,phx:1})}}
 ];
 const WD={};WEAPONS.forEach(w=>WD[w.id]=w);
@@ -3569,8 +3574,8 @@ const WOLF={lungeV:330,backV:200,rage:.75, // below half food his warnings are 2
   moonWarn:1.2,moonT:6,moonTip:1.5,beam:[48,24],beamV:[45,72],cold:.35, // Blood Moon: half the width of the beam, from start to end
   packGap:.75,packWarn:.6,packV:480}; // and a wolf runs down a random platform every .75 s (Roger 2026-12-23)
 const CEN={start:4,max:26,gap:10,v:76,vSeg:1.1,vMax:100,turn:.28,daze:2,biteCd:5, // body pieces, their spacing, speed (Manda walks 110), seconds between his turns
-  cryGap:.8,cryMax:8,cryT:2.5,cryMul:1.55,cryAmmo:.2,cryGrow:2,cryHeal:.05,cryFirst:6,cryGiveUp:6,cryLate:[2,5],cryFar:110, // he hunts crystals before her until he has eaten 6, and each heals him 5% of the bar he had before bosses were raised, 16 food (Roger 2026-12-23): 5% of the new one outran a normal gun
-  // crystals: one every .8 s, up to 8 at once; after his first 6 one every 2 s, up to 5, away from his jaws, or the healing would outrun her feeding; Manda is 55% faster for 2.5 s and her held animal gets 20% ammo; he grows 2 pieces
+  cryGap:.8,cryMax:8,cryT:2.5,cryMul:1.25,cryAmmo:.15,cryGrow:2,cryHeal:.05,cryFirst:6,cryGiveUp:6,cryLate:[2,5],cryFar:110, // he hunts crystals before her until he has eaten 6, and each heals him 5% of the bar he had before bosses were raised, 16 food (Roger 2026-12-23): 5% of the new one outran a normal gun
+  // crystals: one every .8 s, up to 8 at once; after his first 6 one every 2 s, up to 5, away from his jaws, or the healing would outrun her feeding; Manda is 25% faster for 2.5 s and her held animal gets 15% ammo (it was 55% and 20%; at 10% a test bot with an ammo animal never won, Roger 2026-12-23); he grows 2 pieces
   crack:[.55,.48,.42],popR:20,diveV:260, // Burrow
   shedWarn:.6,trailT:5,trailV:1.25,trailMax:106,shatter:1.4,trailCry:3,skinGap:34, // Skin Trail
   runWarn:.55,runV:260,dash:[.55,.48,.42],dashV:330, // Wrap Around
@@ -5633,7 +5638,7 @@ function updShots(dt){
       if(ok&&has('seeds')&&!b.seed&&!b.special)for(const vy of[-90,0,90])bul.push({x:b.x+4,y:b.y,vx:240,vy,dmg:b.dmg*.4,col:b.col,w:2,h:2,pierce:0,life:.5,trav:0,hit:new Set([e]),k:'shot',seed:1,special:1});
       if(ok&&b.snipe){if(!e.fed){b.dead=1;break}const got=hp0-e.hp;b.dmg*=got>0?Math.max(0,1-Math.max(0,hp0)/got):0;if(b.dmg<=.01){b.dead=1;break}} // falcon: only carries on through a finished animal, minus what that one needed (Roger 2026-12-23)
       if(b.row!=null)continue; // pipaw runs on past shells and walls too
-      if(!ok||--b.pierce<0){b.dead=1;break}
+      if((!ok&&e.type!=='minipede')||--b.pierce<0){b.dead=1;break} // the small centipedes are parts, but no wall: piercing shots go on through them
     }
   }
 }
@@ -7481,7 +7486,8 @@ function drawWorld(){
   for(const e of en)if(e.red&&!e.fed&&!e.dead){c.globalAlpha=.38;box(R(e.x)-1,R(e.y-e.h)-1,e.w+2,e.h+2,'#ff2a2a');c.globalAlpha=1} // appetite 9+: red animals glow red
   for(const a of allies){const y=L[a.lane];box(R(a.x),y-7,8,7,a.col);heart(R(a.x)+2,y-14,C.love)}
   for(const b of bul){
-    if(b.dog){const x=R(b.x),y=R(b.y),g=Math.floor(blink*14)%2,k='#2a2a34';c.globalAlpha=.5;box(x-10,y+1,6,1,'#fff');box(x-14,y+4,8,1,'#fff');c.globalAlpha=1;box(x,y,9,1,'#8a8aa4');box(x+8,y-2,4,1,'#8a8aa4');box(x+9,y-3,1,1,'#8a8aa4');box(x,y+1,9,3,k);box(x+8,y-1,4,4,k);box(x+11,y+1,2,1,k);box(x+9,y-2,1,2,k);box(x-2,y,3,1,k);box(x+g,y+4,2,3-g,k);box(x+6-g,y+4,2,2+g,k);box(x+10,y,1,1,'#fff');box(x+12,y+2,1,1,'#ff7fa8');continue}
+    if(b.dog){const x=R(b.x),y=R(b.y),g=Math.floor(blink*14)%2,k='#2a2a34',back=b.vx<0;if(back){c.save();c.translate(x*2+11,0);c.scale(-1,1)} // running left
+      c.globalAlpha=.5;box(x-10,y+1,6,1,'#fff');box(x-14,y+4,8,1,'#fff');c.globalAlpha=1;box(x,y,9,1,'#8a8aa4');box(x+8,y-2,4,1,'#8a8aa4');box(x+9,y-3,1,1,'#8a8aa4');box(x,y+1,9,3,k);box(x+8,y-1,4,4,k);box(x+11,y+1,2,1,k);box(x+9,y-2,1,2,k);box(x-2,y,3,1,k);box(x+g,y+4,2,3-g,k);box(x+6-g,y+4,2,2+g,k);box(x+10,y,1,1,'#fff');box(x+12,y+2,1,1,'#ff7fa8');if(back)c.restore();continue}
     if(b.barrel){const x=R(b.x),y=R(b.y),k=Math.floor(b.trav/5)%3;box(x,y,7,7,b.col);box(x,y+1,7,1,'#5a3418');box(x,y+5,7,1,'#5a3418');box(x+1+k*2,y+2,1,3,'#c8864a');continue} // rolling barrel
     if(b.noodle){for(let k=0;k<4;k++)box(R(b.x)+k*2,R(b.y)+Math.round(Math.sin(b.trav*.25+k*1.4)),2,1,k%2?'#ffe98a':b.col);continue} // a wiggly yellow noodle
     if(b.ring){const x=R(b.x),y=R(b.y);box(x+1,y,2,1,b.col);box(x+1,y+3,2,1,b.col);box(x,y+1,1,2,b.col);box(x+3,y+1,1,2,b.col);continue} // a little cereal ring

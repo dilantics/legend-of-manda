@@ -3774,11 +3774,11 @@ test('giant centipede is Snake: he chases on every platform, slower than she wal
 
 test('crystals: plenty of them; she gets a burst of speed, he gains one body piece, and he never gets faster than her', () => {
   const s = pede(300, 0), { T, b } = s; b.cryT = 0; b.daze = 0; s.at(4, 20); let most = 0; for (let i = 0; i < 60 * 7; i++) { T.P.inv = 9; T.P.fire = 9; b.daze = 0; T.cenInit(b, 300, 0, -1, 4); b.x = 291; s.step(1); most = Math.max(most, b.cry.length) } assert.ok(most >= 6, 'crystals out: ' + most);
-  const p = pede(300, 0); p.at(4, 100); p.b.cry.push({ x: 104, lane: 4, t: 1 }); p.step(1); assert.equal(p.b.cry.length, 0); assert.ok(p.T.P.cryT > 2); p.key('d'); p.step(2); const v = p.T.P.spd; p.key('d', 1); assert.ok(Math.abs(v - 170.5) < 1, 'speed ' + v); p.tick(170); p.key('d'); p.step(2); assert.ok(Math.abs(p.T.P.spd - 110) < 1); p.key('d', 1);
+  const p = pede(300, 0); p.at(4, 100); p.b.cry.push({ x: 104, lane: 4, t: 1 }); p.step(1); assert.equal(p.b.cry.length, 0); assert.ok(p.T.P.cryT > 2); p.key('d'); p.step(2); const v = p.T.P.spd; p.key('d', 1); assert.ok(Math.abs(v - 137.5) < 1, 'speed ' + v); p.tick(170); p.key('d'); p.step(2); assert.ok(Math.abs(p.T.P.spd - 110) < 1); p.key('d', 1);
   const c = pede(200, 2, -1); c.at(2, 40); c.b.cry.push({ x: 190, lane: 2, t: 1 }); c.tick(15); assert.equal(c.b.n, 6, 'one crystal, two pieces'); assert.ok(c.T.CEN.vMax < 110);
   // each crystal refills a fifth of the animal she is holding, and only that one
   const a = pede(300, 0), A = a.T; A.addWeapon('owl', 'shop'); A.addWeapon('archerfish', 'shop'); A.P.w = 'owl'; const mx = A.P.ammo.owl; A.P.ammo.owl = 0; A.P.ammo.archerfish = 1; a.at(4, 100);
-  a.b.cry.push({ x: 104, lane: 4, t: 1 }); a.step(1); assert.equal(A.P.ammo.owl, Math.ceil(mx * .2)); assert.equal(A.P.ammo.archerfish, 1);
+  a.b.cry.push({ x: 104, lane: 4, t: 1 }); a.step(1); assert.equal(A.P.ammo.owl, Math.ceil(mx * .15)); assert.equal(A.P.ammo.archerfish, 1);
   A.P.ammo.owl = mx; a.b.cry.push({ x: A.P.x + 4, lane: 4, t: 1 }); a.step(1); assert.equal(A.P.ammo.owl, mx, 'never over full');
   assert.ok(A.CEN.miniV.every(v => v > 90 && v < 110), 'the split ones are quick, but she can still outrun them');
 });
@@ -4235,8 +4235,10 @@ test('mama duck: pecks with an animation, and only her own melee finishes hatch 
     assert.ok(e.fed, 'peck finished it');
   }
   assert.equal(T.G.duckF, T.DUCK_KILLS); assert.equal(T.ducks().length, 1, 'a duckling hatched');
-  T.P.fire = 0; T.P.mfx.length = 0; T.en.length = 0; T.mk('grub', T.P.lane, T.P.x + 10); T.en[0].sp = 0; T.en[0].hp = 99; step(2);
+  T.P.fire = 0; T.P.mfx.length = 0; T.en.length = 0; T.bul.length = 0; T.mk('grub', T.P.lane, T.P.x + 10); T.en[0].sp = 0; T.en[0].hp = 99; step(1);
   assert.ok(T.P.mfx.some(m => m.style === 'peck'), 'peck animation plays');
+  assert.equal(T.bul.length, 1, 'one duckling, one shot'); assert.ok(Math.abs(T.bul[0].dmg - .3 * T.RAR_POW[4]) < 1e-6, 'duckling food is unchanged');
+  assert.ok(Math.abs(99 - T.en[0].hp - 5 * T.RAR_POW[4]) < 1e-6, 'a peck feeds 5 before rarity: ' + (99 - T.en[0].hp));
 });
 
 test('toucan: fast rainbow ring rifle, all 7 colours on one animal gives a big bonus', () => {
@@ -4950,4 +4952,18 @@ test('the invisible wall on the right is gone in the centipede fight and only th
   const { T } = c; T.en.length = 0; let last = T.P.x; for (let i = 0; i < 60; i++) { T.P.inv = 9; c.step(1); assert.ok(last - T.P.x < 4, 'no jump'); last = T.P.x } assert.equal(last, 320);
   // his cracks still open right under her in the corner, so it is no hiding place
   const q = pede(60, 0, -1); q.at(3, 372); q.b.atk = { id: 'a1', t: 0 }; assert.ok(q.until(() => q.b.atk && q.b.atk.mk, 900)); assert.ok(Math.abs(q.b.atk.mk.x - 376) < 2);
+});
+
+test('animals that sweep a whole lane run after the centipede: Pipaw, penguin, dolphin, barrel and pigeon hit a moving head once each, from any side', () => {
+  const bad = []; for (const id of ['pipaw', 'penguin', 'dolphin', 'pigeon', 'orangutan']) for (const [px, x, l, d] of [[60, 240, 0, 1], [60, 200, 4, 1], [300, 120, 0, -1], [300, 160, 4, -1], [160, 300, 1, -1], [250, 60, 2, 1]]) { if (id === 'pigeon' && Math.hypot(x - px, LANES[l] - 128) > 150) continue; // its boomerang turns back at 140
+    const s = pede(), { T, b } = s; if (!T.P.own.includes(id)) T.P.own.push(id); T.P.w = id; T.P.ammo[id] = 50; s.at(2, px); s.put(x, l, d, 6); b.hp = b.max = 1e6; T.P.fire = 0; T.bul.length = 0; const all = new Set(); let hits = 0;
+    for (let i = 0; i < 150; i++) { b.gap = 99; b.biteCd = 99; b.cry.length = 0; T.P.inv = 9; const h = b.hp; b.hx += 0; s.at(l === 2 ? 2 : l < 2 ? 4 : 0, px); s.step(1); if (!i) T.P.fire = 99; for (const q of T.bul) all.add(q); if (b.hp < h - .001) hits++ }
+    if (all.size !== 1 || hits < 1 || hits > (id === 'pigeon' ? 2 : 1)) bad.push([id, px, x, l, hits, all.size].join(' ')) }
+  assert.deepEqual(bad, []);
+  // in the split it runs on to the next small one, and the falcon still flies straight
+  const s = pede(150, 2, 1, 12), { T, b } = s; s.at(2, 60); b.atk = { id: 'r1', t: 0 }; assert.ok(s.until(() => T.en.filter(e => e.type === 'minipede').length === 3)); const m = T.en.filter(e => e.type === 'minipede'); for (const e of m) e.hp = e.max = 1e6; T.P.own.push('pipaw'); T.P.w = 'pipaw'; T.P.ammo.pipaw = 9; T.P.fire = 0;
+  for (let i = 0; i < 140; i++) { T.P.inv = 9; s.step(1); if (!i) T.P.fire = 99 } assert.ok(m.filter(e => e.hp < 1e6).length >= 2, 'one dog, several small ones');
+  const f = pede(250, 0, -1); f.at(2, 100); f.T.P.own.push('falcon'); f.T.P.w = 'falcon'; f.T.P.ammo.falcon = 9; f.T.P.fire = 0; f.b.daze = 9; f.T.P.inv = 9; f.step(1); assert.ok(f.T.bul.length && !f.T.bul[0].chase);
+  // everywhere else the dog keeps to its lane
+  const g = gator('a1'); g.b.atk = null; g.at(2, 60); g.T.P.own.push('pipaw'); g.T.P.w = 'pipaw'; g.T.P.ammo.pipaw = 9; g.T.P.fire = 0; g.step(1); assert.ok(g.T.bul.length && !g.T.bul[0].chase && g.T.bul[0].row === 2);
 });
