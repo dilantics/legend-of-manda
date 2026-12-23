@@ -4564,3 +4564,13 @@ test('peregrine falcon: big single shots, but no more food per second than the b
   assert.ok(f.d <= best * 1.05, `falcon ${f.d.toFixed(1)}/s vs best rapid gun ${best.toFixed(1)}/s`);
   assert.ok(f.d >= best * .75, 'still a top-tier gun');
 });
+
+test('phoenix art: every pose is a clean grid in the night and the day colors, and the mirage pose fits on one platform', () => {
+  const drawn = [], ctx = new Proxy({ createRadialGradient: () => ({ addColorStop() {} }), fillRect: (...a) => drawn.push(a) }, { get: (t, k) => (k in t ? t[k] : () => {}), set: (t, k, v) => ((t[k] = v), true) });
+  const { T } = boot({ ctx });
+  for (const [k, s] of Object.entries(T.PHX_ART)) for (const row of s.r) { assert.equal(row.length, s.r[0].length, k); for (const ch of row) assert.ok(ch === '.' || T.PHX_PAL.every(p => p[ch]), k + ' ' + ch) }
+  assert.ok(T.PHX_ART.glide.r.length <= 36 && T.PHX_ART.glide.y + T.PHX_ART.glide.r.length <= 0, 'five birds on five platforms do not cover each other or their shadows');
+  for (const reborn of [0, 1]) for (const face of [-1, 1]) for (const f of [null, '#fff']) for (const pose of [{}, { t: .2 }, { t: .3 }, { dive: 1 }, { wings: 1 }, { daze: 1 }, { mirage: 1 }, { atk: { id: 'a3' }, dive: 1 }]) {
+    drawn.length = 0; T.drawFirebird({ t: 0, w: 40, face, reborn, ...pose }, 100, 100, f); assert.ok(drawn.length > 200, JSON.stringify(pose)); assert.ok(drawn.every(b => b.every(Number.isFinite)));
+  }
+});
