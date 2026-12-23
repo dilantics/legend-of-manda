@@ -518,18 +518,62 @@ test('no below-half-food changes on stage 5 and 10 bosses (Roger 2026-12-23): th
   const w = f => { const s = beaver('r1'); s.b.hp = s.b.max * f; s.tick(1); return s.b.atk.pt }; assert.equal(w(1), w(.3));
 });
 
-test('the Alligator: eyes, death roll, tail swipes on 3 random platforms, and the pond floods all but the middle', () => {
+// ---- the Alligator (Roger 2026-12-23): Death Roll x4, Tail Whip across 3 platforms, faster Ambush Pond ----
+function gator(atk) {
+  const s = beaver(), { T } = s; T.en.length = 0; T.spawnBoss('gator'); const b = T.en.find(e => e.d.boss); b.x = b.home; b.gap = 99; b.atk = { id: atk, t: 0 };
+  return { ...s, b };
+}
+test('the Alligator runs all four attacks, and the pond floods all but the middle', () => {
   const { T, key, step } = boot();
   step(2); for (const k of ['s', 's', 's', 's', 's', 's', 'Enter']) key(k);
-  const swipeSets = []; let flood = 0, snaps = 0, rolled = 0;
-  const { seen } = bossCycle(T, step, 'gator', b => {
-    const a = b.atk; if (!a) return;
-    if (a.id === 'a3') { const ls = T.slams?.map?.(s => s.lane); }
-    if (a.id === 'r1' && a.ph === 'flood') { flood++; snaps = Math.max(snaps, a.snaps.length) }
-    if (a.id === 'a2' && b.roll) rolled++;
-  });
-  assert.deepEqual([...seen].sort(), ['a1', 'a2', 'a3', 'r1']);
-  assert.ok(flood > 60 * 4 && snaps === 2 && rolled > 0, JSON.stringify({ flood, snaps, rolled }));
+  let flood = 0, snaps = 0; const { seen } = bossCycle(T, step, 'gator', b => { const a = b.atk; if (a && a.id === 'r1' && a.ph === 'flood') { flood++; snaps = Math.max(snaps, a.snaps.length) } });
+  assert.deepEqual([...seen].sort(), ['a1', 'a2', 'a3', 'r1']); assert.ok(flood > 60 * 4 && snaps === 2, JSON.stringify({ flood, snaps }));
+});
+test('Death Roll: 4 rolls, right, left, right, left, always onto your platform; the last two are far faster', () => {
+  const s = gator('a2'), { T, b, at } = s, lanes = [], dirs = [], speeds = [];
+  for (const l of [1, 3, 0, 4]) {
+    at(l, 60); const k = lanes.length; assert.ok(s.until(() => b.atk.ph === 'roll' && b.atk.k === k)); lanes.push(b.lane); const x0 = b.x; s.tick(4); dirs.push(Math.sign(b.x - x0)); speeds.push(Math.abs(b.x - x0)); at([2, 4, 2][k] ?? 2, 60);
+    at([3, 0, 4, 2][k], 60); s.until(() => !b.atk || b.atk.ph !== 'roll');
+  }
+  assert.deepEqual(lanes, [1, 3, 0, 4]); assert.deepEqual(dirs, [-1, 1, -1, 1]);
+  assert.ok(speeds[2] > speeds[0] * 2 && speeds[3] > speeds[1] * 2, speeds.join());
+  assert.ok(s.until(() => !b.atk)); assert.equal(b.x, b.home); assert.ok(!b.roll && !b.face && !b.swoop);
+});
+test('Tail Whip: one whip across 3 platforms with your spot in the middle, and there is time to hop clear', () => {
+  for (const lane of [0, 1, 2, 3, 4]) {
+    const s = gator('a3'), { T, b } = s; s.at(lane); s.tick(1);
+    const hit = [lane - 1, lane, lane + 1].filter(l => l >= 0 && l < 5); assert.deepEqual(T.slams.map(z => z.lane), hit);
+    const stay = gator('a3'); stay.at(lane); stay.tick(1); stay.T.P.shield = 0; stay.T.P.inv = 0; let h = stay.T.G.hits; stay.until(() => !stay.b.atk, 200, false); assert.ok(stay.T.G.hits > h, 'standing still hurts');
+    // 0.2 s to react, then real hops
+    const go = gator('a3'), dir = lane <= 2 && lane + 2 <= 4 ? 's' : 'w'; go.at(lane); go.tick(12); go.T.P.shield = 0; go.T.P.inv = 0; h = go.T.G.hits;
+    go.key(dir); go.tick(13, false); go.key(dir); go.until(() => !go.b.atk, 200, false); assert.equal(go.T.G.hits, h, 'hopped clear from ' + lane);
+    assert.equal(T.slams.length, hit.length, 'only one whip');
+  }
+});
+test('Closing Jaws: 3 bites with a new gap each time and less warning; outside the gap hurts on every platform, and a walk always reaches it', () => {
+  const s = gator('a1'), { T, b } = s, gaps = [], warns = []; s.at(2, 150);
+  for (let k = 0; k < 3; k++) { assert.ok(s.until(() => b.atk.ph === 'warn' && b.atk.k === k)); gaps.push(b.atk.gx); warns.push(b.atk.pt); s.until(() => b.atk.ph !== 'warn') }
+  assert.equal(new Set(gaps).size, 3); assert.ok(warns[0] > warns[1] && warns[1] > warns[2] && warns[2] > .7, warns.join());
+  assert.ok(s.until(() => !b.atk)); assert.ok(!b.hidden && b.x === b.home && b.alpha === 1);
+  for (const lane of [0, 2, 4]) { const q = gator('a1'); q.at(lane, 150); q.until(() => q.b.atk.ph === 'warn'); q.T.P.shield = 0; q.T.P.inv = 0; const h = q.T.G.hits; q.until(() => q.b.atk.ph !== 'warn', 200, false); assert.equal(q.T.G.hits, h + 1, 'standing still on ' + lane) }
+  // walking (after 0.2 s to react) dodges all 3 from anywhere, 25 fights
+  for (let n = 0; n < 25; n++) {
+    const q = gator('a1'); q.at(n % 5, 4 + n * 11); q.T.P.shield = 0; q.T.P.inv = 0; const h = q.T.G.hits; let held = null, k0 = -1, wait = 0;
+    while (q.b.atk && q.b.atk.ph !== 'rise') {
+      const a = q.b.atk; if (a.ph === 'warn' && a.k !== k0) { k0 = a.k; wait = 12 }
+      const d = a.ph === 'warn' ? a.gx - q.T.P.x - 4 : 0, want = wait-- > 0 || Math.abs(d) < 6 ? null : d < 0 ? 'a' : 'd';
+      if (want !== held) { if (held) q.key(held, 1); if (want) q.key(want); held = want }
+      q.tick(1, false);
+    }
+    if (held) q.key(held, 1); assert.equal(q.T.G.hits, h, 'dodged from ' + (4 + n * 11));
+  }
+});
+test('Ambush Pond: the snaps come faster than they used to, and walking away still dodges them', () => {
+  assert.ok(gator('r1').T.GATOR.snapWarn < 1);
+  for (const dodge of [true, false]) {
+    const s = gator('r1'), { T, b, at } = s; at(2, 60); assert.ok(s.until(() => b.atk.snaps && b.atk.snaps.length === 1)); const m = b.atk.snaps[0]; T.P.inv = 0; T.P.shield = 0; const h = T.G.hits;
+    if (dodge) s.key('d'); s.until(() => m.t <= 0, 100, false); s.tick(2, false); assert.equal(T.G.hits > h, !dodge, 'dodge ' + dodge);
+  }
 });
 
 test('the Puppy Diploma doubles the starter animal only', () => {
