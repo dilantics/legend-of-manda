@@ -4642,3 +4642,14 @@ for (const d of [0, 1, 2, 3]) test('leviathan depth ' + (d + 1) + ': all its att
 test('leviathan: the whole fight runs to the end and it can be befriended at any depth', () => {
   for (const d of [0, 3]) { const s = levFight(2, 150, d), { T, b } = s; b.gap = .1; const seen = new Set(); for (let i = 0; i < 60 * 45 && seen.size < 4; i++) { if (b.gap > .3 && !b.atk) b.gap = .3; if (i % 40 === 0) s.at(1 + Math.floor(i / 40) % 4, 20 + (i * 7) % 290); T.P.hp = T.P.max; T.P.inv = 9; T.P.fire = 9; s.step(1); if (b.atk) seen.add(b.atk.id) } assert.equal(seen.size, 4); T.feed(b, 1e6, { k: 'misc' }); assert.ok(b.fed); s.tick(90); assert.ok(!T.levi()); assert.ok(!T.en.includes(b)) }
 });
+
+test('leviathan: a long, thin serpent: every picture is whole, uses its own colours, and the Bestiary shows all of it', () => {
+  const { T } = boot(), K = 'kdmtlwgrpbco.';
+  const pics = { shut: T.levHeadArt(0), open: T.levHeadArt(1), wall: T.levStripArt(0), behind: T.levStripArt(0, 1), ribs: T.levStripArt(1), body: T.levBodyArt(), card: T.levCardArt() };
+  for (const [k, r] of Object.entries(pics)) for (const row of r) { assert.equal(row.length, r[0].length, k); for (const ch of row) assert.ok(K.includes(ch), k + ' ' + ch) }
+  // thin: across any platform its body covers less than a third of the length it winds along
+  for (const row of pics.wall) assert.ok([...row].filter(ch => ch !== '.').length < 44, 'the body on the wall is thin');
+  assert.equal(pics.wall.length % 144, 0, 'the wall pattern repeats every 4 platforms, so it slides with the drop');
+  const [w, h] = T.FOES.leviathan.art; assert.ok(w === pics.card[0].length && h === pics.card.length, 'its Bestiary card shows all of it, not shrunk');
+  assert.ok(pics.open.filter(r => r.includes('r')).length > pics.shut.filter(r => r.includes('r')).length + 8, 'the mouth really opens');
+});
