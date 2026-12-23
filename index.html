@@ -3509,13 +3509,15 @@ const T3={hareSit:.5,hareDash:3,martenGap:1.5,martenLeap:.35,flapEvery:3,flapT:1
   geckoDrop:.3,geckoRun:1.7,geckoSee:34,whipNear:50,whipWait:.4,whipLunge:.3,whipReach:9,batTuck:.6,batCd:3,ringV:55,crystalDefl:95};
 const WOLF={lungeV:330,backV:200,rage:.75, // below half food his warnings are 25% shorter
   trailT:6.5,delay:[1.15,1.75],gain:.09,trailR:10, // Scent Trail: how far behind you the 2 wolves start, and how much they catch up each second
-  calls:6,blink:.42,call:[1.8,2.4],quick:.05,grace:1, // Stare Down: a full second of doing the wrong thing before a wolf bites
+  calls:6,blink:.42,call:[1.8,2.4],quick:.05,grace:.7,biteV:900, // Stare Down: .7 s of doing the wrong thing, then a wolf runs in very fast from the right edge (Roger 2026-12-23)
   leaps:3,track:.5,lock:[.36,.31,.27],leapT:.24,lead:.55,landR:22,rest:.4, // Cut Off
-  moonWarn:1.2,moonT:6,beam:[48,24],beamV:[45,72],cold:.35}; // Blood Moon: half the width of the beam, from start to end
+  moonWarn:1.2,moonT:6,beam:[48,24],beamV:[45,72],cold:.35, // Blood Moon: half the width of the beam, from start to end
+  packGap:.75,packWarn:.6,packV:480}; // and a wolf runs down a random platform every .75 s (Roger 2026-12-23)
 const CEN={start:4,max:26,gap:10,v:76,vSeg:1.1,vMax:100,turn:.28,daze:2,biteCd:5, // body pieces, their spacing, speed (Manda walks 110), seconds between his turns
-  cryGap:.8,cryMax:8,cryT:2.5,cryMul:1.55,cryAmmo:.2,cryGrow:2, // crystals: one every .8 s, up to 8 at once; Manda is 55% faster for 2.5 s and her held animal gets 20% ammo; he grows 2 pieces
+  cryGap:.8,cryMax:8,cryT:2.5,cryMul:1.55,cryAmmo:.2,cryGrow:2,cryHeal:.05,cryFirst:6,cryGiveUp:6,cryLate:[2,5],cryFar:110, // he hunts crystals before her until he has eaten 6, and each heals him 5% (Roger 2026-12-23)
+  // crystals: one every .8 s, up to 8 at once; after his first 6 one every 2 s, up to 5, away from his jaws, or the healing would outrun her feeding; Manda is 55% faster for 2.5 s and her held animal gets 20% ammo; he grows 2 pieces
   crack:[.55,.48,.42],popR:20,diveV:260, // Burrow
-  shedWarn:.6,shedT:6, // Shed
+  shedWarn:.6,trailT:5,trailV:1.25,trailMax:106,shatter:1.4,trailCry:3,skinGap:34, // Skin Trail
   runWarn:.55,runV:260,dash:[.55,.48,.42],dashV:330, // Wrap Around
   splitWarn:1,splitT:7,miniV:[100,94,106],miniFood:.05,lead:60}; // Split: each small one holds 5% of his food
 let moon=0; // Night Taiga's blood moon tint (0..1)
@@ -3605,7 +3607,13 @@ const pick3=a=>a[Math.floor(rng()*a.length)];
 function wolfBite(e){bfx.push({k:'wshadow',lane:P.jt<1?P.to:P.lane,x:P.x+16,t:0,go:1});sfx('snap');hurt(e)}
 // where Manda was, t seconds into the trail (null before it starts)
 function trailAt(tr,t){if(t<0||!tr.length)return null;let lo=0,hi=tr.length-1;while(lo<hi){const m=(lo+hi+1)>>1;if(tr[m].t<=t)lo=m;else hi=m-1}return tr[lo]}
+// wolves that run in from the right edge along one platform: they wait there for a moment (the warning), then go
+function wolfRun(e,lane,warn,v){(e.pack||(e.pack=[])).push({lane,x:W+4,t:warn,v});if(warn>0)sfx('windup')}
+function wolfPack(e,dt){if(!e.pack)return;for(const w of e.pack){if(w.t>0){if((w.t-=dt)<=0)sfx('swoop');continue}
+    const x=w.x;w.x-=w.v*dt;if(P.lane===w.lane&&P.jt>=1&&P.x+8>w.x+3&&P.x<x+23&&!invuln()){sfx('snap');hurt(e)}}
+  e.pack=e.pack.filter(w=>w.x>-30)}
 function wolfUpd(e,dt){
+  wolfPack(e,dt);
   e.rage=e.hp<e.max/2;const k=e.rage?WOLF.rage:1;
   if(e.x>e.home&&!e.atk){e.x=Math.max(e.home,e.x-e.sp*dt);return}
   if(!e.atk){bossWander(e,dt);e.gap-=dt;if(e.gap<=0&&!e.ih)bossNext(e);return}
@@ -3621,15 +3629,15 @@ function wolfUpd(e,dt){
     if(a.t>=WOLF.trailT+.4)wolfEnd(e);
   }else if(a.id==='a2'){
     // W, STARE DOWN (Roger 2026-12-23: Simon says). Two huge eyes. Open: stand still. Closed: keep moving.
-    // Doing the wrong thing brings a wolf up beside her; it bites only after a full second of it, so she can correct herself
-    // (Roger 2026-12-23), and backs off as she does. The lids move for .42 s before each change. 6 calls, each quicker.
+    // Doing the wrong thing makes a wolf show at the right edge; after .7 s of it a wolf comes down her platform from the right edge, very fast
+    // (Roger 2026-12-23). Correcting herself in time calls it off. The lids move for .42 s before each change. 6 calls, each quicker.
     if(!a.ph){a.k=0;a.open=0;a.ph='turn';a.pt=.9;a.wrong=0;e.crouch=1;sfx('growl');say('STARE DOWN!','EYES OPEN: FREEZE. CLOSED: MOVE!',C.hp)}
     const px=a.px==null?P.x:a.px,moved=Math.abs(P.x-px)>.25||P.jt<1;a.px=P.x;a.pt-=dt;
     if(a.ph==='turn'){if(a.pt<=0){a.open=a.open?0:1;a.ph='call';a.pt=rnd(...WOLF.call)*(1-WOLF.quick*a.k)*(e.rage?.9:1);a.wrong=0;sfx(a.open?'click':'swoop')}}
     else{
       const w0=a.wrong;a.wrong=Math.max(0,a.wrong+(moved===!!a.open?dt:-dt));
-      if(!w0&&a.wrong)a.side=P.x<160?1:-1;if(w0<.12&&a.wrong>=.12)sfx('growl');
-      if(a.wrong>=WOLF.grace){a.wrong=0;if(!invuln())wolfBite(e)}
+      if(w0<.12&&a.wrong>=.12)sfx('growl');
+      if(a.wrong>=WOLF.grace){a.wrong=0;wolfRun(e,P.jt<1?P.to:P.lane,0,WOLF.biteV);sfx('swoop')}
       if(a.pt<=0){if(++a.k<WOLF.calls){a.ph='turn';a.pt=WOLF.blink}else wolfEnd(e)}}
   }else if(a.id==='a3'){
     // E, CUT OFF (Roger 2026-12-23): the mark runs ahead of Manda in the direction she is moving, locks, and he leaps onto it. It hits that
@@ -3651,7 +3659,9 @@ function wolfUpd(e,dt){
     if(!a.ph){a.ph='howl';a.pt=WOLF.moonWarn;e.howl=1;e.moon=1;a.bx=clamp(P.x+4+rnd(-60,60),60,250);a.to=a.bx;a.v=0;a.hw=WOLF.beam[0];a.cold=0;say('BLOOD MOON!','STAY IN THE MOONLIGHT',C.hp);sfx('howl')}
     a.pt-=dt;
     if(a.ph==='howl'){if(a.pt<=0){a.ph='moon';a.pt=WOLF.moonT;e.howl=0}}
-    else if(a.ph==='moon'){const q=1-a.pt/WOLF.moonT;a.hw=WOLF.beam[0]+(WOLF.beam[1]-WOLF.beam[0])*q;
+    else if(a.ph==='moon'){const q=1-a.pt/WOLF.moonT;
+      if((a.pk=(a.pk==null?WOLF.packGap:a.pk)-dt)<=0&&a.pt>.5){a.pk+=WOLF.packGap;wolfRun(e,Math.floor(rng()*5),WOLF.packWarn,WOLF.packV)}
+a.hw=WOLF.beam[0]+(WOLF.beam[1]-WOLF.beam[0])*q;
       if(Math.abs(a.to-a.bx)<2){a.to=clamp(a.bx+(rng()<.5?-1:1)*rnd(45,130),40,262);if(Math.abs(a.to-a.bx)<30)a.to=a.bx<150?a.bx+70:a.bx-70;a.v=rnd(...WOLF.beamV)}
       const d=a.to-a.bx;a.bx+=Math.sign(d)*Math.min(Math.abs(d),a.v*dt);
       a.cold=Math.abs(P.x+4-a.bx)<=a.hw?0:a.cold+dt;if(a.cold>=WOLF.cold&&!invuln()){a.cold=0;wolfBite(e)}
@@ -3679,10 +3689,14 @@ function drawWolfFx(){
       for(const x of[72,W-112]){const y=44,w=40,hh=R(17*h);c.globalAlpha=.88;box(x-3,y-11,w+6,22,'#0c0a14');
         if(hh>1){for(let i=-hh;i<=hh;i+=2){const ww=R(w/2*Math.sqrt(Math.max(0,1-(i/(hh+1))**2)));if(Math.abs(i)<10)box(x+w/2-ww,y+i,ww*2,2,col)}box(x+w/2-2,y-Math.min(8,hh),4,Math.min(16,hh*2),'#14111f');box(x+w/2+3,y-4,2,2,'#fff')}
         else{box(x,y,w,2,'#8a94a4');box(x+4,y+2,w-8,1,'#5a6474')}c.globalAlpha=1}
-      if(a.ph==='call'&&a.wrong>.12){const q=a.wrong/WOLF.grace,x=R(P.x+4+a.side*(44-q*18))-13,y=L[P.jt<1?P.to:P.lane]; // the wolf that closes in while she does the wrong thing
-        c.globalAlpha=.4+.6*q;drawPackWolf(x,y,a.side<0?1:0,2);c.globalAlpha=1;box(R(P.x)-4,R(P.y)-30,16,3,'#14111f');box(R(P.x)-3,R(P.y)-29,R(14*q),1,on?C.hp:'#ffd84a')}
+      if(a.ph==='call'&&a.wrong>.12){const q=a.wrong/WOLF.grace,l=P.jt<1?P.to:P.lane; // the wolf at the right edge that will come if she goes on
+        c.globalAlpha=.1+.25*q*on;box(0,L[l]-16,W,16,C.hp);c.globalAlpha=1;drawPackWolf(R(W-4-q*20),L[l],0,2);box(R(P.x)-4,R(P.y)-30,16,3,'#14111f');box(R(P.x)-3,R(P.y)-29,R(14*q),1,on?C.hp:'#ffd84a')}
       if(a.ph==='call')txt(a.open?'FREEZE':'MOVE!',W/2,48,a.open?C.hp:'#5fd35f',8,'center')}
   }
+  // the running wolves go on top of the dark
+  for(const e of en)if(e.type==='wolfalpha'&&!e.fed&&e.pack)for(const w of e.pack){const y=L[w.lane];
+    if(w.t>0){c.globalAlpha=.16+.2*on;box(0,y-16,W,16,C.hp);c.globalAlpha=1;drawPackWolf(W-22,y,0,2);txt('!',W-28,y-15,on?'#fff':C.hp,8,'center')}
+    else{c.globalAlpha=.35;box(R(w.x)+22,y-10,26,2,'#ffd0c8');box(R(w.x)+26,y-5,34,1,'#ffd0c8');c.globalAlpha=1;drawPackWolf(R(w.x),y,0,Math.floor(blink*16)%2)}}
 }
 // ---------- GIANT CENTIPEDE (id centipede): the whole fight is the game Snake (Roger 2026-12-23) ----------
 // He crawls along the platforms, climbs between them and always chases Manda, a bit slower than she walks. His body follows his head's path,
@@ -3692,7 +3706,7 @@ function cenInit(c,x,lane,dx,n){c.hx=x;c.hy=L[lane];c.lane=lane;c.dx=dx;c.dy=0;c
 function cenMark(c,h){c.tr.push({x:c.hx,y:c.hy,s:c.s,h,v:c.dy});const min=c.s-(CEN.max+3)*CEN.gap-40;while(c.tr.length>2&&c.tr[1].s<min)c.tr.shift()}
 function cenBody(c){const o=[];let j=c.tr.length-1;for(let i=0;i<c.n;i++){const s=c.s-13-i*CEN.gap;while(j>0&&c.tr[j].s>s)j--;const q=c.tr[j];o.push({x:q.x-5,y:q.y,i,h:q.h,v:q.v})}c.segs=o}
 const cenAt=(g,x,y,r)=>!g.h&&Math.abs(g.x+5-x)<r&&Math.abs(g.y-4-y)<r;
-const cenSees=(c,x,y)=>c.segs.some(g=>g.i>=3&&cenAt(g,x,y-4,8));
+const cenSees=(c,x,y)=>c.segs.some(g=>g.i>=3&&cenAt(g,x,y-4,8))||!!c.husk&&c.husk.some(g=>cenAt(g,x,y-4,8));
 // one step of the hunt towards platform T.lane and x T.x. He never turns straight back, and only turns every so often: that is what shakes him off
 function cenClimb(c,T,must){const dl=Math.sign(T.lane-c.lane)||(rng()<.5?1:-1);
   for(const look of must?[1,0]:[1])for(const d of[dl,-dl]){const n=c.lane+d;if(n<0||n>4||(look&&cenSees(c,c.hx,c.hy+d*18)))continue;c.dy=d;c.to=n;c.dx=0;c.tt=CEN.turn;return true}return false}
@@ -3717,10 +3731,11 @@ function cenWall(x,y,r){for(const c of cenAll())if(c.segs.some(g=>g.i>=2&&cenAt(
 function bodyBetween(x0,y0,x1,y1){const n=Math.ceil(Math.hypot(x1-x0,y1-y0)/6);for(let i=1;i<n;i++)if(cenWall(x0+(x1-x0)*i/n,y0+(y1-y0)*i/n,5))return true;return false}
 function cenPut(e,c){e.x=c.hx-e.w/2;e.y=c.hy;e.lane=laneAt(c.hy);e.face=c.dx>0?1:0;e.climb=c.dy}
 const cenTouch=gs=>gs.some(g=>!g.h&&ov(P.x+1,P.y-18,7,18,g.x+1,g.y-8,8,8));
-function cenEat(e,c,i){const k=e.cry[i];e.cry.splice(i,1);c.n=Math.min(CEN.max,c.n+CEN.cryGrow);burst(k.x,L[k.lane]-6,'#68f0e8',8);sfx('munch')}
+function cenEat(e,c,i){const k=e.cry[i];e.cry.splice(i,1);c.n=Math.min(CEN.max,c.n+CEN.cryGrow);if(c!==e&&e.atk&&e.atk.n0)e.atk.n0=Math.min(CEN.max,e.atk.n0+CEN.cryGrow);
+  e.ate=(e.ate||0)+1;if(e.hp<e.max){e.hp=Math.min(e.max,e.hp+e.max*CEN.cryHeal);burst(c.hx,c.hy-8,'#6ae07a',8)}burst(k.x,L[k.lane]-6,'#68f0e8',8);sfx('munch')}
 function cenCrystals(e,dt){
-  if((e.cryT=(e.cryT||0)-dt)<=0){e.cryT=CEN.cryGap;if(e.cry.length<CEN.cryMax)for(let i=0;i<12;i++){const k={x:rnd(14,326),lane:Math.floor(rng()*5),t:0};
-    if(Math.hypot(k.x-P.x-4,L[k.lane]-P.y)>40&&e.cry.every(o=>o.lane!==k.lane||Math.abs(o.x-k.x)>30)&&!cenWall(k.x,L[k.lane]-4,14)){e.cry.push(k);break}}}
+  const late=(e.ate||0)>=CEN.cryFirst;if((e.cryT=(e.cryT||0)-dt)<=0){e.cryT=late?CEN.cryLate[0]:CEN.cryGap;if(e.cry.length<(late?CEN.cryLate[1]:CEN.cryMax))for(let i=0;i<12;i++){const k={x:rnd(14,326),lane:Math.floor(rng()*5),t:0};
+    if(Math.hypot(k.x-P.x-4,L[k.lane]-P.y)>40&&(!late||Math.hypot(k.x-e.hx,L[k.lane]-e.hy)>CEN.cryFar)&&e.cry.every(o=>o.lane!==k.lane||Math.abs(o.x-k.x)>30)&&!cenWall(k.x,L[k.lane]-4,14)){e.cry.push(k);break}}}
   for(const k of e.cry)k.t+=dt;
   for(let i=e.cry.length-1;i>=0;i--){const k=e.cry[i];
     if(P.lane===k.lane&&P.jt>=1&&Math.abs(P.x+4-k.x)<10){e.cry.splice(i,1);P.cryT=CEN.cryT;if(finite(P.w))P.ammo[P.w]=Math.min(ammoMax(P.w),(P.ammo[P.w]||0)+Math.ceil(ammoMax(P.w)*CEN.cryAmmo));burst(k.x,L[k.lane]-6,'#68f0e8',10);sfx('coin');continue}
@@ -3729,14 +3744,17 @@ function cenCrystals(e,dt){
 function cenEnd(e){e.shake=0;e.hidden=0;e.split=0;e.swoop=0;bossEnd(e)}
 function cenUpd(e,dt){
   if(!e.tr){cenInit(e,W+14,e.lane===P.lane?(e.lane+2)%5:e.lane,-1,CEN.start);e.cry=[];e.biteCd=0}
-  const at=()=>P.jt<1?P.to:P.lane,me=()=>({x:P.x+4,lane:at()}),v=Math.min(CEN.vMax,CEN.v+CEN.vSeg*(e.n-CEN.start))*(e.husk?1.1:1)*(e.slow>0?.8:1);
+  const at=()=>P.jt<1?P.to:P.lane,me=()=>({x:P.x+4,lane:at()}),v=Math.min(CEN.vMax,CEN.v+CEN.vSeg*(e.n-CEN.start))*(e.slow>0?.8:1);
   cenCrystals(e,dt);
-  if(e.husk){e.huskT-=dt;if(cenTouch(e.husk))hurt(e);
-    if(e.huskT<=0){e.husk.forEach((g,i)=>{burst(g.x+5,g.y-4,'#c8b0a2',4);if(i%3===0&&Math.abs(g.y-L[laneAt(g.y)])<1&&g.x>10&&g.x<324)e.cry.push({x:g.x+5,lane:laneAt(g.y),t:0})});e.husk=null;e.n=Math.max(CEN.start,e.n);sfx('thud')}}
+  if(e.husk){if(!(e.atk&&e.atk.id==='a2'))e.huskT=Math.min(e.huskT,CEN.shatter);e.huskT-=dt;if(cenTouch(e.husk)&&!invuln()){hurt(e);e.husk=e.husk.filter(g=>Math.hypot(g.x-P.x,g.y-P.y)>CEN.skinGap||(burst(g.x+5,g.y-4,'#c8b0a2',3),false))} // running into it hurts once and breaks a gap, so it can never wall her in for good
+    if(e.huskT<=0){for(const g of e.husk)burst(g.x+5,g.y-4,'#c8b0a2',3);for(const g of shuffle(e.husk.filter(g=>Math.abs(g.y-L[laneAt(g.y)])<1&&g.x>10&&g.x<316)).slice(0,CEN.trailCry))e.cry.push({x:g.x+5,lane:laneAt(g.y),t:0});e.husk=null;sfx('thud')}}
   e.biteCd-=dt;
   if(e.daze>0){e.daze-=dt;e.vx=e.vy=0;cenBody(e);if(cenTouch(e.segs))hurt(e);return}
-  // after a crystal that is right by his jaws, otherwise after her
-  const hunt=()=>{const m=me(),far=Math.hypot(m.x-e.hx,L[m.lane]-e.hy)>80,k=far&&e.cry.find(k=>Math.hypot(k.x-e.hx,L[k.lane]-e.hy)<46);cenHunt(e,k?{x:k.x,lane:k.lane}:m,v,dt)};
+  // his first 6 crystals come before her: the nearest one, until it is gone (or he can't get to it). After that he hunts her and only eats what lies in his way
+  const hunt=()=>{if((e.ate||0)<CEN.cryFirst){
+      if(!e.cry.includes(e.prey)||(e.preyT-=dt)<=0){const d=k=>Math.abs(k.x-e.hx)+Math.abs(L[k.lane]-e.hy)*1.3,o=e.prey;e.prey=e.cry.filter(k=>k!==o).sort((p,q)=>d(p)-d(q))[0]||null;e.preyT=CEN.cryGiveUp}
+      if(e.prey){cenHunt(e,{x:e.prey.x,lane:e.prey.lane},v,dt);return}}
+    cenHunt(e,me(),v,dt)};
   const a=e.atk;
   if(!a){hunt();e.gap-=dt;if(e.gap<=0&&e.hx<W-10&&!e.dy)bossNext(e)}
   else{a.t+=dt;a.pt=(a.pt||0)-dt;
@@ -3751,10 +3769,14 @@ function cenUpd(e,dt){
           else{e.hidden=0;e.hx=m.x;e.hy=L[m.lane];e.lane=e.to=m.lane;e.dy=0;e.dx=P.x+4<m.x?-1:1;e.tt=CEN.turn;cenMark(e,1);cenEnd(e)}}}
       if(a.pop&&(a.pop.t-=dt)<=0)a.pop=null;
     }else if(a.id==='a2'){
-      // W, SHED: his back half flashes, then drops off and stays as a wall. He is quicker without it. After 6 s it crumbles into crystals
-      if(!a.ph){a.ph='warn';a.pt=CEN.shedWarn;e.shed=Math.max(2,Math.floor(e.n/2));sfx('windup')}
-      hunt();
-      if(a.pt<=0){cenBody(e);const cut=e.segs.slice(e.n-e.shed).filter(g=>!g.h&&g.x<W);e.husk=(e.husk||[]).concat(cut);e.huskT=CEN.shedT;e.n-=e.shed;e.shed=0;burst(e.hx,e.hy-6,'#ffd84a',10);sfx('snap');cenEnd(e)}
+      // W, SKIN TRAIL (Roger 2026-12-23, his pick): he speeds up and hunts her for 5 s, and his old skin stays behind wherever his tail has been.
+      // It hurts and stops shots, for him too: tricked into it, he is dazed. Then all of it cracks and shatters, leaving 3 crystals
+      if(!a.ph){a.ph='warn';a.pt=CEN.shedWarn;e.shed=e.n;sfx('windup');say('SKIN TRAIL!',"DON'T GET BOXED IN",C.hp)}
+      const tail=()=>e.s-13-(e.n-1)*CEN.gap;
+      if(a.ph==='warn'){hunt();if(a.pt<=0){a.ph='trail';a.pt=CEN.trailT;e.shed=0;e.husk=e.husk||[];e.huskT=9;a.next=tail();burst(e.hx,e.hy-6,'#ffd84a',10);sfx('snap')}}
+      else{const m=me();cenHunt(e,m,Math.min(CEN.trailMax,v*CEN.trailV),dt);e.huskT=9;
+        for(const end=tail();a.next<=end;a.next+=CEN.gap){let q=null;for(const o of e.tr){if(o.s>a.next)break;q=o}if(q&&!q.h&&q.x>4&&q.x<W-4)e.husk.push({x:q.x-5,y:q.y,i:9,h:0,v:q.v})}
+        if(a.pt<=0)cenEnd(e)}
     }else if(a.id==='a3'){
       // E, WRAP AROUND: he runs off one side and comes back on the other, along whatever platform Manda is on when it flashes. 3 times
       if(!a.ph){a.ph='align';a.k=0;sfx('windup')}
@@ -3778,10 +3800,10 @@ function cenUpd(e,dt){
         for(const m of ms){let T=me();if(m.pede===1)T.x=clamp(T.x+P.vdir*CEN.lead,10,W-20);if(m.pede===2&&Math.abs(m.hx-T.x)>70)T.x=clamp(T.x+(m.hx>T.x?-60:60),10,W-20);
           cenHunt(m,T,CEN.miniV[m.pede]*(m.slow>0?.7:1),dt);cenBody(m);cenPut(m,m);if(cenTouch(m.segs))hurt(e)}
         if(a.pt<=0||!ms.length){const pop=3-ms.length;e.hp=Math.max(1,e.hp-pop*Math.round(e.max*CEN.miniFood));
-          const m=ms[0];e.n=clamp(ms.reduce((t,o)=>t+o.n+1,0),CEN.start,CEN.max);
+          const m=ms[0];e.n=a.n0; // as long as he was before (Roger 2026-12-23)
           for(const o of ms){o.dead=1;burst(o.hx,o.hy-6,'#ffd84a',10)}
           if(m){for(const k of['tr','s','hx','hy','lane','dx','dy','to','tt'])e[k]=m[k];e.biteCd=2;cenEnd(e)}
-          else{a.ph='back';a.pt=.8;a.mk={x:P.x>160?40:W-70,lane:(at()+2)%5}} // all 3 popped: he digs out far away, small again
+          else{a.ph='back';a.pt=.8;a.mk={x:P.x>160?40:W-70,lane:(at()+2)%5}} // all 3 popped: he digs out far away
           sfx('thud')}}
       else if(a.ph==='back'&&a.pt<=0){const m=a.mk;e.hx=m.x;e.hy=L[m.lane];e.lane=e.to=m.lane;e.dy=0;e.dx=P.x+4<m.x?-1:1;e.tt=CEN.turn;e.tr=[{x:m.x,y:e.hy,s:e.s-1,h:1,v:0}];burst(m.x,e.hy-4,'#8a80a8',14);cenEnd(e)}
     }}
@@ -3789,7 +3811,7 @@ function cenUpd(e,dt){
   if(e.split)return;
   if(cenTouch(e.segs))hurt(e);
   // his own tail: a snake that bites itself has lost for a moment
-  if(!e.hidden&&e.biteCd<=0&&(!e.atk||e.atk.id==='a2')&&e.segs.some(g=>g.i>=4&&cenAt(g,e.hx,e.hy-4,7))){e.daze=CEN.daze;e.biteCd=CEN.daze+CEN.biteCd;e.atk=null;e.shed=0;e.gap=Math.max(e.gap,1.5);burst(e.hx,e.hy-8,C.gold,16);shake=Math.max(shake,.2);say('HE BIT HIS OWN TAIL!','FEED HIM NOW',C.gold);sfx('snap')}
+  if(!e.hidden&&e.biteCd<=0&&(!e.atk||e.atk.id==='a2')&&(e.segs.some(g=>g.i>=4&&cenAt(g,e.hx,e.hy-4,7))||e.husk&&e.husk.some(g=>cenAt(g,e.hx,e.hy-4,7)))){e.daze=CEN.daze;e.biteCd=CEN.daze+CEN.biteCd;e.atk=null;e.shed=0;e.gap=Math.max(e.gap,1.5);burst(e.hx,e.hy-8,C.gold,16);shake=Math.max(shake,.2);say('HE BIT HIS OWN TAIL!','FEED HIM NOW',C.gold);sfx('snap')}
 }
 const cenCrack=(x,l,k)=>{const y=L[l];for(let i=0;i<7;i++){const w=R(3+k*8+(i%3)*3);box(R(x)-w+i*2,y-15+i*2,w,1,'#0c0a14');box(R(x)+((i*5)%9)-6,y-14+i*2,2,2,'#c8c0e8')}};
 function drawCenFx(){

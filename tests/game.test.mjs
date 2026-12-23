@@ -2792,12 +2792,16 @@ test('Stare Down is Simon says: eyes open means freeze, eyes closed means keep m
     return { hits, calls } };
   const good = play(false, true); assert.equal(good.calls, 6); assert.equal(good.hits, 0, 'follow the eyes');
   const always = play(true, true).hits, never = play(false, false).hits; assert.ok(always >= 2, 'always moving: ' + always); assert.ok(never >= 3, 'never moving: ' + never);
-  // a full second to correct herself: .9 s of the wrong thing is free, both ways; going on past the second is not
-  for (const open of [1, 0]) for (const [secs, bit] of [[.9, 0], [1.1, 1]]) { const s = stage15('wolfalpha', 'a2'), { T, b } = s; s.at(2, 60); assert.ok(s.until(() => b.atk.ph === 'call' && b.atk.open === open, 600)); b.atk.pt = 9; let hits = 0;
+  // .7 s to correct herself: .6 s of the wrong thing is free, both ways; going on past it brings a wolf from the right edge
+  for (const open of [1, 0]) for (const [secs, bit] of [[.6, 0], [.8, 1]]) { const s = stage15('wolfalpha', 'a2'), { T, b } = s; s.at(2, 60); assert.ok(s.until(() => b.atk.ph === 'call' && b.atk.open === open, 600)); b.atk.pt = 9; let hits = 0;
     const go = (n, mv) => { for (let i = 0; i < n; i++) { if (mv) T.P.x += 110 / 60; hits += frame(s) } };
     b.atk.wrong = 0; go(Math.round(secs * 60), !!open); go(60, !open); assert.equal(hits > 0 ? 1 : 0, bit, `open ${open}, ${secs} s wrong`); if (!bit) assert.equal(b.atk.wrong, 0, 'the wolf backs off') }
   // the pack wolves are small, and drawn in 3 poses of the same size
   { const { T } = boot(); assert.equal(T.WOLF_ART.length, 3); for (const f of T.WOLF_ART) { assert.ok(f.length <= 14 && f.every(r => r.length === 26)); assert.ok(f.join('').match(/^[.dglny]+$/)) } }
+});
+
+test('Stare Down: the wolf that punishes her comes from the right edge, very fast, down her platform', () => {
+  const s = stage15('wolfalpha', 'a2'), { b } = s; s.at(3, 60); assert.ok(s.until(() => b.atk.ph === 'call' && b.atk.open === 0, 600)); b.atk.pt = 9; b.atk.wrong = 0; let i = 0; for (; i < 100 && !(b.pack || []).length; i++) frame(s); assert.ok(Math.abs(i / 60 - .7) < .06, 'after .7 s: ' + i / 60); const w = b.pack[0]; assert.equal(w.lane, 3); assert.ok(w.x > 360); let hit = 0; for (i = 0; i < 40 && !hit; i++) hit = frame(s); assert.ok(hit && i < 26, 'there in ' + i + ' frames');
 });
 
 test('Cut Off: the mark leads you, hits 3 platforms, and turning round once it locks (or walking off it) is always enough', () => {
@@ -2812,11 +2816,17 @@ test('Cut Off: the mark leads you, hits 3 platforms, and turning round once it l
   }
 });
 
-test('Blood Moon: the beam narrows and drifts slower than she walks; following it is safe, staying out is not', () => {
-  for (let n = 0; n < 12; n++) { const s = stage15('wolfalpha', 'r1'), { T, b } = s; s.at(n % 5, 10 + n * 25); let hits = 0, moon = 0, w0 = 0, w1 = 0, seen = -1;
-    for (let i = 0; i < 900 && b.atk; i++) { const a = b.atk; if (a.bx != null) { if (i % 12 === 0) seen = a.bx; walkTo(T, seen); w0 = Math.max(w0, a.hw); w1 = a.hw } moon = Math.max(moon, T.moon); b.swoop = 1; hits += frame(s) }
-    assert.equal(hits, 0, `run ${n}`); assert.ok(moon > .5 && w0 > 45 && w1 < 26); assert.ok(!(b.daze > 0)) }
-  const o = stage15('wolfalpha', 'r1'); o.at(2, 4); let hits = 0; for (let i = 0; i < 900 && o.b.atk; i++) { o.T.P.x = o.b.atk.bx > 150 ? 4 : 270; hits += frame(o) } assert.ok(hits >= 3, 'out in the cold');
+test('Blood Moon: the beam narrows and drifts slower than she walks, and a wolf runs down a random platform every .75 s; following the beam and hopping out of their way is safe', () => {
+  const lanes = new Set(); let tot = 0;
+  for (let n = 0; n < 12; n++) { const s = stage15('wolfalpha', 'r1'), { T, b, key } = s; s.at(n % 5, 10 + n * 25); let hits = 0, moon = 0, w0 = 0, w1 = 0, seen = -1; const met = new Map();
+    for (let i = 0; i < 900 && b.atk; i++) { const a = b.atk; if (a.bx != null) { if (i % 12 === 0) seen = a.bx; walkTo(T, seen); w0 = Math.max(w0, a.hw); w1 = a.hw } moon = Math.max(moon, T.moon); b.swoop = 1;
+      for (const w of b.pack || []) { if (!met.has(w)) { met.set(w, i); lanes.add(w.lane) } }
+      const bad = l => (b.pack || []).some(w => w.lane === l && w.x > T.P.x - 20 && i - met.get(w) > 13); // she sees a warning .22 s late
+      if (T.P.jt >= 1 && bad(T.P.lane)) { const to = [T.P.lane - 1, T.P.lane + 1].filter(l => l >= 0 && l < 5 && !bad(l))[0]; if (to != null) key(to < T.P.lane ? 'w' : 's') } hits += frame(s) }
+    assert.ok(met.size >= 6 && met.size <= 8, 'one every .75 s: ' + met.size); tot += hits; assert.ok(moon > .5 && w0 > 45 && w1 < 26); assert.ok(!(b.daze > 0)) }
+  assert.equal(tot, 0); assert.ok(lanes.size === 5, 'every platform');
+  const o = stage15('wolfalpha', 'r1'); o.at(2, 4); let hits = 0; for (let i = 0; i < 900 && o.b.atk; i++) { o.b.pack = null; o.T.P.x = o.b.atk.bx > 150 ? 4 : 270; hits += frame(o) } assert.ok(hits >= 3, 'out in the cold');
+  const q = stage15('wolfalpha', 'r1'); q.at(2, 100); q.b.atk = null; q.b.gap = 9; q.b.pack = [{ lane: 2, x: 388, t: .6, v: q.T.WOLF.packV }]; let k = 0, when = 0; for (let i = 1; i < 120; i++) { q.b.gap = 9; if (frame(q) && !when) when = i; } assert.ok(when > 60 && when < 80, 'warned, then very fast: ' + when);
 });
 
 test('walking enemies never move slower than the ground, so they never look like they walk backwards', () => {
@@ -3692,10 +3702,12 @@ test('Burrow: he and his whole body go into the wall, 3 cracks open under her, a
     const x = b.hx; T.P.inv = 9; T.P.x = 300; T.P.fire = 9; s.step(30); assert.ok(Math.abs(b.hx - x) > 10 && b.segs.some(g => !g.h), 'and crawls on, body following'); }
 });
 
-test('Shed: his back half becomes a wall for 6 s, then crumbles into crystals', () => {
-  const s = pede(250, 2, -1, 12), { T, b } = s; s.at(4, 20); b.atk = { id: 'a2', t: 0 }; s.until(() => b.husk, 120); assert.ok(b.husk && b.husk.length >= 4); assert.equal(b.n, 6); assert.ok(!b.atk);
-  const g = b.husk[2]; assert.ok(T.cenWall(g.x + 5, g.y - 4, 5), 'stops shots'); s.at(Math.round((g.y - 56) / 36), g.x); T.P.inv = 0; const h = T.P.hp; s.step(1); assert.ok(T.P.hp < h, 'hurts'); s.at(4, 20); T.P.inv = 20; const k = b.cry.length;
-  for (let i = 0; i < 420 && b.husk; i++) { T.P.hp = T.P.max; T.P.inv = 9; T.P.fire = 9; b.gap = 9; s.step(1) } assert.ok(!b.husk); assert.ok(b.cry.length > k, 'leaves crystals');
+test('Skin Trail: for 5 s his skin stays wherever his tail has been, a wall that hurts and stops shots; he keeps his length, and it shatters into 3 crystals', () => {
+  const s = pede(250, 2, -1, 12), { T, b } = s; s.at(4, 20); b.atk = { id: 'a2', t: 0 }; let t = 0, most = 0; for (; t < 600 && b.atk; t++) { if (t % 90 === 0) s.at((t / 90 * 2) % 5, t % 180 ? 40 : 300); T.P.inv = 9; T.P.fire = 9; b.biteCd = 9; s.step(1); most = Math.max(most, (b.husk || []).length) }
+  assert.ok(t > 300 && t < 360, 'about 5.6 s: ' + t); assert.ok(most >= 25, 'a long trail: ' + most); assert.equal(b.n, 12, 'he keeps his length'); assert.ok(b.husk.every((g, i, a) => !i || a[i - 1].x == null || Math.hypot(g.x - a[i - 1].x, g.y - a[i - 1].y) < 22), 'no holes in it');
+  const g = b.husk[4]; assert.ok(T.cenWall(g.x + 5, g.y - 4, 5), 'stops shots'); b.hx = 380; b.hy = 56; s.at(Math.round((g.y - 56) / 36), g.x); T.P.inv = 0; const n = b.husk.length, h = T.P.hp; s.step(1); assert.ok(T.P.hp < h, 'hurts'); assert.ok(b.husk.length < n, 'and breaks a gap');
+  const k = b.cry.length; for (let i = 0; i < 100 && b.husk; i++) { T.P.hp = T.P.max; T.P.inv = 9; T.P.fire = 9; b.gap = 9; b.ate = 9; s.step(1) } assert.ok(!b.husk); assert.ok(b.cry.length >= k + 2 && b.cry.length <= k + 3, 'leaves crystals');
+  const q = pede(200, 2, -1, 6), B = q.b; q.at(2, 20); B.ate = 9; B.atk = { id: 'a2', t: 0, ph: 'trail', pt: 3, next: 1e9 }; B.husk = [{ x: B.hx - 12, y: 128, i: 9, h: 0, v: 0 }]; B.huskT = 9; B.biteCd = 0; B.tt = 9; q.T.P.inv = 9; q.step(6); assert.ok(B.daze > 1, 'tricked into his own skin he is dazed');
 });
 
 test('Wrap Around: off one side, back on the other along her platform, 3 times; hopping off when it flashes is enough', () => {
@@ -3709,8 +3721,8 @@ test('Wrap Around: off one side, back on the other along her platform, 3 times; 
 test('Split: 3 small centipedes hunt her, popped ones are gone for good, and there is no daze after it', () => {
   const s = pede(250, 1, -1, 18), { T, b } = s; s.at(4, 20); b.atk = { id: 'r1', t: 0 }; assert.ok(s.until(() => b.split, 120)); const ms = T.en.filter(e => e.type === 'minipede'); assert.equal(ms.length, 3); assert.ok(b.hidden); assert.equal(T.aimHead().type, 'minipede');
   const hp = b.hp; T.feed(ms[1], 999, { k: 'misc' }); s.tick(5); assert.equal(T.en.filter(e => e.type === 'minipede').length, 2);
-  assert.ok(s.until(() => !b.atk, 600)); assert.ok(!b.hidden && !b.split); assert.ok(b.n < 18 && b.n >= 4); assert.ok(b.hp < hp, 'a popped one counts towards feeding him'); assert.ok(!T.en.some(e => e.type === 'minipede' && !e.dead)); assert.ok(!(b.daze > 0));
-  const q = pede(250, 1, -1, 18); q.at(4, 20); q.b.atk = { id: 'r1', t: 0 }; q.until(() => q.b.split, 120); for (const m of q.T.en.filter(e => e.type === 'minipede')) q.T.feed(m, 999, { k: 'misc' }); assert.ok(q.until(() => !q.b.atk, 120)); assert.equal(q.b.n, 4, 'all popped: he is small again'); assert.ok(Math.abs(q.b.hx - q.T.P.x) > 60);
+  assert.ok(s.until(() => !b.atk, 600)); assert.ok(!b.hidden && !b.split); assert.ok(b.n >= 18, 'as long as before'); assert.ok(b.hp < hp, 'a popped one counts towards feeding him'); assert.ok(!T.en.some(e => e.type === 'minipede' && !e.dead)); assert.ok(!(b.daze > 0));
+  const q = pede(250, 1, -1, 18); q.at(4, 20); q.b.atk = { id: 'r1', t: 0 }; q.until(() => q.b.split, 120); for (const m of q.T.en.filter(e => e.type === 'minipede')) q.T.feed(m, 999, { k: 'misc' }); assert.ok(q.until(() => !q.b.atk, 120)); assert.ok(q.b.n >= 18, 'all popped: still as long as before'); assert.ok(Math.abs(q.b.hx - q.T.P.x) > 60);
 });
 
 test('the whole centipede fight runs: every attack, all lanes, no bad numbers, and he can be befriended', () => {
@@ -4563,6 +4575,13 @@ test('peregrine falcon: big single shots, but no more food per second than the b
   const best = Math.max(dps('toucan').d, dps('hummingbird').d);
   assert.ok(f.d <= best * 1.05, `falcon ${f.d.toFixed(1)}/s vs best rapid gun ${best.toFixed(1)}/s`);
   assert.ok(f.d >= best * .75, 'still a top-tier gun');
+});
+
+test('centipede: goes for crystals before her until he has eaten 6, and each one he eats heals 5%', () => {
+  const s = pede(200, 2, -1), { T, b } = s; b.gap = 1e9; b.cryT = 0; s.at(0, 300); let near = 0; for (let i = 0; i < 60 * 40 && !((b.ate || 0) >= 6); i++) { b.gap = 1e9; b.biteCd = 9; T.P.hp = T.P.max; T.P.inv = 9; T.P.fire = 9; s.step(1) } assert.equal(b.ate, 6);
+  const q = pede(200, 2, -1), B = q.b; q.at(2, 100); B.cryT = 1e9; B.cry.push({ x: 300, lane: 4, t: 1 }); for (let i = 0; i < 60 * 9 && B.cry.length; i++) { B.gap = 1e9; q.T.P.inv = 9; q.T.P.fire = 9; q.step(1) } assert.equal(B.cry.length, 0, 'the far crystal, not her'); assert.equal(B.ate, 1);
+  B.ate = 6; B.cry.push({ x: B.hx < 160 ? 310 : 20, lane: 0, t: 1 }); q.at(4, 160); for (let i = 0; i < 60 * 9 && Math.hypot(B.hx - 164, B.hy - 200) > 14; i++) { B.gap = 1e9; q.T.P.inv = 9; q.T.P.fire = 9; q.step(1) } assert.ok(Math.hypot(B.hx - 164, B.hy - 200) <= 14, 'after 6 he hunts her');
+  const h = pede(200, 2, -1); h.at(4, 20); h.b.hp = h.b.max * .5; h.b.cry.push({ x: h.b.hx - 4, lane: 2, t: 1 }); h.step(3); assert.ok(Math.abs(h.b.hp / h.b.max - .55) < .001, 'healed ' + h.b.hp / h.b.max); h.b.hp = h.b.max * .98; h.b.cry.push({ x: h.b.hx - 4, lane: 2, t: 1 }); h.step(3); assert.equal(h.b.hp, h.b.max, 'never over full');
 });
 
 test('phoenix art: every pose is a clean grid in the night and the day colors, and the mirage pose fits on one platform', () => {
