@@ -475,10 +475,10 @@ test('Beaver dams: about 1 in 3 broken dams drops a brown ammo box on its platfo
   build(s, 'a3'); T.pk.length = 0;
   const m = T.redParts(s.b).find(e => e.type !== 'logdam'); assert.ok(m); s.breakIt(m); assert.ok(m.dead); assert.equal(T.pk.length, 0);
 });
-test('Beaver repairs: enough food while he rebuilds knocks him off the job and dazes him; the dam stays broken', () => {
+test('Beaver repairs: enough food while he rebuilds knocks him off the job without a stun; the dam stays broken', () => {
   const s = beaver(), { T, b } = s, d = T.redDams(b)[2]; b.gap = 99; s.breakIt(d);
   assert.ok(s.until(() => b.fixing && b.fixing.ph === 'fix')); T.feed(b, b.max * .06, { k: 'misc' }); s.tick(2);
-  assert.ok(b.daze > 1 && d.hidden && !b.fed);
+  assert.ok(!(b.daze > 0) && b.fixing.ph === 'back' && d.hidden && !b.fed);
   assert.ok(s.until(() => !b.fixing)); assert.ok(d.hidden); assert.equal(b.x, b.home);
 });
 
@@ -3560,12 +3560,19 @@ test('Tumble: 6 rolls from wall to wall, each down the platform you are on when 
     for (let i = 0; i < 2000 && b.atk && b.atk.ph !== 'home'; i++) { const a = b.atk;
       if (a.k !== k && a.ph === 'hop') { k = a.k; wait = 0; assert.equal(a.lane, T.P.jt < 1 ? T.P.to : T.P.lane, 'aims at her platform'); lanes.push(a.lane) }
       wait += 1 / 60;
-      if (dodge && wait > .25 && a.ph !== 'roll' && T.P.lane === a.lane && T.P.jt >= 1) s.key(a.lane === 4 || (a.lane > 0 && a.k % 2) ? 'w' : 's');
+      if (dodge && wait > .2 && T.P.lane === a.lane && T.P.jt >= 1) s.key(a.lane === 4 || (a.lane > 0 && a.k % 2) ? 'w' : 's');
       const bx = b.x; ph = a.ph; T.P.inv = 0; T.P.fire = 9; T.P.hp = T.P.max; const h = T.P.hp; s.step(1); if (T.P.hp < h) hits++;
       if (ph === 'roll' && a.ph === 'roll' && a.k === k) { const v = b.x - bx; if (a.k > lanes.done) { assert.ok(Math.abs(v) > speed + .3, 'faster'); assert.equal(Math.sign(v), -dir, 'the other way') } lanes.done = a.k; speed = Math.abs(v); dir = Math.sign(v) } }
     assert.equal(lanes.length, 6); if (dodge) { assert.equal(hits, 0, `lane ${lane} x ${x}`); assert.ok(new Set(lanes).size >= 2, 'follows her') } else assert.ok(hits >= 4, `${hits} hits`);
     assert.ok(s.until(() => !b.atk, 600)); assert.equal(b.x, b.home);
   }
+});
+
+test('Tumble: from a wall he snaps to her platform and rolls straight back with no pause, and still leaves .45 s when she is right beside that wall', () => {
+  for (const x of [4, 60, 160, 250, 316]) { const s = panda('a3'), { T, b } = s; s.at(2, x); let wall = -1, n = 0, k = 0, first = 0;
+    for (let i = 0; i < 2000 && b.atk && b.atk.ph !== 'home'; i++) { const a = b.atk; T.P.inv = 0; T.P.fire = 9; const h = T.P.hp = T.P.max; s.at(2, x); s.step(1); if (!b.atk) break;
+      if (a.k !== k) { k = a.k; wall = i; n++; first = 1 } if (wall >= 0 && a.ph === 'roll') { const t = (i - wall) / 60, far = k % 2 ? x > 200 : x < 180; if (far && first) assert.ok(t < .1, `x ${x} roll ${k} waited ${t}`); first = 0; if (T.P.hp < h) assert.ok(t > .4, `x ${x} roll ${k} hit after ${t}`); if (T.P.hp < h || t > .5) wall = -1 } }
+    assert.ok(n >= 5); }
 });
 
 test('Bamboo Drop: 7 rounds of stalks wall off your space on every platform, there is always room to step aside, then he trips, without a daze', () => {
@@ -3812,6 +3819,23 @@ test('armadillo: a foe that survives the roll cannot hit Manda as she rolls back
   assert.equal(T.P.hp, T.P.max, 'no hit while landing back');
 });
 
+test('armadillo: she never flickers while the roll keeps her safe; a real hit still flickers', () => {
+  const { T, step } = startRun();
+  T.addWeapon('armadillo', 'shop'); T.st = 'play'; T.equip('armadillo');
+  T.G.quota = 1e9; T.G.spawn = 1e9; T.G.phase = 'fight'; T.en.length = 0; T.P.inv = 0;
+  T.mk('bear', T.P.lane, T.P.x + 30); const foe = T.en[0]; foe.hp = foe.max = 1e6; foe.sp = 0; const fx = foe.x;
+  let rolls = 0, safe = 0, was = null;
+  for (let i = 0; i < 60 * 8; i++) {
+    for (let j = T.en.length; j--;) if (T.en[j] !== foe) T.en.splice(j, 1); // no strays: a bite has its own flicker
+    foe.x = fx; T.P.shield = 0; step(1); assert.equal(T.G.hits, 0, 'nothing bit her'); if (T.P.roll && !was) rolls++; was = T.P.roll;
+    if (T.P.inv > 0) safe++; assert.ok(!T.blinkOff(12) && !T.blinkOff(14), 'flicker at frame ' + i);
+  }
+  assert.ok(rolls >= 3 && safe >= 60, JSON.stringify({ rolls, safe }));
+  T.P.roll = null; T.P.fire = 99; T.P.inv = 0; T.P.calm = 0; T.P.shield = 0; T.P.hp = T.P.max; T.hurt();
+  let off = 0; for (let i = 0; i < 60; i++) { T.en.length = 0; T.P.fire = 99; if (T.blinkOff(12)) off++; step(1) }
+  assert.ok(off > 10, 'a hit still flickers');
+});
+
 test('fresh from the oven gives +30% food up close', () => {
   const { T } = startRun();
   assert.equal(T.OVEN_MUL, 1.3);
@@ -3947,6 +3971,32 @@ test('new guns: squirrel and falcon feed the first animal; dolphin pierces all; 
   const { grubs } = gunRange('dolphin', 60);
   assert.ok(grubs.every(e => e.hp < 500), 'dolphin sonar hits all three');
   assert.ok(gunRange('redsquirrel', 60).made.length >= 4 * gunRange('falcon', 60).made.length);
+});
+
+test('red woodpecker runs 1.6x as fast while it is on your platform, and normally on the others', () => {
+  const dist = lane => {
+    const { T, step } = startRun(); T.G.quota = 1e9; T.G.spawn = 1e9; T.en.length = 0; T.mk('wpecker', 2, 330);
+    const w = T.en[0]; w.sp = 70; w.switchX = -99; w.hp = w.max = 99; lanePut(T, lane, 20); const x = w.x;
+    for (let i = 0; i < 60; i++) { T.P.fire = 9; step(1) } return x - w.x;
+  };
+  const far = dist(4), same = dist(2);
+  assert.ok(Math.abs(same / far - 1.6) < .03, 'ratio ' + same / far);
+});
+
+test('penguin: slides through the whole row, freezes only the first animal, slows the ones behind it, low food', () => {
+  const { T, key, step } = boot();
+  step(2); for (const k of ['s', 's', 's', 's', 's', 's', 'Enter']) key(k);
+  T.addWeapon('penguin', 'shop'); T.st = 'play'; T.equip('penguin'); T.G.quota = 1e9; T.G.spawn = 1e9;
+  T.en.length = 0; T.bul.length = 0; T.P.x = 40; lanePut(T, 2, 40);
+  for (const x of [250, 150, 200]) T.mk('grub', 2, x); // out of order on purpose: first means nearest
+  T.mk('grub', 3, 150);
+  const [far, near, mid, other] = T.en; for (const e of T.en) e.hp = e.max = 500;
+  T.WEAPONS.find(w => w.id === 'penguin').fire(); assert.equal(T.bul.length, 1); const b = T.bul[0];
+  let frozenOther = false, slowed = new Set(), nearSlow = false;
+  for (let i = 0; i < 90; i++) { T.P.inv = 9; T.P.fire = 9; step(1); if (mid.frozen || far.frozen) frozenOther = true; for (const e of [mid, far]) if (e.slow > 0) slowed.add(e); if (near.slow > 0) nearSlow = true; if (i === 40) assert.ok(near.frozen && near.stun > 0, 'the first one is frozen') }
+  assert.ok(!frozenOther && !nearSlow, 'only the first freezes, and it is not slowed'); assert.equal(slowed.size, 2, 'both behind it are slowed');
+  for (const e of [near, mid, far]) assert.ok(e.hp < 500 && e.hp > 499, 'low food each: ' + (500 - e.hp));
+  assert.equal(other.hp, 500, 'the other rows are untouched'); assert.ok(b.hit.size === 3);
 });
 
 test('peregrine falcon: one shot every 3 s; pierces only through animals it finishes, minus their food', () => {
@@ -4672,4 +4722,62 @@ test('earrings are capped: dragon at +100% food, serpent at +40% speed (+80% wit
   const { T } = startRun(); T.G.stageFood = 0; const m0 = T.dmgMul(); T.addItem('dragonear');
   T.G.stageFood = 500; assert.ok(Math.abs(T.dmgMul() / m0 - 1.5) < 1e-9, 'still grows 5% per 50 food'); T.G.stageFood = 5000; assert.ok(Math.abs(T.dmgMul() / m0 - 2) < 1e-9, 'stops at +100%');
   T.addItem('serpentear'); assert.ok(T.G.synOn.has('twinear')); assert.ok(Math.abs(T.dmgMul() / m0 - 2) < 1e-9); assert.ok(Math.abs(T.serpentBonus() - .8) < 1e-9);
+});
+
+test('Timber: 1.2 s of warning, enough to start half a second late and still reach the green platform from anywhere; standing still never works', () => {
+  for (let lane = 0; lane < 5; lane++) for (const late of [.5, 9]) for (let n = 0; n < 4; n++) {
+    const s = beaver(), { T, b } = s; for (let i = 0; i < 600 && b.x > b.home; i++) { T.P.inv = 9; T.P.fire = 9; s.step(1) }
+    for (const o of T.en) if (o.owner === b) o.wind = 0; b.gap = 9; b.fixing = null; b.ih = null; b.atk = { id: 'r1', t: 0 }; T.P.lane = T.P.from = T.P.to = lane; T.P.jt = 1; T.P.y = LANES[lane]; T.P.x = 60; let t = 0, hits = 0;
+    while (t < 1.4) { t += 1 / 60; const a = b.atk; if (a.ph === 'warn' && t > late && T.P.jt >= 1 && T.P.lane !== a.safe) s.key(a.safe < T.P.lane ? 'w' : 's'); T.P.inv = 0; T.P.shield = 0; T.P.fire = 9; b.eng && (b.eng.logs = [], b.eng.wat = []); const h = T.P.hp = T.P.max; s.step(1); if (T.P.hp < h) hits++ ; if (t > 1.1 && t < 1.15) assert.equal(b.atk.ph, 'warn', 'still a warning') }
+    assert.equal(b.atk.ph, 'block'); if (late < 1) assert.equal(hits, 0, `from ${lane}`); else assert.ok(hits, 'caught');
+  }
+});
+
+test('Timber: once the trunks clear he trips in front of the dams onto the green platform and is stunned for 3 s, harmless and easy to feed; then he goes home', () => {
+  for (let n = 0; n < 6; n++) { const s = beaver('r1'), { T, b } = s; s.at(n % 5); s.tick(1); const a = b.atk; s.at(a.safe); T.P.x = 60;
+    assert.ok(s.until(() => a.ph === 'block', 200, false)); assert.ok(!(b.daze > 0), 'not while the trunks are down'); assert.ok(s.until(() => b.daze > 0, 200, false)); assert.ok(!b.eng.trees, 'the way is clear');
+    assert.equal(b.lane, a.safe); assert.ok(b.x + b.w < 246 + 14 && b.x > 100, 'in front of the dam'); const h0 = b.hp; T.feed(b, 4, { k: 'misc' }); assert.ok(Math.abs(h0 - b.hp - 6) < .01, '50% more');
+    let t = 0; while (b.daze > 0 && t < 5) { t += 1 / 60; T.P.x = b.x + 10; T.P.inv = 0; T.P.fire = 9; T.P.shield = 0; b.eng.logs = []; b.eng.wat = []; const h = T.P.hp = T.P.max; s.step(1); assert.equal(T.P.hp, h, 'touching him is safe') } assert.ok(Math.abs(t - 3) < .1, 'for ' + t);
+    T.P.x = 4; assert.ok(s.until(() => !b.atk, 200)); assert.equal(b.x, b.home) }
+});
+
+test('Closing Jaws: the whole gap is always in the middle 70% of the stage, and a walk reaches it from every spot, slowed down too', () => {
+  for (const slow of [0, 1]) for (let n = 0; n < 60; n++) {
+    const q = gator('a1'), W = 384, x0 = 4 + (n * 23) % 317; q.at(n % 5, x0); q.T.P.shield = 0; const h = q.T.G.hits; let held = null, k0 = -1, wait = 0;
+    while (q.b.atk && q.b.atk.ph !== 'rise') {
+      const a = q.b.atk; if (slow) q.T.P.inkT = 5; q.T.P.inv = q.b.hidden ? 0 : 1; // his body can touch her while he sinks
+     
+      if (a.ph === 'warn' && a.k !== k0) { k0 = a.k; wait = 12; assert.ok(a.gx - 22 >= W * .15 - .01 && a.gx + 22 <= W * .85 + .01, 'gap at ' + a.gx); assert.ok(Math.abs(a.gx - q.T.P.x - 4) > 22, 'she always has to move'); assert.ok(a.gx + 22 < q.b.home, 'he never comes back up inside it') }
+      const d = a.ph === 'warn' ? a.gx - q.T.P.x - 4 : 0, want = wait-- > 0 || Math.abs(d) < 6 ? null : d < 0 ? 'a' : 'd';
+      if (want !== held) { if (held) q.key(held, 1); if (want) q.key(want); held = want }
+      q.tick(1, false);
+    }
+    if (held) q.key(held, 1); assert.equal(q.T.G.hits, h, 'dodged from ' + x0 + ' slow ' + slow);
+  }
+});
+test('Alligator at half health: red eyes, and every attack but the jaws is 25% faster', () => {
+  const time = (id, rage) => { const s = gator(id); s.b.atk = null; s.b.queue = [id]; s.b.gap = 0; s.at(2, 150); if (rage) s.b.hp = s.b.max / 2; assert.ok(s.until(() => s.b.atk)); assert.equal(s.b.atk.id, id); let n = 0; while (s.b.atk && n < 3000) { s.at(2, 150); s.tick(1); n++ } assert.equal(!!s.b.rage, rage); return n };
+  for (const id of ['a2', 'a3', 'r1']) { const k = time(id, false) / time(id, true); assert.ok(k > 1.18 && k < 1.32, id + ' ' + k) }
+  const j = time('a1', false) / time('a1', true); assert.ok(Math.abs(j - 1) < .02, 'jaws ' + j);
+});
+test('Alligator at half health: the faster rolls and whip still leave time for real hops', () => {
+  for (const lane of [0, 1, 2, 3, 4]) {
+    const go = gator('a3'), dir = lane <= 2 ? 's' : 'w'; go.b.hp = go.b.max / 2; go.b.rage = 1; go.at(lane); go.tick(12); go.T.P.shield = 0; go.T.P.inv = 0; let h = go.T.G.hits; assert.ok(go.b.atk.fast);
+    go.key(dir); go.tick(13, false); go.key(dir); go.until(() => !go.b.atk, 200, false); assert.equal(go.T.G.hits, h, 'whip from ' + lane);
+    const s = gator('a2'); s.b.hp = s.b.max / 2; s.b.rage = 1; s.at(lane, 150); s.T.P.shield = 0; h = s.T.G.hits; let k = -1, w = 0;
+    while (s.b.atk) { const a = s.b.atk; if (a.ph === 'spin' && a.k !== k) { k = a.k; w = 12 } if (a.ph === 'spin' && --w === 0) s.key(s.b.lane === 4 ? 'w' : 's'); s.T.P.inv = 0; s.tick(1, false) }
+    assert.equal(s.T.G.hits, h, 'rolls from ' + lane);
+  }
+});
+test('Blood Moon: STAY IN THE LIGHT stands in the beam from the howl until 1.5 s into the bites, and arrows point her back whenever she is outside', () => {
+  let calls = []; const ctx = new Proxy({}, { get: (o, k) => k === 'fillText' ? (s, x) => calls.push([String(s), x]) : k in o ? o[k] : () => ({}), set: (o, k, v) => (o[k] = v, true) });
+  const { T, key, step } = boot({ ctx }); step(2); for (const k of ['s', 's', 's', 's', 's', 's', 'Enter']) key(k); T.st = 'play'; T.en.length = 0; T.G.phase = 'boss'; T.G.stage = 15; T.G.lap = 3; T.G.bio[11] = 'NIGHT TAIGA';
+  T.spawnBoss('wolfalpha'); const b = T.en.find(e => e.d.boss); b.x = b.home; b.gap = 99; T.P.x = 150; b.atk = { id: 'r1', t: 0 }; const a = b.atk; let on = 0, off = 0, arrows = 0;
+  for (let i = 0; i < 700 && b.atk === a; i++) {
+    const out = i % 60 > 30; T.P.inv = 5; T.P.fire = 9; if (a.bx != null) T.P.x = out ? (a.bx > 150 ? 10 : 290) : a.bx - 4; calls = []; step(1); if (b.atk !== a) break;
+    const sign = calls.filter(q => q[0] === 'IN THE' && Math.abs(q[1] - a.bx) < 3).length, ar = calls.filter(q => q[0] === '<' || q[0] === '>'), tip = a.ph === 'howl' || a.pt > T.WOLF.moonT - 1.5;
+    if (Math.abs(a.pt - (T.WOLF.moonT - 1.5)) > .05) assert.equal(sign, tip ? 1 : 0, a.ph + ' ' + a.pt); tip ? on++ : off++;
+    if (i > 1 && Math.abs(T.P.x + 4 - a.bx) > a.hw + 3) { const w = T.P.x + 4 < a.bx ? '>' : '<'; assert.ok(ar.filter(q => q[0] === w).length >= 3, 'arrows ' + w); arrows++ }
+  }
+  assert.ok(on > 140 && off > 200 && arrows > 100, [on, off, arrows].join());
 });
