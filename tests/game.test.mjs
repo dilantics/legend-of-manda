@@ -4252,13 +4252,19 @@ const lionFight = (lane = 2, x = 100, atk) => { // the lion at home, Manda holdi
 };
 const face = (s, d) => { s.T.P.face = d };
 
-test('mountain lion: frozen while she faces him, creeps up when she does not, and turning round in time stops the pounce', () => {
+test('mountain lion: frozen while she faces him, creeps up fast when she does not, and turning round within a second stops the pounce', () => {
   const s = lionFight(2, 100), { T, b } = s; const x0 = b.x; for (let i = 0; i < 60; i++) frame(s); assert.equal(b.x, x0, 'frozen while watched');
-  face(s, -1); for (let i = 0; i < 60; i++) frame(s); assert.ok(b.x < x0 - 70, 'creeps up behind her back');
-  let i = 0; for (; i < 300 && !b.pc; i++) frame(s); assert.ok(b.pc, 'crouches when close'); face(s, 1); frame(s); assert.ok(!b.pc, 'faced: he backs off');
-  const q = lionFight(2, 100); face(q, -1); let hits = 0; for (let k = 0; k < 420; k++) hits += frame(q); assert.ok(hits >= 1, 'never turning round gets her pounced');
-  // hopping off his platform dodges it too
-  const h = lionFight(2, 100); face(h, -1); hits = 0; let done = 0; for (let k = 0; k < 420 && !done; k++) { hits += frame(h); if (h.b.pc && h.b.pc.t < .3 && h.T.P.lane === 2 && h.T.P.jt >= 1) h.key('w'); if (h.b.rest > .5) done = 1 } assert.ok(done); assert.equal(hits, 0);
+  face(s, -1); for (let i = 0; i < 33; i++) frame(s); assert.ok(b.x < x0 - 70, 'creeps up behind her back, faster than the old 95 px/s'); let i = 0; for (; i < 20 && !b.crouch; i++) frame(s); assert.ok(b.crouch, 'crouches as a warning'); assert.ok(!b.pc);
+  for (i = 0; i < 18; i++) frame(s); face(s, 1); for (i = 0; i < 90; i++) { assert.ok(!b.pc, 'faced: he backs off'); assert.equal(frame(s), 0) }
+});
+
+test('mountain lion: a back turned for a full second gets pounced on from anywhere, then he pounces back to where he was; hopping away after he jumps still dodges it', () => {
+  for (const [lane, x, bx, bl] of [[2, 100, 300, 2], [0, 60, 300, 4], [4, 200, 20, 0], [2, 160, 300, 2]]) for (const run of [0, 1]) {
+    const mk = () => { const s = lionFight(lane, x); s.b.x = bx; s.b.lane = bl; s.b.y = LANES[bl]; const d = bx > x ? -1 : 1; face(s, d); if (run) s.key(d < 0 ? 'a' : 'd'); return s }, s = mk(), { T, b } = s;
+    let n = 0, hits = 0; for (; n < 100 && !b.pc; n++) hits += frame(s); assert.ok(n >= 58 && n <= 76, 'after a second: ' + n); assert.equal(hits, 0); const from = [b.pc.x, b.pc.lane];
+    for (n = 0; n < 200 && b.pc; n++) hits += frame(s); assert.ok(hits >= 1, `pounced, lane ${lane} x ${x} run ${run}`); assert.deepEqual([b.x, b.lane], from, 'back where he was');
+    const q = mk(); while (!q.b.pc) frame(q); for (n = 0; n < 15; n++) hits = frame(q); q.key(q.T.P.lane < 4 ? 's' : 'w'); hits = 0; for (n = 0; n < 200 && q.b.pc; n++) hits += frame(q); assert.equal(hits, 0, `hop dodges, lane ${lane} x ${x} run ${run}`) }
+  const s = lionFight(2, 100); let k = 0; for (let i = 0; i < 900; i++) { face(s, i % 54 < 50 ? (s.b.x + 20 > s.T.P.x + 4 ? -1 : 1) : (s.b.x + 20 > s.T.P.x + 4 ? 1 : -1)); if (s.b.pc) k++; frame(s) } assert.equal(k, 0, 'under a second is never punished');
 });
 
 test('mountain lion: stared at for 1.5 s he leaps round behind her, never through her', () => {
@@ -4462,4 +4468,99 @@ test('the bestiary shows where each animal lives: its biome(s), City Plains, End
 
 test('the chimera has 3 heads: lion, goat and snake, and no eagle head', () => {
   const src = html.slice(html.indexOf('function drawChimera('), html.indexOf('function drawSkyFX(')); assert.ok(src.includes('// lion head') && src.includes('// goat:') && src.includes('// snake tail')); assert.ok(!/eagle/i.test(src));
+});
+
+test('phoenix: touching it between attacks hurts, by night and by day, after a short moment to step away', () => {
+  for (const day of [0, 1]) { const s = phxFight(day), { T, b } = s; for (let i = 0; i < 50; i++) { b.expo = 0; frame(s) } let hits = 0; for (let i = 0; i < 40; i++) { b.expo = 0; s.at(LANES.reduce((m, y, l) => Math.abs(y - b.y) < Math.abs(LANES[m] - b.y) ? l : m, 0), b.x + 16); hits += frame(s) } assert.ok(hits > 0, 'day ' + day); }
+  const q = phxFight(0, 2, 100, 'a1'), { T, b } = q; assert.ok(T.PHX.cold <= 2.7); let k = 0; for (; k < 900 && b.atk; k++) frame(q); assert.ok(b.swoop && b.calm > .4, 'a moment to step away after an attack'); for (k = 0; k < 45; k++) frame(q); assert.ok(!b.swoop);
+});
+
+// ---------- the Chimera: Three Moons ----------
+const chiFight = (lane = 2, x = 100, atk) => { // the Chimera at home, Manda holding fire
+  const s = beaver(), { T } = s; T.en.length = 0; T.G.stage = 25; T.G.lap = 5; T.G.bio[21] = 'SKYWARD CITADEL'; T.spawnBoss('chimera'); const b = T.en.find(e => e.d.boss);
+  T.P.shield = 0; T.P.inv = 9; T.P.fire = 99; b.x = b.home; b.lane = 2; b.y = 128; s.step(1); b.gap = 1e9; b.mt = 1e9; b.moon = 0; s.at(lane, x); b.atk = atk ? { id: atk, t: 0 } : null; return { ...s, b };
+};
+const chiApart = s => { s.b.atk = { id: 'r1', t: 0 }; for (let i = 0; i < 90 && !s.b.split; i++) frame(s); assert.ok(s.b.split) };
+
+test('chimera moons: lion wants melee, goat wants ranged, snake wants her on the move; the rest does 10%, or 25% with nothing that fits; oddballs count as both', () => {
+  const s = chiFight(), { T, b } = s, melee = T.WEAPONS.find(w => w.grp === 'melee' && !w.dele).id, ranged = 'archerfish', odd = T.WEAPONS.find(w => w.grp === 'odd').id;
+  const mul = (own, held, moon, src) => { T.P.own = own; T.P.w = held; b.moon = moon; return T.chiMul(b, src) }, shot = { k: 'shot', proj: {} }, mel = { k: 'melee' };
+  assert.deepEqual([mul([melee, ranged], melee, 0, mel), mul([melee, ranged], ranged, 0, shot), mul([ranged], ranged, 0, shot)], [1, .1, .25], 'lion moon');
+  assert.deepEqual([mul([melee, ranged], ranged, 1, shot), mul([melee, ranged], melee, 1, mel), mul([melee], melee, 1, mel)], [1, .1, .25], 'goat moon');
+  for (const m of [0, 1]) { assert.equal(mul([odd], odd, m, shot), 1); assert.equal(mul([ranged], ranged, m, { k: 'misc' }), 1, 'items count') }
+  assert.equal(mul([melee, ranged], melee, 0, { k: 'shot', proj: { from: ranged } }), .1, 'swapping after the shot does not help');
+  assert.equal(mul([ranged], ranged, 2, shot), .1, 'snake: standing still'); s.key('d'); s.step(2); assert.equal(mul([ranged], ranged, 2, shot), 1, 'snake: walking'); s.key('d', 1); s.step(2);
+  T.P.own = [ranged]; T.P.w = ranged; b.moon = 0; const h = b.hp; T.feed(b, 40, shot); assert.ok(b.hp < h && b.hp > h - 30, 'really weaker'); assert.ok(b.weak > 0);
+  b.moon = 0; b.mt = .05; for (const m of [1, 2, 0]) { for (let i = 0; i < 6; i++) frame(s); assert.equal(b.moon, m); b.mt = .05 } b.mt = 1; for (let i = 0; i < 70; i++) frame(s); assert.ok(b.mt > 11, '12 s each');
+});
+
+test('Pounce Chain: 3 pounces at where she is, each quicker; hopping once the mark locks is always enough', () => {
+  for (const lane of [0, 2, 4]) for (const x of [20, 150, 300]) { const s = chiFight(lane, x, 'a1'), { T, b, key } = s; let hits = 0, n = 0, was = '', t = 0;
+    for (let i = 0; i < 600 && b.atk; i++) { const a = b.atk; if (a.ph !== was) { was = a.ph; t = 0; if (was === 'air') n++ } t += 1 / 60; if (a.ph === 'lock' && t > .22 && T.P.jt >= 1 && T.P.lane === a.lane) key(T.P.lane > 2 ? 'w' : T.P.lane < 2 ? 's' : i % 2 ? 'w' : 's'); hits += frame(s) }
+    assert.equal(n, 3); assert.equal(hits, 0, `lane ${lane} x ${x}`); assert.equal(b.x, b.home); assert.ok(!(b.daze > 0));
+    const q = chiFight(lane, x, 'a1'); let h = 0; for (let i = 0; i < 600 && q.b.atk; i++) h += frame(q); assert.ok(h >= 3) }
+  assert.ok(boot().T.CHI.lock.every((v, i, l) => !i || v < l[i - 1]));
+});
+
+test('Forked Path: all 5 platforms are struck; 4 tails hurt, the head only steals the held animal until 10% of its health is dealt', () => {
+  for (let n = 0; n < 15; n++) { const s = chiFight(n % 5, 60 + n * 15, 'a3'), { T, b, key } = s; T.P.own = ['archerfish', 'owl', 'pigeon']; T.P.w = 'owl'; let hits = 0, wait = 0, hd = null; T.P.fire = 99;
+    for (let i = 0; i < 300 && b.atk; i++) { const a = b.atk; hd = a.head; wait += 1 / 60; if (wait > .25 && T.P.jt >= 1 && a.ph === 'warn' && T.P.lane !== hd) key(T.P.lane > hd ? 'w' : 's'); hits += frame(s) }
+    assert.equal(hits, 0, 'the head does no damage'); assert.ok(Math.abs(hd - n % 5) <= 2 && hd !== n % 5, 'near enough to reach'); assert.deepEqual(T.P.own, ['archerfish', 'pigeon']); assert.equal(b.loot.length, 1); assert.notEqual(T.P.w, 'owl');
+    b.hp -= b.max * .09; frame(s); assert.equal(b.loot.length, 1, 'not yet'); b.hp -= b.max * .02; frame(s); assert.equal(b.loot.length, 0); assert.ok(T.P.own.includes('owl'), 'back') }
+  const t = chiFight(2, 100, 'a3'); t.T.P.own = ['archerfish', 'owl']; t.T.P.w = 'owl'; let h = 0; for (let i = 0; i < 300 && t.b.atk; i++) h += frame(t); assert.ok(h >= 1, 'a tail hurts'); assert.equal(t.T.P.own.length, 2);
+  const o = chiFight(2, 100, 'a3'); o.T.P.own = ['archerfish']; o.T.P.w = 'archerfish'; frame(o); o.b.atk.head = 2; h = 0; for (let i = 0; i < 300 && o.b.atk; i++) h += frame(o); assert.equal(h, 0); assert.deepEqual(o.T.P.own, ['archerfish'], 'never her last one');
+  const w = chiFight(2, 100); w.T.P.own = ['archerfish', 'owl']; w.T.P.w = 'owl'; w.b.loot = [{ id: 'pigeon', at: -1 }]; w.b.moon = 1; w.T.feed(w.b, 1e6, { k: 'misc' }); assert.ok(w.b.fed && w.T.P.own.includes('pigeon'), 'befriending it gives everything back');
+});
+
+test('Thunderstorm: the old ultimate; lightning flashes first, and there are no gusts while they are apart', () => {
+  const s = chiFight(2, 100, 'a2'); let gust = 0, bolt = 0; const seen = new Set(); for (let i = 0; i < 400 && s.b.atk; i++) { frame(s); for (const f of s.T.bfx) if (!seen.has(f)) { seen.add(f); if (f.k === 'gust') gust++; if (f.k === 'bolt') bolt++ } } assert.ok(gust >= 3 && bolt >= 5, gust + ' ' + bolt); assert.ok(!s.b.atk);
+  const q = chiFight(2, 100); chiApart(q); q.b.atk = { id: 'a2', t: 0 }; gust = 0; for (let i = 0; i < 400 && q.b.atk; i++) { frame(q); gust += q.T.bfx.filter(f => f.k === 'gust').length } assert.equal(gust, 0);
+});
+
+test('Come Apart: lion, goat and snake share one health bar; 6 abilities, the ultimate in the middle is skipped, cooldowns 1 s then 2 s shorter, then they join up', () => {
+  const s = chiFight(2, 100), { T, b } = s; chiApart(s); let parts = T.chiParts(b); assert.deepEqual(parts.map(o => o.kind).sort(), ['goat', 'snake']);
+  const h0 = b.hp; T.feed(parts[0], 10, { k: 'misc' }); assert.ok(b.hp < h0, 'feeding a part feeds them all'); frame(s); assert.equal(parts[1].hp, b.hp);
+  b.gap = 1; const ids = [], gaps = []; let was = null, t = 0; for (let i = 0; i < 60 * 60 && b.split; i++) { if (i % 45 === 0) s.at((i / 45) % 5, 30 + (i * 7) % 260); T.P.own = ['archerfish']; T.P.w = 'archerfish'; T.P.inv = 9; T.P.hp = T.P.max; T.P.fire = 9; s.step(1); if (b.atk && b.atk !== was) { if (b.atk.id !== 'merge') { ids.push(b.atk.id); if (was) gaps.push(t) } was = b.atk } if (b.atk) t = 0; else t += .0167 }
+  assert.equal(ids.length, 6); assert.deepEqual(ids.slice(0, 3).sort(), ['a1', 'a2', 'a3']); assert.deepEqual(ids.slice(3).sort(), ['a1', 'a2', 'a3']); assert.notEqual(ids[2], ids[3]);
+  for (const g of gaps.slice(0, 3)) assert.ok(g > 2.7 && g < 3.6, 'gap ' + g); for (const g of gaps.slice(3)) assert.ok(g > 1.8 && g < 2.6, 'gap ' + g);
+  frame(s); assert.equal(T.chiParts(b).length, 0); assert.equal(b.x, b.home); assert.ok(!(b.daze > 0));
+});
+
+test('apart: the snake chases, the lion follows, the goat calls slow lightning on her spot; whoever casts stands still, and all of them are slower than she walks', () => {
+  const s = chiFight(2, 40), { T, b } = s; chiApart(s); b.gap = 1e9; const sn = T.chiParts(b).find(o => o.kind === 'snake'); const d0 = Math.abs(sn.x - 40), l0 = Math.abs(b.x - 40); let zap = 0, z = 0; for (let i = 0; i < 180; i++) { s.at(2, 40); const n = T.bfx.filter(f => f.k === 'bolt').length; if (n > z) zap++; z = n; T.P.inv = 9; s.step(1) }
+  assert.ok(Math.abs(sn.x - 40) < d0 - 60, 'the snake comes'); assert.ok(Math.abs(b.x - 40) < l0 - 50, 'the lion comes'); assert.ok(zap >= 1); assert.ok(T.CHI.zapWarn > T.CHI.boltWarn && T.CHI.snakeV < 110 && T.CHI.lionV < 110);
+  sn.ih = null; b.atk = { id: 'a3', t: 0 }; frame(s); const x = sn.x; for (let i = 0; i < 30; i++) frame(s); assert.equal(sn.x, x, 'casting: it stands still');
+});
+
+test('polar bear ice: a small crack at once, another look after 1 s, loose pieces before it breaks, then nothing at all until it is back; no normal platforms drawn over it', () => {
+  const s = bearFight(2, 100), { T, b } = s, c = T.iceCol(104), q = b.ice[2][c]; for (const r of b.ice) for (const o of r) o.st = 0; frame(s); const seen = [T.iceLook(q)]; let t = 0; const at = {}; at[seen[0]] = 0;
+  for (let i = 0; i < 400 && seen.length < 6; i++) { frame(s); t += 1 / 60; const k = T.iceLook(q); if (k !== seen[seen.length - 1]) { seen.push(k); at[k] = t } if (k === 'gone') { s.at(4, 300) } if (seen.includes('gone') && k === 'whole') break }
+  assert.deepEqual(seen, ['crack', 'split', 'loose', 'gone', 'whole']); assert.ok(Math.abs(at.split - 1) < .1 && Math.abs(at.gone - 2) < .1 && at.whole - at.gone > 2.8, JSON.stringify(at));
+  assert.ok(html.includes("if(!ice&&!sun)for(const y of L)"), 'the normal platforms stay out of the ice fight');
+});
+
+test('Breathing Hole: the bear leaves by the right edge and is not on screen until the attack is over', () => {
+  const s = bearFight(1, 130, 'a3'), { T, b } = s; let off = 0, on = 0; for (let i = 0; i < 700 && b.atk; i++) { const ph = b.atk.ph; if (['pick', 'bubble', 'jump'].includes(ph)) { if (b.hidden && b.x >= 384) off++; else on++ } T.P.inv = 9; s.step(1) } assert.ok(off > 300); assert.equal(on, 0); assert.ok(!b.hidden); assert.equal(b.x, b.home);
+});
+
+test('mountain lion: a rock slide warns for at least a second before anything falls', () => {
+  const s = lionFight(2, 160), { T, b } = s; assert.ok(T.LION.rocksWarn >= 1); b.gap = 5.5; b.rockT = null; for (let i = 0; i < 100 && !b.slide; i++) frame(s); assert.ok(b.slide); T.P.face = Math.sign(b.x + 20 - T.P.x - 4) || 1; b.rest = 99;
+  let n = 0; for (; n < 200; n++) if (frame(s)) break; assert.ok(n >= 57, 'first hit after ' + n + ' frames');
+});
+
+test('peregrine falcon: big single shots, but no more food per second than the best rapid guns (no boss-only cap)', () => {
+  const dps = id => {
+    const { T, step } = startRun();
+    T.addWeapon(id, 'shop'); T.st = 'play'; T.equip(id);
+    T.G.quota = 1e9; T.G.phase = 'fight'; T.en.length = 0; T.P.inv = 99;
+    T.mk('grub', T.P.lane, 220); const e = T.en[0]; e.sp = 0; e.hp = e.max = 1e7;
+    T.bul.length = 0; T.P.fire = 0;
+    for (let i = 0; i < 600; i++) { e.x = 220; if (T.P.ammo[id] != null) T.P.ammo[id] = 99; step(1) }
+    return { T, d: (1e7 - e.hp) / 10 };
+  };
+  const f = dps('falcon');
+  assert.equal(f.T.FALCON_DMG, 8);
+  const best = Math.max(dps('toucan').d, dps('hummingbird').d);
+  assert.ok(f.d <= best * 1.05, `falcon ${f.d.toFixed(1)}/s vs best rapid gun ${best.toFixed(1)}/s`);
+  assert.ok(f.d >= best * .75, 'still a top-tier gun');
 });
