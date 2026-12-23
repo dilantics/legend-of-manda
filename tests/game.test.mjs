@@ -2744,7 +2744,7 @@ test('Sucker Grab: always your platform, always a free one next to you; an arm h
   for (const lane of [0, 1, 2, 3, 4]) for (let n = 0; n < 6; n++) {
     const s = stage15('octopus', 'a1'), { T, b, key } = s; s.at(lane, 60 + n * 35); let hits = 0, waves = 0, k = -1, wait = 0;
     for (let i = 0; i < 900 && b.atk; i++) { const a = b.atk;
-      if (a.ph === 'warn') { if (a.k !== k) { k = a.k; waves++; wait = 0; const ls = a.arms.map(m => m.lane); assert.equal(new Set(ls).size, 3); assert.ok(ls.includes(T.P.lane)); assert.ok([-1, 1].some(d => T.P.lane + d >= 0 && T.P.lane + d < 5 && !ls.includes(T.P.lane + d))) } wait += 1 / 60;
+      if (a.ph === 'warn') { if (a.k !== k) { k = a.k; waves++; wait = 0; const ls = a.arms.map(m => m.lane); assert.equal(new Set(ls).size, 4); assert.ok(ls.includes(T.P.lane)); assert.ok([-1, 1].some(d => T.P.lane + d >= 0 && T.P.lane + d < 5 && !ls.includes(T.P.lane + d))) } wait += 1 / 60;
         if (wait > .25 && T.P.jt >= 1 && a.arms.some(m => m.lane === T.P.lane)) key(T.P.lane < 4 && !a.arms.some(m => m.lane === T.P.lane + 1) ? 's' : 'w') }
       hits += frame(s) }
     assert.equal(waves, 2); assert.equal(hits, 0, 'one hop in time is enough');
@@ -2781,7 +2781,7 @@ test('Eight-Arm Wheel: from anywhere there is a way round it, both ways, at walk
   for (const dir of [1, -1]) for (const lane of [0, 1, 2, 3, 4]) for (const x0 of [4, 60, 120, 250, 316]) {
     const s = stage15('octopus', 'r1'), { T, b } = s; s.at(lane, x0); s.tick(1); b.atk.dir = dir; assert.ok(s.until(() => b.atk.ph === 'spin1', 300)); const a = { ...b.atk };
     // search every way she could walk and hop: position in steps, platform, hop progress, target
-    let S = new Map([['s', [Math.round(x0 / V), lane, 0, lane]]]); const N = Math.floor(316 / V);
+    let S = new Map([['s', [Math.round(x0 / V), lane, 0, lane]]]); const N = Math.floor(316 / V); assert.equal(T.OCT.spokes, 8); assert.ok(T.OCT.wheelV[1] > T.OCT.wheelV[0] * 1.5, 'the second spin is much faster');
     for (const [dur, w] of [[T.OCT.wheelT, T.OCT.wheelV[0] * dir], [T.OCT.wheelStop, 0], [T.OCT.wheelT, -T.OCT.wheelV[1] * dir]]) for (let t = .05; t <= dur + 1e-9; t += .05) {
       a.ang += w * .05; const n = new Map(), frozen = w && t < .3;
       for (const [i, l, h, to] of S.values()) for (const d of frozen ? [0] : [-1, 0, 1]) { const i2 = i + d; if (i2 < 0 || i2 > N) continue;
