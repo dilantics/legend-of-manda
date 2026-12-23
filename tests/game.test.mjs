@@ -284,16 +284,15 @@ test('the Mountain Lion runs pounce, stalk, scent pounce and night hunt, and a c
   T.G.phase = 'fight'; T.spawnBoss('lion');
   const b = T.en[T.en.length - 1];
   assert.equal(b.type, 'lion');
-  const seen = new Set(); let waves = 0, marks = 0, dark = 0, hidden = 0, dazed = 0, home = true;
+  const seen = new Set(); let hidden = 0, dazed = 0, home = true;
   for (let i = 0; i < 60 * 60; i++) {
     T.P.hp = T.P.max; T.P.inv = 5; step(1);
     if (b.atk) seen.add(b.atk.id);
-    waves = Math.max(waves, T.lionW.length); marks = Math.max(marks, T.scents.length);
-    dark = Math.max(dark, T.night); if (b.hidden) hidden++; if (b.daze > 0) dazed++;
+    if (b.hidden) hidden++; if (b.daze > 0) dazed++;
     if (seen.size === 4 && !b.atk) break;
   }
   assert.deepEqual([...seen].sort(), ['a1', 'a2', 'a3', 'r1']);
-  assert.ok(waves >= 2 && marks === 1 && dark > .9 && hidden > 0, 'pounce waves, one scent mark at a time, darkness and hiding');
+  assert.ok(hidden > 0, 'climbs out of sight for the Ledge Drop');
   assert.equal(dazed, 0, 'no ultimate daze (Roger 2026-12-23)');
 });
 
@@ -808,7 +807,7 @@ test('bosses roam and stalk the player between attacks, and every attack still p
       if (b.atk) seen.add(b.atk.id);
       if (b.x <= b.home) entered = true;
       if (entered && !b.atk && !b.hidden && !b.daze) { idleLanes.add(b.lane); idleY.add(Math.round(b.y)); minX = Math.min(minX, b.x);
-        assert.ok(b.x >= b.home - 81 && b.x <= 400, id + ' stays near its spot while idle: x=' + Math.round(b.x)) }
+        if (id !== 'lion') assert.ok(b.x >= b.home - 81 && b.x <= 400, id + ' stays near its spot while idle: x=' + Math.round(b.x)) }
     }
     assert.deepEqual([...seen].sort(), ['a1', 'a2', 'a3', 'r1'], id + ' ran every attack');
     if (id === 'eagle') assert.ok(idleY.size > 3, 'eagle shifts up and down');
@@ -1622,28 +1621,6 @@ test('pause menu: resume, settings and quit buttons, plus the collection with a 
   step(3);
   // back up to the buttons and over to QUIT TO TITLE
   key('w'); key('Enter'); assert.equal(T.st, 'title', 'up from the right column lands on QUIT TO TITLE');
-});
-
-test('mountain lion scent pounce: marks one spot at a time, then crashes down through every platform', () => {
-  const { T, step } = startRun();
-  T.G.phase = 'fight'; T.spawnBoss('lion'); const b = T.en.find(e => e.d.boss);
-  for (let i = 0; i < 400 && b.x > b.home; i++) step(1);
-  T.P.lane = 0; T.P.y = 56; T.P.x = 150;
-  b.atk = { id: 'a3', t: 0, pt: 0 }; step(1);
-  assert.equal(T.scents.length, 1, 'one mark'); assert.equal(T.scents[0].lane, 0);
-  const mx = T.scents[0].x + T.scents[0].w / 2;
-  // step off the mark's platform but stay in its column, on the bottom platform: the fall still hits
-  T.P.lane = 4; T.P.y = 200; T.P.jt = 1; T.P.x = mx - 4; T.P.inv = 0; T.P.hp = T.P.max;
-  let maxMarks = 1, lowest = 0, hit = false;
-  for (let i = 0; i < 60 * 8 && b.atk; i++) {
-    T.P.x = mx - 4; if (T.P.hp < T.P.max) hit = true; T.P.hp = T.P.max;
-    maxMarks = Math.max(maxMarks, T.scents.length); if (b.atk && b.atk.ph === 'fall') lowest = Math.max(lowest, b.y);
-    step(1);
-  }
-  assert.ok(hit, 'the fall hits Manda on the bottom platform');
-  assert.equal(maxMarks, 1, 'never more than one mark');
-  assert.ok(lowest > 190, 'falls all the way to the bottom platform');
-  assert.ok(!b.atk, 'finishes and goes home'); assert.equal(T.scents.length, 0);
 });
 
 test('developer mode: only for DILANTICS, gives any animal or item, jumps to any boss stage, stays off the leaderboard', () => {
@@ -3437,15 +3414,6 @@ test('ironhorn ram: Iron Badlands boss runs ledge break, rockslide, horn hook an
   b.hp = b.max * .4; const n0 = T.en.length; run('a1', () => false); assert.ok(b.rage); assert.ok(T.en.filter(e => e.type === 'barkscorpion').length >= 3, 'enraged: calls scorpions');
 });
 
-test('mountain lion on the peak: landings knock rocks loose and the night hunt turns into a whiteout', () => {
-  const { T, step } = startRun();
-  T.st = 'play'; T.G.quota = 1e9; T.G.stage = 20; T.G.lap = 4; T.G.phase = 'fight'; T.en.length = 0; T.G.bio[16] = 'MOUNTAIN PEAK';
-  T.spawnBoss(); const b = T.en.find(e => e.d.boss); assert.equal(b.type, 'lion');
-  for (let i = 0; i < 200; i++) { T.P.hp = T.P.max; T.P.inv = 99; step(1) }
-  b.gap = 99; b.atk = { id: 'a1', t: 0 }; let rocks = 0; for (let i = 0; i < 400 && b.atk; i++) { T.P.hp = T.P.max; T.P.inv = 99; step(1); rocks = Math.max(rocks, T.bfx.filter(f => f.k === 'rock').length) }
-  assert.ok(rocks >= 1, 'pounce landings drop rocks');
-});
-
 test('top strip when idle: "STAGE n: BIOME" on the left and the active hazard in red on the right, and it fits', () => {
   const { T } = startRun();
   T.st = 'play'; T.G.phase = 'fight';
@@ -4288,4 +4256,71 @@ test('hedgehog needles pop on their own after 3 s, or all together for bonus foo
   assert.ok(r.made.every(b => !b.home), 'no homing');
   const n = g.needles; assert.ok(n > 0 && n < T.NEEDLE_MAX);
   r.T.addWeapon('archerfish', 'shop'); r.T.equip('archerfish'); assert.equal(g.needles, n, 'swap does not pop');
+});
+
+// ---------- the Mountain Lion: "Don't turn your back" (Roger 2026-12-23) ----------
+const lionFight = (lane = 2, x = 100, atk) => { // the lion at home, Manda holding fire and facing right
+  const s = beaver(), { T } = s; T.en.length = 0; T.G.stage = 20; T.G.lap = 4; T.G.bio[16] = 'MOUNTAIN PEAK'; T.spawnBoss('lion'); const b = T.en.find(e => e.d.boss);
+  b.x = T.LION.home; b.in = 1; b.lane = 2; b.y = 128; b.gap = 1e9; T.P.shield = 0; T.P.fire = 99; T.P.face = 1; s.at(lane, x); b.atk = atk ? { id: atk, t: 0 } : null; return { ...s, b };
+};
+const face = (s, d) => { s.T.P.face = d };
+
+test('mountain lion: frozen while she faces him, creeps up when she does not, and turning round in time stops the pounce', () => {
+  const s = lionFight(2, 100), { T, b } = s; const x0 = b.x; for (let i = 0; i < 60; i++) frame(s); assert.equal(b.x, x0, 'frozen while watched');
+  face(s, -1); for (let i = 0; i < 60; i++) frame(s); assert.ok(b.x < x0 - 70, 'creeps up behind her back');
+  let i = 0; for (; i < 300 && !b.pc; i++) frame(s); assert.ok(b.pc, 'crouches when close'); face(s, 1); frame(s); assert.ok(!b.pc, 'faced: he backs off');
+  const q = lionFight(2, 100); face(q, -1); let hits = 0; for (let k = 0; k < 420; k++) hits += frame(q); assert.ok(hits >= 1, 'never turning round gets her pounced');
+  // hopping off his platform dodges it too
+  const h = lionFight(2, 100); face(h, -1); hits = 0; let done = 0; for (let k = 0; k < 420 && !done; k++) { hits += frame(h); if (h.b.pc && h.b.pc.t < .3 && h.T.P.lane === 2 && h.T.P.jt >= 1) h.key('w'); if (h.b.rest > .5) done = 1 } assert.ok(done); assert.equal(hits, 0);
+});
+
+test('mountain lion: stared at for 1.5 s he leaps round behind her, never through her', () => {
+  for (const lane of [0, 2, 4]) { const s = lionFight(lane, 200), { b, T } = s; let hits = 0, k = 0; for (; k < 240 && !(b.x + b.w < 200 && !b.leap); k++) hits += frame(s); assert.ok(k < 240, 'gets behind her'); assert.equal(hits, 0); assert.ok(!T.lionSeen(b)) }
+});
+
+test('mountain lion: hiding against a wall brings a rock slide down it, with time to walk out', () => {
+  for (const [x, k] of [[4, 'd'], [318, 'a']]) { const s = lionFight(0, x), { b } = s; b.x = 160; b.rest = 99; let n = 0; for (; n < 300 && !b.slide; n++) frame(s); assert.ok(b.slide, 'after 2.2 s');
+    const t = lionFight(0, x); t.b.x = 160; t.b.rest = 99; while (!t.b.slide) frame(t); let hs = 0; for (let i = 0; i < 100; i++) hs += frame(t); assert.ok(hs > 0, 'hits her if she stays');
+    for (let i = 0; i < 15; i++) frame(s); s.key(k); let h = 0; for (let i = 0; i < 45; i++) h += frame(s); s.key(k, 1); for (let i = 0; i < 30; i++) h += frame(s); assert.equal(h, 0, 'walking out in time is safe') }
+});
+
+test('Read the Tail: 4 rakes of her platform and the one the tail points to; hopping the other way always works, standing still never does', () => {
+  for (const lane of [0, 1, 2, 3, 4]) for (let n = 0; n < 6; n++) {
+    const s = lionFight(lane, 30 + n * 50, 'a1'), { T, b, key } = s; let hits = 0, k = -1, wait = 0;
+    for (let i = 0; i < 1200 && b.atk; i++) { const a = b.atk; if (a.ph === 'tail') { if (a.k !== k) { k = a.k; wait = 0 } wait = b.tail === s.was ? wait + 1 / 60 : 0; s.was = b.tail; if (wait > .25 && !a.swap && T.P.lane === a.lane && T.P.jt >= 1) key(b.tail < 0 ? 's' : 'w') } hits += frame(s) }
+    assert.equal(k, 3); assert.equal(hits, 0, 'lane ' + lane);
+    const q = lionFight(lane, 30 + n * 50, 'a1'); let h = 0; for (let i = 0; i < 1200 && q.b.atk; i++) h += frame(q); assert.ok(h >= 4) }
+});
+
+test("Cat's Game: 6 paw slams that follow her; there is always a way out by walking or hopping, and standing still is hit", () => {
+  let tot = 0, runs = 0;
+  for (const lane of [0, 1, 2, 3, 4]) for (const x of [6, 60, 160, 250, 316]) {
+    const s = lionFight(lane, x, 'a2'), { T, b, key } = s, R = T.LION.pawR; let hits = 0, held = null, k = -1, t = 0, slams = 0; const hold = d => { if (held === d) return; if (held) key(held, 1); held = d; if (d) key(d) };
+    for (let i = 0; i < 1500 && b.atk; i++) { const a = b.atk, px = T.P.x + 4;
+      if (a.mk) { if (a.k !== k) { k = a.k; t = 0; slams++ } t += 1 / 60; const m = a.mk, rest = a.paws[0];
+        if (t > .2 && T.P.jt >= 1 && T.P.lane >= m.l0 && T.P.lane <= m.l1 && Math.abs(px - m.x) < R + 4) { const free = [T.P.lane - 1, T.P.lane + 1].find(l => l >= 0 && l < 5 && (l < m.l0 || l > m.l1) && !(rest && l >= rest.l0 && l <= rest.l1 && Math.abs(px - rest.x) < R + 4));
+          if (free != null) key(free < T.P.lane ? 'w' : 's'); else hold(px > m.x ? 'd' : 'a') } } else hold(null);
+      hits += frame(s) }
+    hold(null); assert.equal(slams, 6); tot += hits; runs++;
+    const q = lionFight(lane, x, 'a2'); let h = 0; for (let i = 0; i < 1500 && q.b.atk; i++) h += frame(q); assert.ok(h >= 6) }
+  assert.equal(tot, 0, 'hits over ' + runs + ' runs: ' + tot);
+});
+
+test('Ledge Drop: he drops down the pebbles to her platform; step aside, then turn to face him and he backs off', () => {
+  for (const lane of [0, 2, 4]) for (const x of [60, 160, 280]) for (const turn of [1, 0]) {
+    const s = lionFight(lane, x, 'a3'), { T, b, key } = s; let hits = 0, held = null, falls = 0, was = ''; const hold = d => { if (held === d) return; if (held) key(held, 1); held = d; if (d) key(d) };
+    for (let i = 0; i < 1500 && b.atk; i++) { const a = b.atk; if (a.ph === 'fall' && was !== 'fall') falls++; was = a.ph;
+      if (a.ph === 'lock' && a.pt < .3 || a.ph === 'fall') hold(a.x > 160 ? 'a' : 'd'); else if (a.ph === 'turn' && turn && a.pt < .2 && !T.lionSeen(b)) hold(b.x + 20 > T.P.x + 4 ? 'd' : 'a'); else hold(null);
+      hits += frame(s) }
+    hold(null); assert.equal(falls, 3); if (turn) assert.equal(hits, 0, lane + ' ' + x); else assert.ok(hits >= 1, 'with her back turned he pounces') }
+});
+
+test('The Chase: she must keep running from the avalanche; the boulders always leave a gap one platform away at most, and each hit lets him gain', () => {
+  for (let n = 0; n < 6; n++) { const s = lionFight(n % 5, 60 + n * 40, 'r1'), { T, b, key } = s; let hits = 0, waves = 0, last = 0; key('d'); let held = 1;
+    for (let i = 0; i < 900 && b.atk; i++) { const a = b.atk; if ((a.n || 0) !== last) { last = a.n; waves++; assert.ok(new Set(a.rocks.filter(r => r.x > 380).map(r => r.lane)).size <= 4) }
+      if (T.P.x > 170 && held) { key('d', 1); held = 0 } if (T.P.x < 120 && !held) { key('d'); held = 1 }
+      const px = T.P.x + 4, near = (a.rocks || []).filter(r => r.x > px - 14).sort((p, q) => p.x - q.x), f = near[0]; if (f && T.P.jt >= 1) { const w = near.filter(r => r.x < f.x + 20).map(r => r.lane); if (w.includes(T.P.lane) && f.x - px < 130) { const free = [0, 1, 2, 3, 4].filter(l => !w.includes(l)).sort((p, q) => Math.abs(p - T.P.lane) - Math.abs(q - T.P.lane))[0]; key(free < T.P.lane ? 'w' : 's') } }
+      hits += frame(s) }
+    if (held) key('d', 1); assert.ok(!b.atk); assert.ok(waves >= 6, 'waves ' + waves); assert.equal(hits, 0, 'a good run is clean') }
+  const q = lionFight(2, 100, 'r1'); let h = 0, k = 0; for (let i = 0; i < 900 && q.b.atk; i++) { h += frame(q); k = Math.max(k, q.b.atk ? q.b.atk.k : 0) } assert.ok(h >= 3, 'standing still is caught'); assert.ok(k >= 1, 'a boulder lets him gain');
 });
