@@ -3511,7 +3511,7 @@ test('skyward citadel: gusts hurt and throw you; alpine swifts swoop over 3 plat
 });
 
 // ---------- 12 generalist animals (Dec 2026) ----------
-const NEW_GUNS = { spitllama: 1, redsquirrel: 1, otter: 1, hedgehog: 1, wolf: 2, fox: 2, toucan: 2, raccoon: 2, falcon: 3, orca: 3, tiger: 3, dolphin: 3 };
+const NEW_GUNS = { slug: 1, spitllama: 1, redsquirrel: 1, otter: 1, hedgehog: 1, wolf: 2, fox: 2, toucan: 2, raccoon: 2, falcon: 3, orca: 3, tiger: 3, dolphin: 3 };
 // fires one animal at a row of tough grubs on Manda's platform and returns them (and every shot it made)
 function gunRange(id, frames, xs = [120, 150, 180]) {
   const { T, step } = startRun();
@@ -3524,7 +3524,7 @@ function gunRange(id, frames, xs = [120, 150, 180]) {
   return { T, grubs, made };
 }
 
-test('the 12 new animals are in the game at their rarities, with sprites and short tooltips', () => {
+test('the new animals are in the game at their rarities, with sprites and short tooltips', () => {
   const { T } = startRun();
   for (const [id, rar] of Object.entries(NEW_GUNS)) {
     const w = T.WEAPONS.find(x => x.id === id); assert.ok(w, id + ' exists');
@@ -3535,19 +3535,52 @@ test('the 12 new animals are in the game at their rarities, with sprites and sho
   }
 });
 
-test('new guns: llama, squirrel, hedgehog and falcon feed the first animal; otter and hedgehog pierce 1; dolphin pierces all', () => {
-  for (const id of ['spitllama', 'redsquirrel', 'falcon']) {
+test('new guns: squirrel and falcon feed the first animal; dolphin pierces all; squirrel is the rapid one', () => {
+  for (const id of ['redsquirrel', 'falcon']) {
     const { grubs } = gunRange(id, 60);
     assert.ok(grubs[0].hp < 500 && grubs[1].hp === 500, id + ' hits only the first');
   }
-  for (const id of ['otter', 'hedgehog']) {
-    const { grubs } = gunRange(id, 60);
-    assert.ok(grubs[0].hp < 500 && grubs[1].hp < 500 && grubs[2].hp === 500, id + ' hits two');
-  }
   const { grubs } = gunRange('dolphin', 60);
   assert.ok(grubs.every(e => e.hp < 500), 'dolphin sonar hits all three');
-  // squirrel is the rapid one: far more shots than the llama in the same second
-  assert.ok(gunRange('redsquirrel', 60).made.length >= 2 * gunRange('spitllama', 60).made.length);
+  assert.ok(gunRange('redsquirrel', 60).made.length >= 4 * gunRange('falcon', 60).made.length);
+});
+
+test('blue rework: llama glob splashes a close neighbour, not a far one', () => {
+  const { T, grubs } = gunRange('spitllama', 20, [120, 138, 200]);
+  assert.ok(grubs[0].hp < 500 && grubs[1].hp < 500, 'direct hit + splash');
+  assert.equal(grubs[2].hp, 500, 'out of splash range');
+  assert.ok(500 - grubs[1].hp < 500 - grubs[0].hp, 'splash is weaker');
+  assert.equal(T.LLAMA_SPLASH, .5);
+});
+
+test('blue rework: otter stone ricochets onto the next platform toward an animal there', () => {
+  const { T, step } = startRun();
+  T.addWeapon('otter', 'shop'); T.st = 'play'; T.equip('otter');
+  T.G.quota = 1e9; T.G.phase = 'fight'; T.en.length = 0; T.P.inv = 99;
+  const put = l => { T.P.lane = T.P.from = T.P.to = l; T.P.y = LANES[l]; T.P.x = 80 }; put(2);
+  T.mk('grub', 2, 120); T.mk('grub', 3, 260); T.mk('grub', 1, 120 + 30);
+  const [a, b, c] = T.en; for (const e of T.en) { e.sp = 0; e.hp = e.max = 500 }
+  T.en.splice(2, 1); // only platform 3 has an animal ahead, so the stone goes down
+  T.bul.length = 0; T.P.fire = 0;
+  for (let i = 0; i < 90; i++) { a.x = 120; b.x = 260; step(1); if (i === 2) T.P.fire = 99 }
+  assert.ok(a.hp < 500, 'first hit on her platform');
+  assert.ok(b.hp < 500, 'the ricochet skimmed along platform 3 and hit it');
+});
+
+test('blue rework: hedgehog needles home a little, stick, and the 5th pops for bonus food', () => {
+  const { T, grubs, made } = gunRange('hedgehog', 60 * 2, [150]);
+  assert.ok(made.length >= 10, 'fast stream');
+  assert.ok(made.every(b => b.home && b.homeV < 180), 'light homing');
+  const e = grubs[0];
+  assert.ok(500 - e.hp > made.filter(b => b.hit.size).length * made[0].dmg + 1, 'pops added bonus food');
+  assert.ok(e.needles < T.NEEDLE_POP);
+});
+
+test('slug is a shotgun: 6 pellets, short range, far stronger up close', () => {
+  const near = gunRange('slug', 14, [100]), far = gunRange('slug', 60, [300]);
+  assert.equal(near.made.length, near.T.SLUG_PELLETS);
+  assert.ok(near.grubs[0].hp < 500 - near.made[0].dmg * 3, 'most pellets hit up close');
+  assert.equal(far.grubs[0].hp, 500, 'pellets fade before 300 px');
 });
 
 test('new guns: wolf fires 3 in a row, fox double-taps with a harder 2nd shot, tiger crits every 4th', () => {
@@ -3560,7 +3593,7 @@ test('new guns: wolf fires 3 in a row, fox double-taps with a harder 2nd shot, t
 });
 
 test('new guns: toucan fruit is slow and heavy, raccoon throws all three kinds of trash, orca torpedo splits on hit', () => {
-  const tou = gunRange('toucan', 5).made[0], ll = gunRange('spitllama', 5).made[0];
+  const tou = gunRange('toucan', 5).made[0], ll = gunRange('redsquirrel', 5).made[0];
   assert.ok(tou.vx < ll.vx && tou.dmg > 2 * ll.dmg);
   const rac = gunRange('raccoon', 60 * 8, [300]).made.filter(b => b.trash);
   assert.equal(new Set(rac.map(b => b.col)).size, 3, 'can, core and cap all show up');
