@@ -1414,9 +1414,11 @@ test('developer mode: only for DILANTICS, gives any animal or item, jumps to any
   // give: animals tab, then items tab
   key('g'); assert.equal(T.st, 'dev');
   for (let i = 0; i < 5; i++) key('d'); key('Enter');
-  assert.equal(T.P.w, T.WEAPONS[5].id, 'picked animal is held');
-  key('e'); key('Enter'); assert.ok(T.P.items.has(T.ITEMS[0].id));
-  key('Enter'); assert.ok(!T.P.items.has(T.ITEMS[0].id), 'items toggle off');
+  const byName = l => l.slice().sort((x, y) => x.name.localeCompare(y.name)); // the dev menu is alphabetical
+  assert.equal(T.P.w, byName(T.WEAPONS)[5].id, 'picked animal is held');
+  const it0 = byName(T.ITEMS.concat(T.ACTIVES))[0], isItem = T.ITEMS.includes(it0), on = () => isItem ? T.P.items.has(it0.id) : T.P.act && T.P.act.id === it0.id;
+  key('e'); key('Enter'); assert.ok(on(), 'first item in the list given');
+  if (isItem) { key('Enter'); assert.ok(!on(), 'items toggle off') }
   key('Escape'); assert.equal(T.st, 'play');
   // boss jump: lion as boss 3 -> stage 15
   key('b'); assert.equal(T.st, 'devboss');
@@ -3673,4 +3675,13 @@ test('orca: bigger, slower torpedo that bursts into an orca tail: 2 diagonal + 3
   assert.equal(kids.length, 5, 'five pieces');
   assert.equal(kids.filter(b => b.vy).length, 2, 'two diagonal'); assert.equal(kids.filter(b => !b.vy).length, 3, 'three in the lane');
   assert.equal(new Set(kids.filter(b => !b.vy).map(b => b.vx)).size, 3, 'the lane ones string out');
+});
+
+test('dev menu lists animals and items alphabetically', () => {
+  const { T } = startRun();
+  for (const tab of [0, 1]) {
+    T.dev = { tab, sel: 0 }; const names = T.devList().map(x => x.name);
+    assert.deepEqual(names, names.slice().sort((a, b) => a.localeCompare(b)), 'tab ' + tab);
+    assert.ok(names.length > 20);
+  }
 });
