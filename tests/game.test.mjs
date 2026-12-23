@@ -3662,3 +3662,15 @@ test('hedgehog: holding fire pops the needles with a small burst animation', () 
   r.step(Math.ceil(T.NPOP_T * 60) + 2); assert.ok(!T.fx.some(f => f.k === 'npop'), 'animation ends');
   T.keys.hold = 0;
 });
+
+test('orca: bigger, slower torpedo that bursts into an orca tail: 2 diagonal + 3 down the lane', () => {
+  const { T } = startRun();
+  const w = T.WEAPONS.find(x => x.id === 'orca'); assert.equal(w.cd, 1.1);
+  const { grubs, made } = gunRange('orca', 50, [120]);
+  assert.ok(made[0].w >= 10 && made[0].h >= 5 && made[0].vx === 190, 'big slow torpedo');
+  assert.ok(grubs[0].hp < 500);
+  const kids = made.filter(b => b.seed);
+  assert.equal(kids.length, 5, 'five pieces');
+  assert.equal(kids.filter(b => b.vy).length, 2, 'two diagonal'); assert.equal(kids.filter(b => !b.vy).length, 3, 'three in the lane');
+  assert.equal(new Set(kids.filter(b => !b.vy).map(b => b.vx)).size, 3, 'the lane ones string out');
+});
