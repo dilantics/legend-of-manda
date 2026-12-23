@@ -660,6 +660,70 @@ test('Pipaw: rare, slow, a sprinting black dog that pierces everything on its pl
   assert.ok(multi, 'one dog fed two animals');
 });
 
+test('Pipaw: fired at any moment of a hop, the dog runs on the floor of the platform she is hopping to and feeds the whole row', () => {
+  const { T, step } = startRun(); T.addWeapon('pipaw', 'shop'); T.st = 'play'; T.equip('pipaw'); T.G.quota = 1e9; T.G.phase = 'fight';
+  const fire = T.WEAPONS.find(w => w.id === 'pipaw').fire;
+  for (const [from, to] of [[2, 1], [2, 3], [0, 1], [4, 3], [2, 2]]) for (const jt of [0, .2, .4, .6, .8, .95]) {
+    T.en.length = 0; T.bul.length = 0; for (const x of [150, 190]) T.mk('grub', to, x);
+    const row = T.en.slice(); for (const e of row) { e.hp = e.max = 500; e.sp = 0 }
+    lanePut(T, from, 40); if (from !== to) { T.P.to = to; T.P.jt = jt; T.P.y = LANES[from] + (LANES[to] - LANES[from]) * jt - Math.sin(Math.PI * jt) * 10 }
+    fire(); const b = T.bul[0]; assert.equal(b.y + b.h, LANES[to], 'paws on the floor');
+    for (let i = 0; i < 60; i++) { T.P.fire = 9; T.P.inv = 9; step(1) }
+    assert.ok(row.every(e => b.hit.has(e)), `missed: hop ${from} to ${to} at ${jt}`);
+  }
+});
+
+test('Pipaw: the hitbox is the whole lane: every kind of animal is hit, tall, small or in the air, even behind a shell', () => {
+  const { T, step } = startRun(); T.addWeapon('pipaw', 'shop'); T.st = 'play'; T.equip('pipaw'); T.G.quota = 1e9; T.G.phase = 'fight';
+  const fire = T.WEAPONS.find(w => w.id === 'pipaw').fire, types = Object.keys(T.FOES).filter(k => !T.FOES[k].boss && !T.FOES[k].part && k !== 'canlid'); // the lid is the raccoon's own prop
+  const missed = []; let n = 0;
+  for (const type of types) for (const up of [0, 30]) {
+    T.en.length = 0; T.bul.length = 0; lanePut(T, 1, 40); T.P.to = 2; T.P.jt = .3; T.P.y = LANES[1] + 5;
+    T.mk('turtle', 2, 80); T.mk(type, 2, 150); T.mk('grub', 1, 150); T.mk('grub', 3, 150);
+    const [shell, e, above, below] = T.en; if (!below) continue; let inLane = 0; e.y = LANES[2] - up; for (const o of T.en) o.hp = o.max = 1e6;
+    fire(); const b = T.bul[0]; assert.equal(b.y + b.h, LANES[2]);
+    for (let i = 0; i < 90 && !b.dead; i++) { // held in place, so only the hitbox is tested
+      shell.hide = 1; shell.x = 80; e.x = 150; e.lane = 2; e.y = LANES[2] - up; e.hidden = 0; e.up = 1; e.under = 0; e.submerged = 0; e.cling = 0; e.seen = 1; e.dig = 0;
+      T.P.fire = 9; T.P.inv = 9; step(1); if (inLane < 3) inLane = e.lane === 2 && !e.submerged && !e.hidden && !e.under && !e.cling && b.x < e.x + e.w && b.x + b.w > e.x ? inLane + 1 : 0; // some fly from lane to lane, and nothing can hit one that is underwater or hiding
+      assert.ok(b.y + b.h === LANES[2], 'y never changes');
+    }
+    if (inLane >= 3) n++; if (inLane >= 3 && !b.hit.has(e)) missed.push(type + '@' + up); assert.ok(b.hit.has(shell)); assert.ok(!b.hit.has(above) && !b.hit.has(below), 'only its own lane');
+  }
+  assert.ok(n > 80, n + ' checked'); assert.deepEqual(missed, []);
+});
+
+test('archerfish: slow, hard hits, with about the same food per second and per full tank as before', () => {
+  const { T, grubs, made } = gunRange('archerfish', 120), w = T.WEAPONS.find(x => x.id === 'archerfish');
+  assert.equal(w.cd, .5); assert.equal(w.ammo, 50);
+  assert.ok(made.length >= 4 && made.length <= 5, made.length + ' shots in 2 s');
+  assert.ok(Math.abs(made[0].dmg - 1.4 * 2) < 1e-6, 'food per shot, with the ranged x2: ' + made[0].dmg);
+  assert.ok(Math.abs(1.4 / w.cd / (.6 / .22) - 1) < .05 && Math.abs(1.4 * w.ammo / (.6 * 114) - 1) < .05);
+  assert.ok(grubs[0].hp < 500 && grubs[1].hp === 500, 'still only the first animal');
+});
+
+test('reload bar: only the slow animals have one; it fills steadily, empties on the attack and stays full while waiting', () => {
+  const { T, step } = startRun(); T.G.quota = 1e9; T.G.phase = 'fight'; T.P.coins = 99; const slow = [];
+  for (const w of T.WEAPONS) { if (w.dele) continue; if (!T.P.own.includes(w.id)) T.addWeapon(w.id, 'shop'); T.st = 'play'; T.equip(w.id); if (w.id !== T.P.w) continue; T.P.coins = 99; if (T.reloadBar() != null) slow.push(w.id) }
+  assert.deepEqual(slow.sort(), ['armadillo', 'bearcub', 'beaver', 'deserteagle', 'falcon', 'goldeagle', 'hammerhead', 'kangaroo', 'orangutan', 'orca', 'pipaw', 'rooster', 'snail']);
+  const r = startRun(), U = r.T; U.addWeapon('kangaroo', 'shop'); U.st = 'play'; U.equip('kangaroo'); U.G.quota = 1e9; U.G.phase = 'fight'; U.en.length = 0;
+  U.mk('bear', U.P.lane, U.P.x + 20); const foe = U.en[0]; foe.hp = foe.max = 1e6; foe.sp = 0; const x = foe.x; let last = null, resets = 0, frames = 0;
+  for (let i = 0; i < 60 * 9; i++) { U.P.inv = 9; U.P.hp = U.P.max; U.en.length = 1; foe.x = x; foe.stun = 9; r.step(1); const k = U.reloadBar(); assert.ok(k != null && k >= 0 && k <= 1, 'always there'); if (last != null) { if (k < last - .001) { resets++; assert.ok(last > .95 && k < .05, `only drops on an attack: ${last} to ${k}`) } else assert.ok(k - last < .03, 'no jumps') } last = k; frames++ }
+  assert.ok(resets >= 3 && resets <= 5, resets + ' attacks in 9 s');
+  U.en.length = 0; for (let i = 0; i < 180; i++) { U.en.length = 0; r.step(1) } assert.equal(U.reloadBar(), 1, 'full while there is nothing to feed');
+});
+
+test("the oilbird's rock is drawn 5x5 and still only hits in its old 4x3 box; the eagle pal is brown like the boss", () => {
+  const boxes = []; const ctx = new Proxy({ createRadialGradient: () => ({ addColorStop() {} }), fillRect(x, y, w, h) { if (this.fillStyle === '#7c6c64') boxes.push([x, y, w, h]) } }, { get: (t, k) => (k in t ? t[k] : () => {}), set: (t, k, v) => ((t[k] = v), true) });
+  const s = boot({ ctx }), { T, key, step } = s; step(2); for (const k of ['s', 's', 's', 's', 's', 's', 'Enter']) key(k);
+  T.G.quota = 1e9; T.en.length = 0; lanePut(T, 2, 40); boxes.length = 0;
+  T.eb.push({ x: 200, y: 120, vx: 0, vy: 0, w: 3, t5: 'pebble' }); step(1);
+  assert.ok(boxes.some(b => b[2] === 5 && b[3] === 5), JSON.stringify(boxes));
+  const hit = (dx, t5) => { T.eb.length = 0; T.P.inv = 0; T.P.shield = 0; T.P.hp = T.P.max; const h = T.G.hits; const b = { x: T.P.x + dx, y: T.P.y - 9, vx: 0, vy: 0, w: 3, t5 }; T.eb.push(b); step(1); return T.G.hits > h };
+  for (let dx = -10; dx < 20; dx++) assert.equal(hit(dx, 'pebble'), hit(dx, 'dart'), 'same hitbox as the other small shots, at ' + dx);
+  assert.ok(hit(4, 'pebble') && !hit(14, 'pebble'));
+  assert.equal(T.CROWN.eagle.col, T.FOES.eagle.col);
+});
+
 test('synergies: always-on ones switch off and back on with their parts; FAMILY is one time and gives a max heart once', () => {
   const { T, key, step } = boot();
   step(2); for (const k of ['s', 's', 's', 's', 's', 's', 'Enter']) key(k);
@@ -702,7 +766,7 @@ test('Pet Supply: one use, drops a green and a brown ammo box that refill when p
   T.applyRes({ type: 'active', id: 'petsupply' }, 'shop'); T.st = 'play';
   key(' '); assert.equal(T.P.act, null, 'used up');
   for (let i = 0; i < 60 * 4; i++) { T.P.inv = 5; T.P.hp = T.P.max; step(1) }
-  assert.ok(T.P.ammo.archerfish > 50, 'refilled by the boxes');
+  assert.ok(T.P.ammo.archerfish > 25, 'refilled by the boxes');
 });
 
 test('boss rush heals a heart and refills every animal after each fight', () => {
@@ -1449,6 +1513,33 @@ test('crown of the wild: befriended bosses become pals that attack', () => {
   T.mk('turtle', T.P.lane, 300); const t = T.en[T.en.length - 1]; t.hp = t.max = 1000;
   for (let i = 0; i < 400; i++) { heal(); t.hide = 0; step(1); }
   assert.ok(t.hp < 1000, 'the eagle pal fed it');
+});
+
+test('crown of the wild: every boss she can befriend has a pal in its own color that feeds', () => {
+  const { T, step, heal } = startRun();
+  for (const id of T.ALL_BOSSES) assert.ok(T.CROWN[id], id + ' has a pal');
+  T.addItem('crown');
+  for (const id of T.ALL_BOSSES) {
+    const pal = T.CROWN[id];
+    T.st = 'play'; T.G.phase = 'fight'; T.G.quota = 1e9; T.G.beaten = [id]; T.G.crownT = { [id]: 0 };
+    T.en.length = 0; T.bul.length = 0; T.P.fire = 1e9;
+    T.mk('bear', T.P.lane, 200); const t = T.en[0]; t.hp = t.max = 1000;
+    const seen = new Set();
+    for (let i = 0; i < 160; i++) { heal(); T.P.fire = 1e9; t.x = 90; step(1); for (const b of T.bul) seen.add(b.col) }
+    assert.ok(t.hp < 1000, id + ' pal feeds');
+    if (!['lion', 'gator'].includes(id)) assert.deepEqual([...seen], [pal.col], id + ' shots match its head');
+  }
+});
+
+test('crown of the wild: pals aim at a free-aim boss', () => {
+  const { T, step, heal } = startRun();
+  T.addItem('crown'); T.spawnBoss('ironram');
+  const e = T.en.find(x => x.d.boss);
+  T.G.beaten = ['wolfalpha']; T.G.crownT = { wolfalpha: 0 }; T.G.phase = 'boss'; T.P.fire = 1e9; T.bul.length = 0;
+  e.lane = T.P.lane ? 0 : 4; e.y = LANES[e.lane]; e.x = 250;
+  heal(); step(1);
+  const b = T.bul.find(x => x.col === T.CROWN.wolfalpha.col);
+  assert.ok(b && Math.sign(b.vy) === Math.sign(e.y - T.P.y), 'the shot flies at the boss, not straight ahead');
 });
 
 test('epic candy: attacks are copied to the platforms above and below', () => {
@@ -4800,4 +4891,63 @@ test("Queen's Fury drawing: only the safe platform is green, and the old one say
   for (let i = 0; i < 500 && b.atk === a; i++) { T.P.inv = 5; T.P.fire = 9; calls = []; step(1); if (b.atk !== a || a.t >= 7.1) break; const green = calls.filter(q => q[0] === '#9be36b'); assert.equal(green.length, 1, 'one green at ' + a.t); assert.equal(green[0][1], LANES[a.safe] - 18);
     const m = calls.filter(q => /^MOVE (UP|DOWN)$/.test(q[0])); if (a.old != null && a.lt < .8) { assert.equal(m[0][0], a.safe < a.old ? 'MOVE UP' : 'MOVE DOWN'); warned++ } else if (a.old == null) assert.equal(m.length, 0) }
   assert.ok(warned > 120, warned);
+});
+
+test('Sucker Grab: the second push is far faster than the first, and one hop in time still beats it from anywhere', () => {
+  const s = stage15('octopus', 'a1'), { b } = s, a = b.atk, v = [], warn = []; s.at(2, 150);
+  for (let k = 0; k < 2; k++) { assert.ok(s.until(() => a.ph === 'warn' && a.k === k)); warn.push(a.pt); assert.ok(s.until(() => a.ph === 'out')); s.tick(3); const l = a.arms[0].len; s.tick(10); v.push((a.arms[0].len - l) * 6); s.until(() => a.ph === 'in') }
+  assert.ok(v[1] > v[0] * 1.6, v.join()); assert.ok(warn[1] < warn[0] && warn[1] > .35, warn.join());
+  for (let n = 0; n < 60; n++) { // she reacts .3 s late, on every platform and all the way across, with arms from both sides
+    const q = stage15('octopus', 'a1'), { T } = q, c = q.b.atk; let hits = 0, k = -1, wait = 0; q.at(n % 5, 4 + (n * 37) % 240); // short of his body
+    for (let i = 0; i < 900 && q.b.atk; i++) { if (c.ph === 'warn' && c.k !== k) { k = c.k; wait = 18 } if (--wait === 0 && T.P.jt >= 1) q.key(T.P.lane < 4 && !c.arms.some(m => m.lane === T.P.lane + 1) ? 's' : 'w'); hits += frame(q) }
+    assert.equal(k, 1); assert.equal(hits, 0, 'run ' + n) }
+});
+test('Camouflage: FIND HIM! shows big on the stage both times he disappears, and goes away again', () => {
+  let calls = []; const ctx = new Proxy({}, { get: (o, k) => k === 'fillText' ? s => calls.push([String(s), String(o.font)]) : k in o ? o[k] : () => ({}), set: (o, k, v) => (o[k] = v, true) });
+  const { T, key, step } = boot({ ctx }); step(2); for (const k of ['s', 's', 's', 's', 's', 's', 'Enter']) key(k); T.st = 'play'; T.en.length = 0; T.G.phase = 'boss'; T.G.stage = 15; T.G.lap = 3; T.G.bio[11] = 'CORAL SHALLOWS';
+  T.spawnBoss('octopus'); const b = T.en.find(e => e.d.boss), a = { id: 'a2', t: 0 }; b.x = b.home; b.gap = 99; b.atk = a; const shown = [0, 0]; let off = 0;
+  for (let i = 0; i < 1500 && b.atk === a; i++) { T.P.inv = 5; T.P.fire = 9; calls = []; step(1); if (b.atk !== a) break; const big = calls.some(q => q[0] === 'FIND HIM!' && q[1].startsWith('16px')); if (big) { shown[a.k]++; assert.ok(a.ph === 'fade' || a.ph === 'hide') } else if (a.ph === 'hide') off++ }
+  assert.ok(shown[0] > 90 && shown[1] > 90 && off > 200, shown.join() + ' ' + off);
+});
+
+test('Iron Ram: a ! stands at both ends of exactly the platforms about to be hit, for the whole warning, in Polar Platforms and Magnet Charge', () => {
+  let calls = []; const ctx = new Proxy({}, { get: (o, k) => k === 'fillText' ? (s, x, y) => { if (s === '!' && String(o.font).startsWith('16px') && o.fillStyle !== '#14111f') calls.push([x < 192 ? 'L' : 'R', y]) } : k in o ? o[k] : () => ({}), set: (o, k, v) => (o[k] = v, true) });
+  const { T, key, step } = boot({ ctx }); step(2); for (const k of ['s', 's', 's', 's', 's', 's', 'Enter']) key(k); T.st = 'play'; T.G.phase = 'boss'; T.G.stage = 20; T.G.lap = 4; T.G.bio[16] = 'IRON BADLANDS';
+  for (const id of ['a1', 'a2']) { T.en.length = 0; T.spawnBoss('ironram'); const b = T.en.find(e => e.d.boss), a = { id, t: 0 }; b.x = b.home; b.in = 1; b.gap = 99; b.atk = a; const seen = new Set();
+    for (let i = 0; i < 1500 && b.atk === a; i++) { T.P.inv = 5; T.P.fire = 9; calls = []; step(1); if (b.atk !== a) break;
+      const want = id === 'a1' ? (a.ph === 'warn' ? [a.lane] : []) : a.ph === 'call' ? [0, 1, 2, 3, 4].filter(l => a.cols[l] === a.col) : []; if (want.length) seen.add(a.k);
+      for (const side of ['L', 'R']) assert.deepEqual(calls.filter(q => q[0] === side).map(q => LANES.indexOf(q[1] + 17)).sort(), want, id + ' ' + a.ph + ' ' + side) }
+    assert.equal(seen.size, 4, id + ': every round') }
+});
+
+const MULTI = ['porcupine', 'woodpecker', 'dragonfly', 'peacock', 'slug', 'wolf', 'axolotl', 'caterpillar', 'chameleon'];
+// one volley at a boss that holds still: the shots it made, how many landed, and how far apart they were on the way
+const volley = (T, b, step, id, hold) => {
+  if (!T.P.own.includes(id)) T.P.own.push(id); T.P.w = id; T.G.catN = 60; T.P.max = 6; if (T.finite(id)) T.P.ammo[id] = 50; T.bul.length = 0; b.hp = b.max; const all = new Set(), y = b.y, x = b.x, lane = b.lane; let wide = 0; T.P.fire = 0;
+  for (let i = 0; i < 130; i++) { hold(); b.x = x; b.y = y; b.lane = lane; T.P.inv = 9; T.P.hp = 2; b.gap = 99; step(1); if (!i) T.P.fire = 99; for (const q of T.bul) all.add(q); const v = [...all].filter(q => !q.dead); for (const p of v) for (const q of v) wide = Math.max(wide, Math.hypot(p.x - q.x, p.y - q.y)) }
+  return { n: all.size, hits: [...all].filter(q => q.hit.has(b)).length, wide };
+};
+test('every multi-shot animal lands its shots on every boss, and all 3 butterfly shots land without closing up into one', () => {
+  const { T: T0 } = boot(), bad = []; // the polar bear always stands at his home, 338
+  for (const id of T0.ALL_BOSSES) { if (id === 'centipede') continue; const bx = id === 'polarbear' ? 338 : 250, s = beaver(), { T } = s;
+    for (const w of MULTI) { let best = 0, n = 0;
+      for (const d of [45, 90, 150]) { T.en.length = 0; T.eb.length = 0; T.G.phase = 'boss'; T.st = 'play'; T.spawnBoss(id); const b = T.en.find(e => e.d.boss); b.in = 1; b.atk = null; b.gap = 99; b.x = bx; b.lane = 2; b.y = LANES[2]; s.at(2, bx - d);
+        if (w === 'chameleon') { T.P.own = ['caterpillar', 'chameleon'] } const hold = () => { for (const o of T.en) if (o !== b) o.dead = 1; T.eb.length = 0; s.at(2, bx - d); b.atk = null };
+        const r = volley(T, b, s.step, w, hold); n = r.n; best = Math.max(best, r.hits); if (w === 'caterpillar' && (r.hits !== 3 || r.n !== 3 || (d === 150 && r.wide < 15))) bad.push([id, w, d, JSON.stringify(r)].join(' ')) }
+      if (!best || (['woodpecker', 'wolf', 'chameleon'].includes(w) && best < 3)) bad.push([id, w, best + '/' + n].join(' ')) } }
+  assert.deepEqual(bad, []);
+});
+test('multi-shot animals against the centipede: all 3 butterfly shots and both dragonfly shots land from every side, visibly apart', () => {
+  const bad = []; for (const w of MULTI) for (const [px, x, l, d] of [[100, 250, 2, -1], [100, 250, 0, -1], [100, 230, 4, 1], [200, 60, 2, 1], [360, 240, 2, 1], [100, 145, 2, -1]]) { const s = pede(), { T, b } = s; s.at(2, px); s.put(x, l, d); if (w === 'chameleon') T.P.own = ['caterpillar', 'chameleon'];
+    const r = volley(T, b, s.step, w, () => { b.daze = 9 }), want = { caterpillar: 3, chameleon: 3, dragonfly: 2, woodpecker: 3, wolf: 3 }[w] || 1, far = Math.hypot(x - px, LANES[l] - 128); if (w === 'slug' && far > 60) continue;
+    if (r.hits < want || (w === 'caterpillar' && far > 80 && r.wide < 10)) bad.push([w, px, x, l, JSON.stringify(r)].join(' ')) }
+  assert.deepEqual(bad, []);
+});
+test('the invisible wall on the right is gone in the centipede fight and only there; afterwards she is walked back in without a jump', () => {
+  const right = s => { s.key('d'); for (let i = 0; i < 300; i++) { s.b.daze = 9; s.T.P.inv = 9; s.T.P.fire = 99; s.b.gap = 99; s.b.atk = null; s.step(1) } s.key('d', 1); return s.T.P.x };
+  const c = pede(60, 0, -1); c.at(4, 250); assert.equal(right(c), 384 - 12); 
+  for (const id of ['octopus', 'wolfalpha', 'ironram', 'gator']) { const s = stage15('octopus', 'a1'), { T } = s; T.en.length = 0; T.spawnBoss(id); const b = T.en.find(e => e.d.boss); b.x = b.home; b.lane = b.hl = 0; s.at(4, 250); assert.ok(right({ ...s, b }) <= 320, id) }
+  const { T } = c; T.en.length = 0; let last = T.P.x; for (let i = 0; i < 60; i++) { T.P.inv = 9; c.step(1); assert.ok(last - T.P.x < 4, 'no jump'); last = T.P.x } assert.equal(last, 320);
+  // his cracks still open right under her in the corner, so it is no hiding place
+  const q = pede(60, 0, -1); q.at(3, 372); q.b.atk = { id: 'a1', t: 0 }; assert.ok(q.until(() => q.b.atk && q.b.atk.mk, 900)); assert.ok(Math.abs(q.b.atk.mk.x - 376) < 2);
 });
