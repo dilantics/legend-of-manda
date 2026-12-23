@@ -732,7 +732,7 @@ test('appetite: 10 stacking levels picked on the title screen, each rule kicks i
   const r = boot(); r.step(2); r.key('s'); r.key('a'); assert.equal(r.T.setup.asc, 10);
 });
 
-test('appetite 10: after the fifth boss, a rematch with the first boss, then the win', () => {
+test('appetite 10: after the fifth boss, a boss from a skipped final-tier biome, then the win', () => {
   const { T, key, step } = boot();
   step(2); key('s'); key('a'); for (const k of ['s', 's', 's', 's', 's', 'Enter']) key(k);
   assert.equal(T.G.asc, 10);
@@ -745,7 +745,8 @@ test('appetite 10: after the fifth boss, a rematch with the first boss, then the
     T.G.bossHit = 1; T.befriend(b, true);
     if (n === 5) { assert.equal(T.G.rematch, 1, 'rematch starts'); assert.equal(T.G.endT, 0, 'no ending yet') }
   }
-  assert.equal(fought[5], fought[0], 'the rematch is the first boss');
+  const t5 = T.BIOMES.filter(b => b.first === 21), skipped = t5.filter(b => b.name !== T.G.bio[21]).map(b => b.boss);
+  assert.equal(skipped.length, 2); assert.ok(skipped.includes(fought[5]), 'the final boss comes from a tier-5 biome this run skipped');
   for (let i = 0; i < 400 && T.st !== 'ending'; i++) step(1);
   assert.equal(T.st, 'ending');
 });
@@ -911,7 +912,7 @@ test('caterpillar: weak start, melee cocoon at 20 friends, butterfly at 34, and 
   assert.equal(T.G.catN, 20);
 });
 
-test('shop prices go up each lap (x1, x1.5, x2.75, x4.25, x6.25), and replaced animals are sent home', () => {
+test('shop prices go up each lap (x1, x1.5, x3, x5, x8), and replaced animals are sent home', () => {
   const { T, key, step } = boot();
   step(3); key('x');
   for (const k of ['s', 's', 's', 's', 's', 's', 'Enter']) key(k);
@@ -919,7 +920,7 @@ test('shop prices go up each lap (x1, x1.5, x2.75, x4.25, x6.25), and replaced a
   const row = { t: 'item', id: 'honey' };
   const prices = [1, 2, 3, 4, 5].map(l => { T.G.lap = l; return T.priceOf(row); });
   for (let i = 1; i < 5; i++) assert.ok(prices[i] > prices[i - 1], prices.join(', '));
-  assert.ok(Math.abs(prices[4] / prices[0] - 6.25) < .6, prices.join(', '));
+  assert.ok(Math.abs(prices[4] / prices[0] - 8) < .6, prices.join(', '));
   T.G.lap = 1;
   for (const id of ['archerfish', 'cat', 'owl', 'beaver']) { T.addWeapon(id, 'shop'); T.st = 'play' }
   T.addWeapon('eel', 'shop'); key('ArrowRight'); key('Enter');
@@ -2885,7 +2886,7 @@ test('cursed relic: epic, +35% food, takes 5 coins at the start of each stage bu
 test('balance pass: friends needed grow slower later, sets 3-5 shops cost more, shields and ammo drop less', () => {
   const { T } = startRun();
   assert.deepEqual([1, 5, 6, 10, 15, 20, 21, 25].map(T.quotaOf), [12, 36, 41, 61, 86, 111, 115, 129]);
-  assert.deepEqual(T.SHOP_MUL, [1, 1.5, 2.75, 4.25, 6.25]);
+  assert.deepEqual(T.SHOP_MUL, [1, 1.5, 3, 5, 8]);
   const at = st => { T.G.stage = st; return [T.ammoDrop(), T.shieldDrop()] };
   assert.deepEqual(at(1), [.1, 1 / 80], 'set 1 keeps the old rates'); assert.deepEqual(at(10), [.1, 1 / 80], 'set 2 too');
   assert.ok(Math.abs(at(11)[0] - .08) < 1e-9 && Math.abs(at(16)[0] - .065) < 1e-9 && Math.abs(at(21)[0] - .05) < 1e-9, 'cut grows each set from 3');
@@ -3633,4 +3634,17 @@ test('appetite 6+: stages move 15% faster', () => {
   const sp = lvl => { const { T, step } = startRun(); T.G.asc = lvl; T.st = 'play'; T.G.phase = 'fight'; T.G.quota = 1e9; step(5); return T.spd };
   const a5 = sp(5), a6 = sp(6);
   assert.ok(Math.abs(a6 / a5 - 1.15) < .02, a5 + ' -> ' + a6);
+});
+
+test('shop prices scale harder late: x1, x1.5, x3, x5, x8, then +x2 per endless set', () => {
+  const { T } = startRun();
+  const m = lap => { T.G.lap = lap; return T.shopMul() };
+  assert.deepEqual([1, 2, 3, 4, 5, 6, 7].map(m), [1, 1.5, 3, 5, 8, 10, 12]);
+});
+
+test('appetite 10 final boss: classic mode keeps the first-boss rematch', () => {
+  const { T } = startRun();
+  T.G.fought = ['lion']; T.G.classic = 1; assert.equal(T.rematchBoss(), 'lion');
+  T.G.classic = 0; T.G.bio[21] = 'ABYSSAL TRENCH';
+  for (let i = 0; i < 20; i++) assert.ok(['firebird', 'chimera'].includes(T.rematchBoss()));
 });

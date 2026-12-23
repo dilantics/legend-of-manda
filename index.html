@@ -275,6 +275,8 @@ const bioTier=s=>BIOMES.filter(b=>s>=b.first&&s<=b.last);
 const biomeOf=s=>{if(G&&G.classic)return null;const c=bioTier(s);if(!c.length)return null;const n=G&&G.bio&&G.bio[c[0].first];return c.find(b=>b.name===n)||c[0]};
 function rollBiomes(){const o={};for(const b of BIOMES)if(!(b.first in o))o[b.first]=pick(bioTier(b.first)).name;return o}
 const BIOME_BOSSES=new Set(BIOMES.map(b=>b.boss));
+// appetite 10's final fight: a boss from one of the last tier's two biomes this run didn't pick
+const rematchBoss=()=>{const t=BIOMES[BIOMES.length-1].first,n=G.bio&&G.bio[t],o=G.classic||!n?[]:bioTier(t).filter(b=>b.name!==n).map(b=>b.boss);return o.length?pick(o):G.fought[0]};
 
 // ---------- random numbers: seeded so a daily run repeats ----------
 let seed=1;
@@ -1196,7 +1198,7 @@ function drawSynPop(){
 const curses=[null,'junk','midnight','wild']; // old curses: no longer offered (replaced by ascension)
 // ---------- ascension (like Slay the Spire): each level adds a rule and keeps every rule below it ----------
 const ASC=['OFF','ANIMALS ARRIVE 25% FASTER','ANIMALS NEED 25% MORE FOOD','START WITH 1.5 HEARTS','BOSSES NEED 20% MORE FOOD','BOSSES WAIT 3 S, NOT 4',
-  'STAGES MOVE 15% FASTER','SHOP PRICES +25%','ANIMALS MOVE 20% FASTER','1 IN 4 ANIMALS IS RED: 2X HITS','FINAL REMATCH WITH THE FIRST BOSS'];
+  'STAGES MOVE 15% FASTER','SHOP PRICES +25%','ANIMALS MOVE 20% FASTER','1 IN 4 ANIMALS IS RED: 2X HITS','FINAL BOSS FROM A SKIPPED BIOME'];
 // which level turns on each rule
 const RED_EVERY=4,ASC_GROUND=1.15;
 const AL={arrive:1,food:2,hurt:3,bossFood:4,bossGap:5,ground:6,prices:7,speed:8,heavy:9,rematch:10};
@@ -3915,9 +3917,10 @@ function bossDone(e){
     return;
   }
   if(G.lap>=5&&asc(AL.rematch)&&!G.rematch&&!G.endless){
-    // top level: no ending yet - straight into a rematch with the first boss of the run
-    G.rematch=1;G.lap++;G.forceBoss=G.fought[0];G.bossT=3;G.nextT=0;
-    say(e.d.name+' BEFRIENDED!','FINAL STAGE: '+FOES[G.fought[0]].name+' RETURNS',C.hp);sfx('clear');return}
+    // top level: no ending yet - straight into a bonus fight with one of the two final-tier bosses whose biome this run skipped
+    // (Roger 2026-12-23). Classic mode has no biomes, so it keeps the old rematch with the first boss.
+    const fb=rematchBoss();G.rematch=1;G.lap++;G.forceBoss=fb;G.bossT=3;G.nextT=0;
+    say(e.d.name+' BEFRIENDED!','FINAL STAGE: '+FOES[fb].name+' APPEARS',C.hp);sfx('clear');return}
   if(G.lap>=5&&!G.endless){G.endT=2.5;say(e.d.name+' BEFRIENDED!','EVERY ANIMAL IS YOUR FRIEND',C.gold);sfx('clear');return}
   say('BOSS BEFRIENDED!','+1 HEART, AMMO, BOSS CHEST',C.gold);sfx('clear');
   G.lap++;chest=bossChest();
@@ -3955,9 +3958,10 @@ function slotOK(i){
   if(slot.t<2.1){if(slot.t<1.8){for(let k=0;k<3;k++){slot['s'+k]=1}sfx('stop')}slot.t=2.1;updSlot(0);return}
   const r=slot.res[i??slot.sel],ret=slot.ret;slot=null;sfx('ui');applyRes(r,ret);
 }
-// each set's shop costs more than the last: x1, x1.5, x2.75, x4.25, x6.25 (sets 3-5 used to be x2.25, x3.4, x5.1)
-const SHOP_MUL=[1,1.5,2.75,4.25,6.25];
-const shopMul=()=>SHOP_MUL[clamp((G&&G.lap||1)-1,0,4)];
+// each set's shop costs more than the last: x1, x1.5, x3, x5, x8 (Roger 2026-12-23: steeper late game; was x2.75, x4.25, x6.25),
+// then +x2 for every set past the fifth in endless
+const SHOP_MUL=[1,1.5,3,5,8],SHOP_ENDLESS=2;
+const shopMul=()=>{const l=Math.max(0,(G&&G.lap||1)-1);return l<=4?SHOP_MUL[l]:SHOP_MUL[4]+SHOP_ENDLESS*(l-4)};
 function priceOf(row){
   let p=0;
   if(row.t==='item')p=[5,8,12,16,22][ID[row.id].rar];
@@ -7012,7 +7016,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&st==='play
 
 newSetup();reset();
 // test hook: the automated tests (tests/game.test.mjs) set __MANDA_TEST__ to drive the game without a screen
-if(globalThis.__MANDA_TEST__)globalThis.__MANDA__={get P(){return P},clearStage,MELEE_ANIM,SHOP_DELAY,ROLL_GRACE,OVEN_MUL,LLAMA_SPLASH,LLAMA_R,RICO_VY,NEEDLE_MUL,needlePop,RED_EVERY,ASC_GROUND,AL,SLUG_PELLETS,SLUG_RANGE,FOX_GAP,TIGER_EVERY,TIGER_CRIT,ORCA_SPLIT,TRASH,CUB_REACH,cubFx,EXTRA_MUL,SCORP_FIRST,melee,SELL_CUT,ALL_BOSSES,endlessBossHp,bossHP,SPIT_V,PUFF_SPINE_CD,INK_BIG,drawShallowsFX,BADGER_HEAL,CITY_PLAINS,stripOneLine,CAT_COCOON,CAT_FLY,COCOON_HIT,CAT_WING,cocoon,BACKDROPS,BACKDROP_VEIL,drawWorld,TOP,CVH,drawFrame,quotaOf,shieldDrop,SHOP_MUL,shopMul,ammoDrop,DROP_CUT,dropMul,RELIC_POW,RELIC_TAX,beginStage,FIRST_DATE,SYNS,BOBA_SPD,vinylStep,VINYL_T,VINYL_CD,stripInfo,HAZ_TXT,shopBuy,sellList,sellPrice,sellOK,sellNav,removeItem,get shop(){return shop},get swap(){return swap},HAMMER_KNOCK,QUEEN_BEE_VX,OCT,get swells(){return swells},WALK_MIN,groundSpd,GROUND_RAMP,get spd(){return spd},chimeStep,chimeNext,CHIME_STEP,CHIME_MAX,METRO_BEAT,METRO_WIN,onBeat,SPRING_HOP,get dams(){return dams},DAM_HP,DAM_FOOD,get eb(){return eb},BEAN_BOX,get bul(){return bul},shot,keys,endlessTier,endlessSp,say,SPR,SPR_ALIAS,iconOf,sprite,drawGirl,collIcon,drawSlotTok,get c(){return c},SFX_BASE,MUS_BASE,get mines(){return mines},get overTab(){return overTab},get overSel(){return overSel},OV_LIST_Y,OV_ROWH,hurt,overTap,OV_NEXT,OV_X,OV_W,OV_TAB_Y,get nameTap(){return nameTap},get nameOpen(){return nameOpen},get menu(){return menu},MENU_ROWS,get OPT(){return OPT},get holdFire(){return holdFire},layout,get G(){return G},get st(){return st},set st(v){st=v},get en(){return en},get chest(){return chest},get slot(){return slot},get shop(){return shop},get setup(){return setup},
+if(globalThis.__MANDA_TEST__)globalThis.__MANDA__={get P(){return P},clearStage,MELEE_ANIM,SHOP_DELAY,ROLL_GRACE,OVEN_MUL,LLAMA_SPLASH,LLAMA_R,RICO_VY,NEEDLE_MUL,needlePop,SHOP_ENDLESS,rematchBoss,BIOMES,RED_EVERY,ASC_GROUND,AL,SLUG_PELLETS,SLUG_RANGE,FOX_GAP,TIGER_EVERY,TIGER_CRIT,ORCA_SPLIT,TRASH,CUB_REACH,cubFx,EXTRA_MUL,SCORP_FIRST,melee,SELL_CUT,ALL_BOSSES,endlessBossHp,bossHP,SPIT_V,PUFF_SPINE_CD,INK_BIG,drawShallowsFX,BADGER_HEAL,CITY_PLAINS,stripOneLine,CAT_COCOON,CAT_FLY,COCOON_HIT,CAT_WING,cocoon,BACKDROPS,BACKDROP_VEIL,drawWorld,TOP,CVH,drawFrame,quotaOf,shieldDrop,SHOP_MUL,shopMul,ammoDrop,DROP_CUT,dropMul,RELIC_POW,RELIC_TAX,beginStage,FIRST_DATE,SYNS,BOBA_SPD,vinylStep,VINYL_T,VINYL_CD,stripInfo,HAZ_TXT,shopBuy,sellList,sellPrice,sellOK,sellNav,removeItem,get shop(){return shop},get swap(){return swap},HAMMER_KNOCK,QUEEN_BEE_VX,OCT,get swells(){return swells},WALK_MIN,groundSpd,GROUND_RAMP,get spd(){return spd},chimeStep,chimeNext,CHIME_STEP,CHIME_MAX,METRO_BEAT,METRO_WIN,onBeat,SPRING_HOP,get dams(){return dams},DAM_HP,DAM_FOOD,get eb(){return eb},BEAN_BOX,get bul(){return bul},shot,keys,endlessTier,endlessSp,say,SPR,SPR_ALIAS,iconOf,sprite,drawGirl,collIcon,drawSlotTok,get c(){return c},SFX_BASE,MUS_BASE,get mines(){return mines},get overTab(){return overTab},get overSel(){return overSel},OV_LIST_Y,OV_ROWH,hurt,overTap,OV_NEXT,OV_X,OV_W,OV_TAB_Y,get nameTap(){return nameTap},get nameOpen(){return nameOpen},get menu(){return menu},MENU_ROWS,get OPT(){return OPT},get holdFire(){return holdFire},layout,get G(){return G},get st(){return st},set st(v){st=v},get en(){return en},get chest(){return chest},get slot(){return slot},get shop(){return shop},get setup(){return setup},
   MUS,SONG_IDS,WEAPONS,ITEMS,ACTIVES,addItem,addWeapon,applyRes,befriend,spawnBoss,get mroom(){return mroom},MUS_TABS,saveRun,loadRun,continueRun,setRaw:v=>localStorage.setItem('fl-run',v),get bul(){return bul},get pk(){return pk},get lbv(){return lbv},LB,lbRuns,localRuns,setName,get NAME(){return NAME},boardOf,openBoard,LB_CATS,ASC,AL,unlockAsc,ascOpen,rollItem,tapMenu,SHOP,setChest:c=>{chest=c},TIERS,RAR_POW,rollTier,rollWeapon,openShop,get cn(){return cn},get scents(){return scents},get lionW(){return lionW},get night(){return night},get coll(){return COLL},BOSS_ORDER,get dropped(){return dropped},hurt,equip,takePickup,finite,mk,feed,bearRage,BEAR_SPD,get snacks(){return snacks},CLOV,clovCard,openChest,chamTarget,finite,crownPals,shieldMax,ammoMax,clipEmpty,serpentBonus,dmgMul,goEndless,endBtns,get endSel(){return endSel},get SHIELD_MAX(){return shieldMax()},HEART_ROW,bossChest,get chestS(){return chest},beginStage,priceOf,devStage,neckOf,neckLane,NECK_MAX,spawn,FOES,BIOMES,octoUpd,polarUpd,BEAR,get pwaves(){return pwaves},get floes(){return floes},get bearRush(){return bearRush},get whiteout(){return whiteout},get inks(){return inks},get swells(){return swells},get surge(){return surge},get jetWarn(){return jetWarn},groundSpd,tierOf,foeSpdMul,foeHpAdd,spawnGap,hbox,HIT_H,straightShot,biomeOf,bioTier,rollBiomes,BIOME_BOSSES,devBiome,TH,lob,get lobs(){return lobs},get rwaves(){return rwaves},get caveIn(){return caveIn},get dev(){return dev},shopMul,setChestRaw:c=>{chest=c},get slotS(){return slot},migClassic,setLS:(k,v)=>localStorage.setItem(k,v),copyTarget,get bfx(){return bfx},T4,RAM,T2,PANDA,T3,WOLF,CEN,get moon(){return moon},bioTier,get squall(){return squall},get twister(){return twister},get abyss(){return abyss},updTier5,pushLane,abyssLights,T5,PHX,LEV,CHI,setBfx:v=>{bfx=v}};
 document.fonts?.load('8px "Press Start 2P"');
 const hot=window.claude?.hot;
