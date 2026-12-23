@@ -4110,7 +4110,7 @@ const PHX={life:.6,trailT:1.4, // each life is 60% of a normal bar
   talons:[3,4],track:[.9,.7],lock:[.5,.42],talonR:26, // [night, day]
   note:.42,wait:.35,beat:.6,zap:.16, // Phoenix Song
   mirages:[2,3],see:[1.25,1.05],diveV:620, // Mirage
-  lastT:8.5,poolR:40,poolV:66,chill:1.5,streak:1.7,streakWarn:.55,streakV:420, // Last Light
+  lastT:8.5,poolR:40,poolV:66,poolWait:.2,chill:1.5,streak:1.7,streakWarn:.55,streakV:420, // Last Light
   flashes:3,flash:1.4,flashOn:.22,rockW:46}; // Sunfall
 const phx=()=>en.find(e=>e.type==='firebird'&&!e.fed);
 const phxP=()=>[P.x+4,P.y-9];
@@ -4179,12 +4179,13 @@ function fireUpd(e,dt){
     else if(a.ph==='dive'){for(const b of a.birds){b.x-=a.s*PHX.diveV*dt;if(!b.fake&&onLane(b.lane,b.x+(a.s>0?4:36),18))hurt(e);if(b.lane===e.lane)e.x=b.x}
       if(a.s>0?a.birds[0].x<-46:a.birds[0].x>W+6){e.dive=0;if(++a.k<PHX.mirages[D])line();else{a.birds=null;e.x=clamp(e.x,-40,W);phxEnd(e)}}}
   }else if(!D){
-    // R by night, LAST LIGHT: every light goes out but one small pool that wanders. Outside it she freezes in a second,
+    // R by night, LAST LIGHT: every light goes out but one small pool that wanders. Outside it she freezes in a second and a half
+    // (it slows down and waits for her, or a feather between them could keep her out too long)
     // and burning feathers streak down her platform, so she has to hop out of their way inside the light
     if(!a.ph){a.ph='on';a.pool={x:P.x+4,y:L[at()]-9,l:at()};a.r=0;a.next=1.2;a.fe=[];e.hidden=1;e.expo=0;say('LAST LIGHT','STAY IN THE LIGHT',C.hp);sfx('growl')}
     if(a.ph==='on'){a.r+=dt;const p=a.pool;
       if(a.r>.9){if(p.tx==null||Math.hypot(p.tx-p.x,p.ty-p.y)<3){p.l=clamp(p.l+pick([-1,0,1]),0,4);p.tx=clamp(p.x+pick([-1,1])*rnd(40,110),30,290);p.ty=L[p.l]-9}
-        const d=Math.hypot(p.tx-p.x,p.ty-p.y)||1,v=Math.min(d,PHX.poolV*dt);p.x+=(p.tx-p.x)/d*v;p.y+=(p.ty-p.y)/d*v}
+        const d=Math.hypot(p.tx-p.x,p.ty-p.y)||1,v=Math.min(d,PHX.poolV*(Math.hypot(p.x-P.x-4,p.y-P.y+9)>PHX.poolR?PHX.poolWait:1)*dt);p.x+=(p.tx-p.x)/d*v;p.y+=(p.ty-p.y)/d*v}
       const [x,y]=phxP(),ok=Math.hypot(p.x-x,p.y-y)<PHX.poolR+4;e.safe=ok;e.expo=clamp(e.expo+(ok?-dt/PHX.ease:dt/PHX.chill),0,1);if(e.expo>=1&&!invuln()){hurt('THE COLD');e.expo=.2}
       if(a.r>=a.next&&a.r<PHX.lastT-1.2){a.next+=PHX.streak;a.fe.push({lane:at(),x:W+6,w:PHX.streakWarn});sfx('windup')}
       for(const f of a.fe){if(f.w>0){if((f.w-=dt)<=0)sfx('swoop')}else{f.x-=PHX.streakV*dt;if(onLane(f.lane,f.x,10))hurt(e)}}a.fe=a.fe.filter(f=>f.x>-12);
