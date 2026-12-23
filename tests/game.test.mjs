@@ -370,23 +370,23 @@ test('Lid Rally: 1, 2, then 3 bites knock the lid back, faster each time, and th
   assert.ok(b.daze > 1.5, 'dazed'); assert.equal(b.atk, null); assert.equal(T.racLids(b).length, 0);
 });
 
-test('Lid Rally: a missed lid waits on the left wall, then comes back along your platform; below half food there are 2', () => {
-  const { T, b, at, until } = raccoon('a1', .4);
-  at(2, 150); assert.ok(until(() => T.racLids(b).length === 2), 'two lids'); at(0, 150);
+test('Lid Rally: a missed lid waits on the left wall, then comes back along your platform; there is only ever 1 lid, even below half food', () => {
+  const { T, b, at, tick, until } = raccoon('a1', .4);
+  at(2, 150); assert.ok(until(() => T.racLids(b).length > 0)); tick(40); assert.equal(T.racLids(b).length, 1, 'one lid'); at(0, 150);
   assert.ok(until(() => T.racLids(b).some(l => l.dir > 0 && l.hold > 0)));
   const l = T.racLids(b).find(l => l.dir > 0); assert.ok(l.hold > .4, 'a pause to react'); assert.equal(l.to, 0);
   assert.ok(until(() => l.dead), 'the raccoon catches it'); assert.equal(l.lane, 0);
 });
 
-test('Flashlight: standing still gets you spotted and rained on; the rain misses you once you move; it turns mid-sweep below half food', () => {
+test('Flashlight: standing still gets you spotted and rained on; the rain misses you once you move; each sweep keeps a straight line, even below half food', () => {
   const s = raccoon('a2'); s.at(2);
   assert.ok(s.until(() => s.b.rac && s.b.rac.drops.length > 0), 'spotted');
   const d = s.b.rac.drops[0]; assert.equal(d.lane, 2); assert.ok(d.t > .5);
   s.at(4); s.T.P.shield = 0; s.T.P.inv = 0; const hits = s.T.G.hits; s.until(() => d.t <= 0); assert.equal(s.T.G.hits, hits, 'moved away');
-  const h = raccoon('a2', .4); h.at(0, 40); h.tick(30); assert.equal(h.b.atk.ph, 'aim');
-  assert.ok(h.until(() => { if (h.b.atk && h.b.atk.ph === 'sweep') h.at(4, 200); return h.b.atk && h.b.atk.ph === 'turn' }), 'turned');
-  const n = raccoon('a2'); n.at(0, 40); let turned = false;
-  n.until(() => { const a = n.b.atk; if (a && a.ph === 'turn') turned = true; if (a && a.ph === 'sweep') n.at(4, 200); return !a }, 1500); assert.equal(turned, false, 'not above half food');
+  const h = raccoon('a2', .4); h.at(0, 40); h.until(() => h.b.atk && h.b.atk.ph === 'sweep');
+  const a = h.b.atk, vx = a.vx, vy = a.vy; h.at(4, 200); let n = 0;
+  while (h.b.atk === a && a.ph === 'sweep' && a.k === 0) { h.tick(1); if (a.k === 0) assert.deepEqual([a.vx, a.vy], [vx, vy]); n++ }
+  assert.ok(n > 30, 'a full pass');
 });
 
 test('Trash Day: a peel slides Manda toward the raccoon, and a peel under the raccoon dazes it', () => {
@@ -411,6 +411,111 @@ test('Garbage Truck: your platform is always in the headlights, the other two ar
     }
   }
   const s = raccoon('r1'); s.at(2); assert.ok(s.until(() => s.b.daze > 0, 1200)); assert.equal(s.b.hidden, 0); assert.ok(s.b.daze > 2.5); assert.equal(s.b.atk, null);
+});
+
+test('every boss: Q, W, E come in a random order each set, never the same order twice in a row, and R is always every 4th attack', () => {
+  const { T, step } = startRun(); T.st = 'play'; assert.equal(T.ALL_BOSSES.length, 15);
+  for (const id of T.ALL_BOSSES) {
+    T.en.length = 0; T.spawnBoss(id); const b = T.en.find(e => e.d.boss), orders = new Set(); let last = '';
+    for (let set = 0; set < 60; set++) {
+      const got = []; for (let i = 0; i < 4; i++) { T.bossNext(b); got.push(b.atk.id) }
+      assert.equal(got[3], 'r1', id); const q = got.slice(0, 3).join(); assert.deepEqual(got.slice(0, 3).sort(), ['a1', 'a2', 'a3']);
+      assert.notEqual(q, last, id + ' repeated its order'); last = q; orders.add(q);
+    }
+    assert.ok(orders.size >= 5, id + ' uses the different orders: ' + orders.size);
+  }
+  // and in a real fight: 8 attacks from the beaver, R is the 4th and the 8th
+  T.en.length = 0; T.G.phase = 'boss'; T.G.stage = 10; T.spawnBoss('redbeaver'); const b = T.en.find(e => e.d.boss), seen = []; let was = null;
+  for (let i = 0; i < 60 * 120 && seen.length < 8; i++) { T.P.hp = T.P.max; T.P.inv = 5; T.P.fire = 9; step(1); if (b.atk && b.atk !== was) seen.push(b.atk.id); was = b.atk }
+  assert.deepEqual(seen.map((a, i) => a === 'r1' ? i + 1 : 0).filter(Boolean), [4, 8], seen.join());
+});
+
+// ---- Redwood Beaver (Roger 2026-12-23): Redwood Burrows boss in place of the Rootmaw Badger ----
+function beaver(atk) { // the beaver at home with his dams up, about to start one attack, with Manda holding fire
+  const { T, key, step } = boot();
+  step(2); for (const k of ['s', 's', 's', 's', 's', 's', 'Enter']) key(k);
+  T.st = 'play'; T.G.stage = 10; T.G.lap = 2; T.G.bio[6] = 'REDWOOD BURROWS'; T.G.phase = 'boss'; T.en.length = 0; T.spawnBoss();
+  const b = T.en.find(e => e.d.boss), at = (l, x = 60) => { T.P.lane = T.P.from = T.P.to = l; T.P.jt = 1; T.P.y = LANES[l]; T.P.x = x };
+  const tick = (n, safe = true) => { for (let i = 0; i < n; i++) { T.P.hp = T.P.max; T.P.fire = 9; if (safe) T.P.inv = 5; step(1) } };
+  const until = (f, max = 900, safe = true) => { for (let i = 0; i < max; i++) { if (f()) return true; tick(1, safe) } return false };
+  at(2); tick(1); b.x = b.home; b.gap = 99; tick(1); if (atk) { b.gap = 0; b.atk = { id: atk, t: 0 } }
+  const breakIt = o => { T.feed(o, 999, { k: 'misc' }) };
+  return { T, key, step, b, at, tick, until, breakIt };
+}
+const build = (s, id) => { s.b.atk = { id, t: 0 }; assert.ok(s.until(() => !s.b.atk)); s.b.gap = 99 };
+
+test('the Redwood Beaver is the Redwood Burrows boss, starts with a dam on every platform, and runs all four attacks', () => {
+  const s = beaver(), { T, b } = s; assert.equal(b.type, 'redbeaver'); assert.equal(b.max, 240);
+  assert.ok(T.ALL_BOSSES.includes('redbeaver') && !T.ALL_BOSSES.includes('rootmaw'));
+  assert.deepEqual(T.redDams(b).map(d => d.lane).sort(), [0, 1, 2, 3, 4]); assert.ok(T.redDams(b).every(d => !d.hidden));
+  for (const k of ['redbeaver', 'logdam', 'trebuchet', 'watercannon']) assert.ok(T.FOES[k].tip.length <= 34, k);
+  b.gap = 0; const seen = new Set(); s.until(() => { if (b.atk) seen.add(b.atk.id); return seen.size === 4 && !b.atk }, 3000);
+  assert.deepEqual([...seen].sort(), ['a1', 'a2', 'a3', 'r1']); assert.equal(T.redParts(b).length, 3, 'one machine per build');
+});
+
+test('Beaver dams: food breaks a dam before it can reach anything behind it, and only a broken dam gets rebuilt', () => {
+  const s = beaver(), { T, b } = s, d = T.redDams(b).find(d => d.lane === 2); b.gap = 99;
+  assert.equal(T.feed(d, 1, { k: 'shot' }), false, 'the dam soaks up the shot'); assert.ok(d.hp < d.max && !d.hidden);
+  s.tick(400); assert.ok(!b.fixing && d.hp < d.max, 'a cracked dam is left alone');
+  s.breakIt(d); assert.ok(d.hidden && !d.dead && !d.fed); assert.equal(T.feed(d, 1, { k: 'shot' }), false);
+  s.tick(120); assert.ok(d.hidden && !b.fixing, 'he waits a while first');
+  assert.ok(s.until(() => b.fixing)); assert.equal(b.fixing.dam, d);
+  assert.ok(s.until(() => !d.hidden)); assert.equal(d.hp, d.max, 'as good as new');
+});
+
+test('Beaver repairs: enough food while he rebuilds knocks him off the job and dazes him; the dam stays broken', () => {
+  const s = beaver(), { T, b } = s, d = T.redDams(b)[2]; b.gap = 99; s.breakIt(d);
+  assert.ok(s.until(() => b.fixing && b.fixing.ph === 'fix')); T.feed(b, b.max * .05, { k: 'misc' }); s.tick(2);
+  assert.ok(b.daze > 1 && d.hidden && !b.fed);
+  assert.ok(s.until(() => !b.fixing)); assert.ok(d.hidden); assert.equal(b.x, b.home);
+});
+
+test('Beaver machines: he builds behind standing dams first, never more than 3 on a platform, and E builds whichever he has fewer of', () => {
+  const s = beaver(), { T, b } = s; for (const d of T.redDams(b)) if (d.lane !== 3) { s.breakIt(d) }
+  const keep = () => { for (const d of T.redDams(b)) d.brk = 0 };
+  for (const id of ['a1', 'a3', 'a3']) { keep(); build(s, id) }
+  assert.deepEqual(T.redParts(b).map(o => o.type), ['trebuchet', 'watercannon', 'trebuchet'], 'tie = trebuchet'); assert.ok(T.redParts(b).every(o => o.lane === 3), 'all behind the only dam');
+  assert.equal(new Set(T.redParts(b).map(o => o.x)).size, 3, 'each in its own spot');
+  keep(); build(s, 'a2'); assert.notEqual(T.redParts(b)[3].lane, 3, 'full platform');
+  for (let i = 0; i < 11; i++) { keep(); build(s, 'a3') }
+  assert.equal(T.redParts(b).length, 15); for (let l = 0; l < 5; l++) assert.equal(T.redParts(b).filter(o => o.lane === l).length, 3);
+  build(s, 'a1'); assert.equal(T.redParts(b).length, 15, 'no room left');
+  const o = T.redParts(b)[0]; s.breakIt(o); assert.ok(o.dead && !o.fed); s.tick(1); assert.equal(T.redParts(b).length, 14);
+  let air = 0; for (let i = 0; i < 600; i++) { s.tick(1); air = Math.max(air, b.eng.wat.length + new Set(b.eng.logs.filter(l => l.t > 0).map(l => l.shot)).size + T.redParts(b).filter(o => o.wind > 0).length) }
+  assert.ok(air > 1 && air <= T.RED.air, 'shots on the way: ' + air);
+  b.hp = .1; T.feed(b, 5, { k: 'misc' }); assert.ok(b.fed); s.tick(2);assert.ok(!T.en.some(e => e.d.part && !e.dead && !e.fed), 'everything goes with him');
+});
+
+test('Trebuchet: logs are marked before they land, about 1 throw in 5 is right on top of you, and moving away dodges them', () => {
+  const s = beaver(), { T, b } = s; build(s, 'a1'); const seen = new Set(); let direct = 0, throws = new Set();
+  for (let i = 0; i < 60 * 400 && throws.size < 150; i++) { s.at(2, 100); s.tick(1); b.gap = 99; for (const l of b.eng.logs) if (!seen.has(l)) { seen.add(l); throws.add(Math.round(i / 30)); assert.ok(l.t > .7, 'warned'); if (l.lane === 2 && l.x === 104) direct++; else assert.ok(Math.abs(l.x - 104) >= T.RED.logNear[0] - 1) } }
+  const n = seen.size / T.RED.logs; assert.ok(n >= 100 && direct / n > .08 && direct / n < .34, direct + '/' + n);
+  const hit = x => { b.eng.logs.length = 0; b.eng.cd = 9; T.redParts(b)[0].wind = 0; b.eng.logs.push({ lane: 2, x: 104, t: .05 }); s.at(2, x); T.P.inv = 0; T.P.shield = 0; const h = T.G.hits; s.tick(8, false); return T.G.hits > h };
+  assert.ok(hit(100)); assert.ok(!hit(130));
+});
+
+test('Water Cannon: its barrel follows you, it shoots at where you are, and hopping away dodges it', () => {
+  const s = beaver(), { T, b } = s; build(s, 'a2'); const o = T.redParts(b)[0];
+  s.at(0); s.tick(1); const a0 = o.ang; s.at(4); s.tick(1); assert.notEqual(o.ang, a0);
+  const shoot = dodge => { b.eng.wat.length = 0; o.wind = 0; b.eng.cd = 0; s.at(2, 60); assert.ok(s.until(() => b.eng.wat.length)); b.eng.cd = 99;
+    const w = b.eng.wat[0]; assert.ok(Math.abs(Math.hypot(w.vx, w.vy) - T.RED.waterV) < 1); if (dodge) s.at(o.lane < 2 ? 1 : 3, 60); if (dodge) s.at(w.vy > 0 ? 1 : 3, 60);
+    T.P.inv = 0; T.P.shield = 0; const h = T.G.hits; for (let i = 0; i < 90; i++) s.tick(1, false); return T.G.hits > h };
+  assert.ok(shoot(false), 'standing still gets you wet');
+  assert.ok(!shoot(true), 'moving away does not');
+});
+
+test('Timber!: every platform but one is hit after a warning, then the trunks block them for 2 seconds', () => {
+  for (const lane of [0, 2, 4]) for (const safe of [true, false]) {
+    const s = beaver('r1'), { T, b, key } = s; s.at(lane); s.tick(1); const a = b.atk; assert.ok(a.safe !== lane && Math.abs(a.safe - lane) <= 2 && a.pt > .85);
+    if (safe) s.at(a.safe); T.P.shield = 0; T.P.inv = 0; const h = T.G.hits; s.until(() => a.ph === 'block', 200, false); assert.equal(T.G.hits > h, !safe);
+    if (safe) { for (const k of ['w', 's']) { key(k); s.tick(20); assert.equal(T.P.lane, a.safe, 'the trunks are in the way') }
+      const n = a.safe === 4 ? 'w' : 's'; assert.ok(s.until(() => !b.eng.trees, 140)); key(n); s.tick(30); assert.notEqual(T.P.lane, a.safe, 'clear again') }
+  }
+});
+
+test('no below-half-food changes on stage 5 and 10 bosses (Roger 2026-12-23): the panda and beaver keep the same warnings', () => {
+  assert.ok(!/PANDA\.rage/.test(html) && !/rage/.test(html.slice(html.indexOf('function pandaUpd'), html.indexOf('// ---------- TIER 3: Night Taiga'))));
+  const w = f => { const s = beaver('r1'); s.b.hp = s.b.max * f; s.tick(1); return s.b.atk.pt }; assert.equal(w(1), w(.3));
 });
 
 test('the Alligator: eyes, death roll, tail swipes on 3 random platforms, and the pond floods all but the middle', () => {
@@ -2254,7 +2359,7 @@ test('redwood burrows: stages 6-10 use its look and song, and only its enemies s
   T.G.bio[6] = 'REDWOOD BURROWS';
   T.st = 'play'; T.G.quota = 1e9;
   const rw = T.BIOMES.find(b => b.name === 'REDWOOD BURROWS');
-  assert.equal(rw.first, 6); assert.equal(rw.last, 10); assert.equal(rw.boss, 'rootmaw');
+  assert.equal(rw.first, 6); assert.equal(rw.last, 10); assert.equal(rw.boss, 'redbeaver');
   for (let s = 6; s <= 10; s++) { T.G.stage = s; assert.equal(T.TH().name, 'REDWOOD BURROWS'); assert.equal(T.TH().song, 'redwood') }
   T.G.stage = 5; assert.notEqual(T.TH().name, 'REDWOOD BURROWS'); T.G.stage = 11; assert.notEqual(T.TH().name, 'REDWOOD BURROWS');
   const types = s => { T.G.stage = s; const seen = new Set(); for (let i = 0; i < 500; i++) { T.en.length = 0; T.spawn(); for (const e of T.en) seen.add(e.type) } return seen };
@@ -2317,11 +2422,11 @@ test('redwood enemies: shrew lobs onto the platform above or below, stickbug hid
   for (let i = 0; i < 60; i++) step(1); assert.notEqual(w.lane, 2, 'then switched platforms');
 });
 
-test('rootmaw badger: the boss after stage 10 in redwood, runs every attack, logs break after 3 food, the cave-in leaves it dazed', () => {
+test('rootmaw badger (shelved, still playable from old saves): runs every attack, logs break after 3 food, the cave-in leaves it dazed', () => {
   const { T, step } = startRun();
   T.G.bio[6] = 'REDWOOD BURROWS';
   T.st = 'play'; T.G.quota = 1e9; T.G.stage = 10; T.G.lap = 2; T.G.phase = 'fight'; T.en.length = 0;
-  T.spawnBoss();
+  T.spawnBoss('rootmaw');
   const b = T.en.find(e => e.d.boss); assert.equal(b.type, 'rootmaw');
   assert.equal(b.max, 240, '2nd boss food, like every other boss');
   const seen = new Set(); let logs = 0, waves = 0, cave = false, dazed = false, marks = 0;
@@ -2385,7 +2490,7 @@ test('whispering marsh: the alligator is its boss (240 food) and never a random 
   assert.ok(T.BIOME_BOSSES.has('gator'));
   for (let i = 0; i < 40; i++) for (const s of [5, 15, 20, 25]) {
     T.en.length = 0; T.G.stage = s; T.G.lap = s / 5; T.G.fought = []; T.G.rush = 0; T.spawnBoss();
-    const b = T.en.find(e => e.d.boss); assert.ok(!['gator', 'rootmaw'].includes(b.type), 'stage ' + s + ' got ' + b.type);
+    const b = T.en.find(e => e.d.boss); assert.ok(!['gator', 'redbeaver'].includes(b.type), 'stage ' + s + ' got ' + b.type);
   }
   T.en.length = 0; T.G.bio[6] = 'WHISPERING MARSH'; T.G.stage = 10; T.G.lap = 2; T.G.fought = []; T.spawnBoss();
   const g = T.en.find(e => e.d.boss); assert.equal(g.type, 'gator'); assert.equal(g.max, 240);
@@ -2486,7 +2591,7 @@ test('classic mode: the game before biomes - no biome enemies or bosses, every b
   assert.equal(T.groundSpd(6), 38.5); assert.equal(T.groundSpd(25), 86);
   assert.ok(Math.abs(T.foeSpdMul(6) - 1.35) < 1e-9); assert.equal(T.foeHpAdd(10), 3); assert.ok(Math.abs(T.spawnGap(5) - .85) < 1e-9);
   const bosses = new Set(); for (let i = 0; i < 60; i++) { T.en.length = 0; T.G.stage = 10; T.G.lap = 2; T.G.fought = []; T.spawnBoss(); bosses.add(T.en.find(e => e.d.boss).type) }
-  assert.ok(bosses.has('gator') && !bosses.has('rootmaw'), 'the alligator is back in the random pool; no rootmaw');
+  assert.ok(bosses.has('gator') && !bosses.has('redbeaver'), 'the alligator is back in the random pool; no beaver');
 });
 
 test('boss rush is hidden from the mode list for now', () => {
@@ -3257,8 +3362,8 @@ test('endless bosses: any live boss can show up regardless of biome, and boss fo
   assert.equal(seen.size, 15, 'every boss shows up: ' + [...seen].join(','));
   assert.deepEqual([30, 35, 40, 50].map(x => Math.round(T.endlessBossHp(x))), [840, 1440, 2430, 6683], 'as high as the old endless bosses');
   assert.ok(T.endlessBossHp(33) > T.endlessBossHp(32), 'grows every stage');
-  // the normal game is unchanged: stage 10 in redwood still fights the rootmaw
-  T.G.endless = 0; T.G.bio[6] = 'REDWOOD BURROWS'; T.G.stage = 10; T.en.length = 0; T.spawnBoss(); assert.equal(T.en.find(e => e.d.boss).type, 'rootmaw');
+  // the normal game is unchanged: stage 10 in redwood fights the beaver
+  T.G.endless = 0; T.G.bio[6] = 'REDWOOD BURROWS'; T.G.stage = 10; T.en.length = 0; T.spawnBoss(); assert.equal(T.en.find(e => e.d.boss).type, 'redbeaver');
 });
 
 test('endless bosses: every boss runs its attacks outside its own biome without breaking', () => {
@@ -3819,7 +3924,7 @@ test('llama spit slows what it hits (and splashes) to half speed for a bit', () 
   assert.ok(grubs[0].spitT > 0 && grubs[1].spitT > 0, 'hit and splashed animals are slowed');
   // a slowed grub walks half as far
   const { T: U, step } = startRun(); U.G.phase = 'fight'; U.G.quota = 1e9; U.en.length = 0;
-  U.mk('grub', 0, 300); U.mk('grub', 4, 300); const [a, b] = U.en; a.hp = b.hp = 999;
+  U.mk('grub', 0, 300); U.mk('grub', 4, 300); const [a, b] = U.en; a.hp = b.hp = 999; a.sp = b.sp = 45; // same walking speed, so only the slow differs
   for (let i = 0; i < 30; i++) { a.spitT = U.LLAMA_SLOW; step(1) }
   const slowed = 300 - a.x, free = 300 - b.x;
   assert.ok(free > 0 && Math.abs(slowed / free - .5) < .1, `half speed (${slowed.toFixed(1)} vs ${free.toFixed(1)})`);

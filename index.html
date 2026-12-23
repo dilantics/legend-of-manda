@@ -102,6 +102,10 @@ const FOES={
   coyote:  {name:'THE COYOTE PACK LEADER',tip:'HOWLS, FAKE-OUTS, CIRCLING, THE LURE',w:34,h:22,hp:160,sp:[45,45],pts:3000,col:'#a8906c',from:99,wt:0,boss:1,big:1,hl:2,song:'howl'},
   gator:   {name:'THE ALLIGATOR',tip:'EYES, DEATH ROLL, TAIL SWIPE, AMBUSH POND',w:60,h:14,hp:160,sp:[40,40],pts:3000,col:'#4a7a3a',from:99,wt:0,boss:1,big:1,hl:4,song:'bayou'},
   alleyraccoon:{name:'THE ALLEY RACCOON',tip:'LID RALLY, FLASHLIGHT, TRASH DAY',w:36,h:24,hp:160,sp:[45,45],pts:3000,col:'#8a8a94',from:99,wt:0,boss:1,big:1,hl:2,song:'howl'},
+  redbeaver:{name:'THE REDWOOD BEAVER',tip:'BREAK HIS DAMS, THEN HIS MACHINES',w:36,h:26,hp:160,sp:[45,45],pts:3000,col:'#8a5432',from:99,wt:0,boss:1,big:1,hl:2,song:'rootquake'},
+  logdam:  {name:'LOG DAM',tip:'BREAK IT TO GET BEHIND IT',w:12,h:27,hp:12,sp:[0,0],pts:0,col:'#9a6236',from:99,wt:0,part:1},
+  trebuchet:{name:'TREBUCHET',tip:'DROPS LOGS NEAR YOU',w:18,h:22,hp:8,sp:[0,0],pts:0,col:'#a8763e',from:99,wt:0,part:1},
+  watercannon:{name:'WATER CANNON',tip:'AIMS AT YOU - KEEP MOVING',w:18,h:16,hp:8,sp:[0,0],pts:0,col:'#4a90c0',from:99,wt:0,part:1},
   canlid:  {name:'TRASH CAN LID',tip:'FEED IT TO KNOCK IT BACK',w:12,h:14,hp:99,sp:[170,170],pts:0,col:'#a0a8b0',from:99,wt:0},
   pup:     {name:'COYOTE PUP',tip:'RUNS WITH THE PACK',w:16,h:10,hp:3,sp:[170,170],pts:0,col:'#b89a78',from:99,wt:0},
   // ---- Redwood Burrows (tier 2 biome, stages 6-10): only spawn through BIOMES, so "from" is 99 ----
@@ -236,7 +240,7 @@ const FOES={
 // moves players already know; each later stage adds one new idea; the last brings the signature enemy.
 const BIOMES=[
   {name:'REDWOOD BURROWS',song:'redwood',bg:'#1f1610',far:'#2e2017',plat:'#5a3a24',tick:'#a8703e',shadow:'#120c08',
-   first:6,last:10,boss:'rootmaw',rangedCap:2,
+   first:6,last:10,boss:'redbeaver',rangedCap:2,
    foes:{grub:1,dormouse:1,squirrel:1,wpecker:2,mole:2,badger:2,beetle:3,shrew:3,stickbug:4}},
   {name:'BAMBOO GROVE',song:'forest',bg:'#10241a',far:'#1f4a2c',plat:'#4a7a3a',tick:'#b8e07a',shadow:'#08140e',
    first:6,last:10,boss:'giantpanda',rangedCap:2,
@@ -558,7 +562,7 @@ const SONGS={
     loop:{lead:[['E5',2],['B4',2],['G4',2],['B4',2],['E5',2],['F#5',2],['G5',4],['F#5',2],['E5',2],['D#5',4],['B4',4],['C5',2],['E5',2],['A5',4],['G5',2],['F#5',2],['E5',4],
       ['B5',2],['A5',2],['G5',2],['F#5',2],['E5',4],['B4',4],['C5',2],['D5',2],['E5',4],['D#5',2],['F#5',2],['B5',4],['A5',2],['G5',2],['F#5',2],['D#5',2],['E5',8]],
       chords:['Em','C','B','Em','Am','Em','B','Em']}},
-  rootquake:{name:'ROOTQUAKE',use:'BOSS: ROOTMAW BADGER - DIGGING STOMP',step:.09,bar:16,lead:.5,lv:1,drums:'drive',bass:'pulse',arp:'none',
+  rootquake:{name:'ROOTQUAKE',use:'BOSS: REDWOOD BEAVER - TIMBER STOMP',step:.09,bar:16,lead:.5,lv:1,drums:'drive',bass:'pulse',arp:'none',
     intro:{lead:[['D3',4],['D3',4],['F3',4],['A3',4],['C#4',8],['E4',8]],chords:['Dm','A']},
     loop:{lead:[['D4',2],['D4',2],['F4',2],['D4',2],['A4',4],['G4',4],['F4',2],['E4',2],['D4',4],['A3',4],['D4',4],['A#4',4],['A4',2],['G4',2],['F4',4],['D4',4],['E4',4],['C#4',4],['E4',4],['A4',4],
       ['D5',2],['C5',2],['A4',2],['F4',2],['D4',4],['F4',4],['G4',4],['A#4',4],['D5',4],['A#4',4],['A4',2],['G4',2],['F4',2],['E4',2],['C#4',4],['E4',4],['A4',8],['r',8]],
@@ -1604,9 +1608,9 @@ function feed(e,amt,src){
     if(has('berries')&&rng()<.15){e.stun=Math.max(e.stun,1);e.frozen=1}
     if(src.proj&&src.proj.freeze&&!e.d.boss){e.stun=Math.max(e.stun,src.proj.freeze);e.frozen=1}
     const ch=has('catnip')?(syn('crazycat')&&cur()==='cat'?.15:.05):0;
-    if(ch&&rng()<ch){charm(e);return true}
+    if(ch&&!e.d.part&&rng()<ch){charm(e);return true}
   }
-  if(!racFed(e)||!t4Fed(e,a)||!t2Fed(e,a)||!t3Fed(e,a,src))return false;
+  if(!racFed(e)||!redFed(e,a)||!t4Fed(e,a)||!t2Fed(e,a)||!t3Fed(e,a,src))return false;
   sfx('munch');
   G.stageFood=(G.stageFood||0)+Math.max(0,Math.min(a,e.hp)); // earrings count food dealt this stage
   if(src.proj&&src.proj.phx&&(G.phx||0)<PHX_MAX){G.phxFood=(G.phxFood||0)+Math.max(0,Math.min(a,e.hp));const need=50+50*(G.phx||0);
@@ -1627,6 +1631,7 @@ const RUSH_NO_W=['goldeagle','luckycat','phoenix'],RUSH_NO_I=['magnet','sack','p
 function dropCoin(x,lane){if(G&&G.rush)return;cn.push({x,y:L[lane]-10,t:0,v:has('midnight')?2:1})}
 function befriend(e,credit){
   if(e.fed)return;
+  if(e.d.part){partBreak(e);return} // the beaver's dams and machines break, they never make friends
   e.fed=.001;burst(e.x+e.w/2,e.y-e.h,C.love,8);sfx('friend');
   if(e.d.boss){bossDone(e);return}
   if(e.type==='ironspike'||e.type==='rockwall')return; // a broken spike or rock wall gives nothing
@@ -1904,6 +1909,8 @@ function updFoe(e,dt){
     case 'coyote':coyoteUpd(e,dt);break;
     case 'alleyraccoon':racUpd(e,dt);break;
     case 'canlid':lidUpd(e,dt);break;
+    case 'redbeaver':redUpd(e,dt);break;
+    case 'logdam':case 'trebuchet':case 'watercannon':partUpd(e,dt);break;
     case 'gator':gatorUpd(e,dt);break;
     case 'dragon':
       // flies and breathes fireball fans; every few seconds locks onto your platform and charges; fire pillars when half fed
@@ -1977,6 +1984,7 @@ function move(d){
   }
   const n=P.lane+d;
   if(n<0||n>4)return;
+  if(trunkOn(n)&&!trunkOn(P.lane)){sfx('tink');return} // a fallen redwood blocks that platform
   P.from=P.lane;P.to=n;P.jt=0;G.stay=0;G.still=0;vib(8);
   // metronome: a hop within METRO_WIN of a tick stacks +10% food (up to 5); an off-beat hop starts over
   if(has('metronome')){G.metro=onBeat(G.time)?Math.min(5,G.metro+1):0}
@@ -2195,7 +2203,11 @@ function spawnBoss(force){
 }
 const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 // ---------- full-design boss engine: A1, A2, A3 in a shuffled order, then R1; 4 s between attacks ----------
-function bossNext(e){if(!e.queue.length)e.queue=shuffle(['a1','a2','a3']).concat(['r1']);e.atk={id:e.queue.shift(),t:0}}
+// Roger 2026-12-23: Q, W, E in a random order every set, never the same order twice in a row; R is always the 4th, 8th, 12th...
+function bossNext(e){
+  if(!e.queue.length){let q;do q=shuffle(['a1','a2','a3']);while(q.join()===e.lastSet);e.lastSet=q.join();e.queue=q.concat(['r1'])}
+  e.atk={id:e.queue.shift(),t:0};
+}
 function bossEnd(e){e.atk=null;e.gap=asc(AL.bossGap)?3:4}
 // stolen animal lying on the top platform, scrolling away
 let dropped=[];
@@ -2376,8 +2388,8 @@ function coyoteUpd(e,dt){
 // ---------- THE ALLEY RACCOON (id alleyraccoon): City Plains boss, designed with Roger 2026-12-22 ----------
 // peels, falling trash and bouncing bags live on the boss itself (e.rac), so they vanish with it
 const RAC={gap:3,
-  lidWarn:.8,lidV:[170,235,300,340],lidBack:340,lidNeed:[1,2,3],lidWin:3,lidThrows:3,lidHold:.35,lidWall:.45,lidSecond:.45,lidDaze:2,
-  beamWarn:.8,beamNext:.55,beamN:4,beamV:200,beamR:19,beamTurn:.3,rainN:3,rainGap:.35,rainWarn:.7,rainW:13,
+  lidWarn:.8,lidV:[170,235,300,340],lidBack:340,lidNeed:[1,2,3],lidWin:3,lidThrows:3,lidHold:.35,lidWall:.45,lidDaze:2,
+  beamWarn:.8,beamNext:.55,beamN:4,beamV:200,beamR:19,rainN:3,rainGap:.35,rainWarn:.7,rainW:13,
   peels:3,peelAir:.5,runWarn:.7,runV:290,runs:3,slipSlide:90,slipDaze:1.6,slipPush:230,slipT:.5,
   truckWarn:[.95,.85,.75],truckV:430,truckW:124,bagV:130,bagGap:.5,bagHop:24,truckDaze:3};
 const racLids=e=>en.filter(o=>o.type==='canlid'&&!o.fed&&!o.dead&&o.owner===e);
@@ -2418,8 +2430,7 @@ function racFx(e,r,dt){
   r.bags=r.bags.filter(b=>b.x>-14);
 }
 // flashlight: a pass starts far from you and is aimed through where you stand; the dotted line shows its path first
-function racAim(a){a.x=P.x>160?20:290;a.y=(P.lane<2?L[4]:P.lane>2?L[0]:rng()<.5?L[0]:L[4])-9;racTurn(a);a.turned=0;a.ph='aim'}
-function racTurn(a){const dx=P.x+4-a.x,dy=P.y-9-a.y,d=Math.hypot(dx,dy)||1;a.vx=dx/d;a.vy=dy/d;a.far=d;a.went=0}
+function racAim(a){a.x=P.x>160?20:290;a.y=(P.lane<2?L[4]:P.lane>2?L[0]:rng()<.5?L[0]:L[4])-9;const dx=P.x+4-a.x,dy=P.y-9-a.y,d=Math.hypot(dx,dy)||1;a.vx=dx/d;a.vy=dy/d;a.far=d;a.ph='aim'}
 function racUpd(e,dt){
   const r=e.rac||(e.rac={peels:[],drops:[],bags:[],slip:0,rain:null});
   racFx(e,r,dt);
@@ -2427,27 +2438,23 @@ function racUpd(e,dt){
   if(e.daze>0){e.daze-=dt;return}
   if(e.x>e.home&&!e.atk){e.x=Math.max(e.home,e.x-e.sp*dt);return}
   if(!e.atk){if(e.x<e.home-80)e.x=Math.min(e.home-80,e.x+160*dt);else bossWander(e,dt);e.gap-=dt;if(e.gap<=0&&!e.ih)bossNext(e);return}
-  const a=e.atk;a.t+=dt;a.pt-=dt;if(a.rage==null)a.rage=e.hp<e.max/2;
+  const a=e.atk;a.t+=dt;a.pt-=dt;
   if(a.id==='a1'){
     // LID RALLY: hops to your platform, winds up 0.8 s and throws a trash can lid. Feed it (1, 2, then 3 bites) to knock it back;
-    // it returns faster each time. 3 returns bonk the raccoon (dazed 2 s). A missed lid rebounds off the left wall. 2 lids below half food.
+    // it returns faster each time. 3 returns bonk the raccoon (dazed 2 s). A missed lid rebounds off the left wall.
     if(!a.ph){a.ph='hop';a.lane=P.lane;a.n=0;a.wins=0}
     if(a.ph==='hop'){if(bossHop(e,a,a.lane,.25,dt)){a.ph='wind';a.pt=RAC.lidWarn;e.pose='lid';sfx('windup')}}
-    else if(a.ph==='wind'){if(a.pt<=0){a.ph='fly';a.n++;e.pose=null;racThrow(e,e.lane);a.second=a.rage?RAC.lidSecond:0}}
+    else if(a.ph==='wind'){if(a.pt<=0){a.ph='fly';a.n++;e.pose=null;racThrow(e,e.lane)}}
     else if(a.ph==='fly'){
-      if(a.second>0&&(a.second-=dt)<=0)racThrow(e,e.lane===0?1:e.lane===4?3:e.lane+(rng()<.5?-1:1));
-      if(!(a.second>0)&&!racLids(e).length){if(a.n<RAC.lidThrows){a.ph='hop';a.lane=P.lane}else racEnd(e)}}
+      if(!racLids(e).length){if(a.n<RAC.lidThrows){a.ph='hop';a.lane=P.lane}else racEnd(e)}}
   }else if(a.id==='a2'){
     // FLASHLIGHT: 4 passes of a spotlight, each aimed through where you stand. Caught: 3 pieces of trash fall on you, one after another.
-    // Below half food each pass turns toward you once on the way.
     if(!a.ph){a.k=0;e.pose='light';sfx('click');racAim(a);a.pt=RAC.beamWarn}
     if(a.ph==='aim'){if(a.pt<=0){a.ph='sweep';sfx('click')}}
-    else if(a.ph==='turn'){if(a.pt<=0){a.ph='sweep';sfx('click')}}
     else if(a.ph==='sweep'){
-      a.x+=a.vx*RAC.beamV*dt;a.y+=a.vy*RAC.beamV*dt;a.went+=RAC.beamV*dt;
+      a.x+=a.vx*RAC.beamV*dt;a.y+=a.vy*RAC.beamV*dt;
       if(!r.rain&&!a.got&&Math.hypot(P.x+4-a.x,P.y-9-a.y)<RAC.beamR+3){a.got=1;r.rain={n:RAC.rainN,t:0};sfx('hiss');say('SPOTTED!','KEEP MOVING',C.hp)}
-      if(a.rage&&!a.turned&&!a.got&&a.went>=a.far*.55){a.turned=1;racTurn(a);a.ph='turn';a.pt=RAC.beamTurn}
-      else if(a.x<-24||a.x>W+24||a.y<L[0]-50||a.y>L[4]+40){a.k++;a.got=0;if(a.k<RAC.beamN){racAim(a);a.pt=RAC.beamNext;sfx('click')}else{a.ph='out';e.pose=null}}}
+      if(a.x<-24||a.x>W+24||a.y<L[0]-50||a.y>L[4]+40){a.k++;a.got=0;if(a.k<RAC.beamN){racAim(a);a.pt=RAC.beamNext;sfx('click')}else{a.ph='out';e.pose=null}}}
     else if(a.ph==='out'&&!r.rain&&!r.drops.length)racEnd(e);
   }else if(a.id==='a3'){
     // TRASH DAY: tosses banana peels onto 3 platforms, then runs down the platform you are on (0.7 s warning), 3 times.
@@ -2477,6 +2484,168 @@ function racUpd(e,dt){
       if(P.x+7>a.tx+4&&P.x<a.tx+RAC.truckW-4&&P.y>L[a.s]-20&&P.y<L[a.s+2]+16)hurt(e);
       if(a.k===2&&a.tx>=W-RAC.truckW+20){e.wreck=RAC.truckDaze+.6;e.wx=a.tx;e.ws=a.s;racEnd(e);e.lane=a.s+1;e.y=L[e.lane];e.x=e.home-70;e.daze=RAC.truckDaze;shake=Math.max(shake,.35);vib(60);sfx('boom');burst(W-20,L[a.s+1]-10,'#ffb060',24);say('CRASH!','THE RACCOON IS DAZED - FEED IT NOW!',C.gold)}
       else if(a.dir<0?a.tx<-RAC.truckW-6:a.tx>W+6){a.k++;aim()}}
+  }
+}
+// ---------- THE REDWOOD BEAVER (id redbeaver): Redwood Burrows boss, an engineer, designed with Roger 2026-12-23 ----------
+// A dam stands on every platform, with room behind it for 3 machines and him. Food breaks dams and machines (they are foes with d.part).
+// Between attacks he rebuilds one broken dam. Machines keep firing all fight, taking turns. No below-half-food change (none before stage 15).
+// falling logs, water bullets and fallen redwoods live on the boss itself (e.eng), so they vanish with it
+const RED={gap:3,home:338,damX:246,slots:[262,284,306],perLane:3,damHp:.035,partHp:.025,build:.9,
+  rest:3,fix:2,fixV:170,fixBreak:.035,fixDaze:1.5,
+  every:2.2,faster:.45,fastest:.7,air:3,wind:.5,
+  logs:2,logWarn:.8,logR:11,logNear:[17,62],logHit:.2,waterV:250,
+  treeWarn:.95,treeT:2};
+const redParts=e=>en.filter(o=>o.owner===e&&!o.dead&&(o.type==='trebuchet'||o.type==='watercannon'));
+const redDams=e=>en.filter(o=>o.owner===e&&!o.dead&&o.type==='logdam');
+const trunkOn=l=>en.some(e=>e.type==='redbeaver'&&!e.fed&&e.eng&&e.eng.trees&&e.eng.trees.safe!==l);
+function redMk(e,type,lane,x,slot){mk(type,lane,x);const o=en[en.length-1];Object.assign(o,{owner:e,fx:x,fl:lane,slot,red:0,swoop:1,wind:0,ang:Math.PI,brk:0});o.hp=o.max=Math.max(1,Math.round(e.max*(type==='logdam'?RED.damHp:RED.partHp)));return o}
+function partBreak(e){
+  e.hp=0;burst(e.x+e.w/2,e.y-e.h/2,e.d.col,14);shake=Math.max(shake,.1);sfx('thud');
+  if(e.type==='logdam'){e.hidden=1;e.brk=0}else e.dead=1; // a broken dam leaves a stump he can rebuild
+}
+function partUpd(e,dt){
+  const b=e.owner;if(!b||b.fed||b.dead||!en.includes(b)){e.dead=1;return}
+  e.x=e.fx;e.lane=e.fl;e.y=L[e.fl];e.dot=[];e.slow=0;if(e.hidden)e.brk+=dt;
+}
+// food breaks dams and machines instead of filling them; feeding him while he rebuilds a dam can stop him
+function redFed(e,a){
+  if(e.type==='redbeaver'){if(e.fixing)e.fixing.fed+=a;return true}
+  if(!e.d.part)return true;
+  e.dot=[];if(!Number.isFinite(a))a=0;
+  e.hp-=a;e.flash=.06;burst(e.x+2,e.y-e.h/2,e.d.col,2);sfx('munch');if(e.hp<=1e-6)partBreak(e);
+  return false;
+}
+function redEnd(e){e.pose=null;e.fixed=0;bossEnd(e);e.gap=asc(AL.bossGap)?RED.gap-.5:RED.gap}
+// machines take turns; the more he has built, the sooner the next one fires, with at most 3 shots on the way at once
+function redFire(e,r,dt){
+  const m=redParts(e),tree=e.atk&&e.atk.id==='r1'?e.atk.ph:null;
+  r.logs=r.logs.filter(l=>l.t>-.3);r.wat=r.wat.filter(w=>!w.dead&&w.x>-10&&w.x<W+10&&w.y>0&&w.y<H+10);
+  for(const o of m){
+    o.ang=Math.atan2(P.y-9-(o.y-11),P.x+4-(o.x+8)); // the cannon's barrel always follows Manda
+    if(o.kick>0)o.kick-=dt;
+    if(o.wind>0&&(o.wind-=dt)<=0){o.kick=.3;
+      if(o.type==='watercannon'){r.wat.push({x:o.x+8+Math.cos(o.ang)*10,y:o.y-11+Math.sin(o.ang)*10,vx:Math.cos(o.ang)*RED.waterV,vy:Math.sin(o.ang)*RED.waterV});sfx('splash')}
+      else{sfx('swoop');const at=P.jt<1?P.to:P.lane;
+        for(let i=0;i<RED.logs;i++){
+          if(!i&&rng()<RED.logHit){r.logs.push({lane:at,x:P.x+4,t:RED.logWarn,shot:o});continue}
+          const d=rnd(...RED.logNear),side=P.x+4-d<10?1:P.x+4+d>RED.damX-12?-1:rng()<.5?-1:1;
+          r.logs.push({lane:clamp(at+pick([-1,0,0,1]),0,4),x:clamp(P.x+4+side*d,10,RED.damX-12),t:RED.logWarn+i*.2,shot:o})}}}}
+  r.cd-=dt;
+  // nothing new is fired while the redwoods come down, and cannons wait until the trunks are gone: one platform is too tight for them
+  const can=m.filter(o=>!(o.wind>0)&&!(tree==='warn'||(tree==='block'&&o.type==='watercannon')));
+  const air=r.wat.length+new Set(r.logs.filter(l=>l.t>0).map(l=>l.shot)).size+m.filter(o=>o.wind>0).length;
+  if(r.cd<=0&&can.length&&air<RED.air){
+    const o=can.reduce((p,q)=>(q.turn||0)<(p.turn||0)?q:p);o.turn=++r.turn;o.wind=RED.wind;
+    r.cd=Math.max(RED.fastest,RED.every/(1+RED.faster*(m.length-1)));sfx(o.type==='watercannon'?'click':'windup')}
+}
+function redFx(e,r,dt){
+  for(const l of r.logs){const t0=l.t;l.t-=dt;if(t0>0&&l.t<=0){sfx('thud');shake=Math.max(shake,.05);burst(l.x,L[l.lane]-3,'#a8763e',8);if(Math.abs(P.x+4-l.x)<RED.logR&&Math.abs(P.y-L[l.lane])<14)hurt(e)}}
+  for(const w of r.wat){w.x+=w.vx*dt;w.y+=w.vy*dt;if(ov(P.x+1,P.y-18,7,18,w.x-3,w.y-2,6,5)){w.dead=1;burst(w.x,w.y,'#7fd0ff',8);hurt(e)}}
+  for(const d of redDams(e))if(!d.hidden&&P.lane===d.lane&&P.jt>=1){const s=d.x-9;if(P.x>s)P.x=P.x-s<8?s:P.x-320*dt} // she can't walk through a standing dam
+  if(r.trees)for(const b of bul)if(!b.dead&&b.k!=='lob'&&b.x<RED.damX&&laneShot(b.y)!==r.trees.safe){b.dead=1;burst(b.x,b.y,'#a8763e',2)} // trunks stop food too
+}
+// builds a machine in the next free spot, on a platform whose dam still stands if there is one
+function redBuild(e,a,kind,dt){
+  if(!a.ph){
+    const open=[0,1,2,3,4].filter(l=>redParts(e).filter(o=>o.lane===l).length<RED.perLane),safe=open.filter(l=>redDams(e).some(d=>d.lane===l&&!d.hidden));
+    if(!open.length){redEnd(e);e.gap=1;return} // every spot is taken
+    a.kind=kind;a.lane=pick(safe.length?safe:open);const used=redParts(e).filter(o=>o.lane===a.lane).map(o=>o.slot);a.slot=[0,1,2].find(i=>!used.includes(i));a.ph='hop'}
+  if(a.ph==='hop'){if(bossHop(e,a,a.lane,.25,dt)){a.ph='build';a.pt=RED.build;e.pose='build';sfx('windup')}}
+  else if(a.ph==='build'){const k=Math.floor(a.pt/.22);a.pt-=dt;if(Math.floor(a.pt/.22)!==k)sfx('tink');
+    if(a.pt<=0){redMk(e,a.kind,a.lane,RED.slots[a.slot],a.slot);e.eng.cd=Math.min(e.eng.cd,.8);sfx('newfoe');redEnd(e)}}
+}
+// between attacks he goes to one broken dam and rebuilds it. He is out in the open: enough food knocks him off the job
+function redFix(e,dt){
+  const f=e.fixing,step=RED.fixV*dt;
+  if(f.ph==='hop'){if(bossHop(e,f,f.dam.lane,.25,dt))f.ph='go'}
+  else if(f.ph==='go'){e.x=Math.max(RED.damX+14,e.x-step);if(e.x<=RED.damX+14){f.ph='fix';f.t=RED.fix;f.fed=0;e.pose='build'}}
+  else if(f.ph==='fix'){
+    const k=Math.floor(f.t/.25);f.t-=dt;if(Math.floor(f.t/.25)!==k)sfx('tink');
+    if(f.fed>=e.max*RED.fixBreak){f.ph='back';f.dam.brk=0;e.pose=null;e.daze=RED.fixDaze;shake=Math.max(shake,.12);say('REPAIR STOPPED!','THE BEAVER IS DAZED - FEED HIM!',C.gold);sfx('clear')}
+    else if(f.t<=0){Object.assign(f.dam,{hidden:0,hp:f.dam.max,brk:0});burst(f.dam.x+6,f.dam.y-12,'#9a6236',10);sfx('thud');f.ph='back';e.pose=null}}
+  else{e.x=Math.min(e.home,e.x+step);if(e.x>=e.home){e.fixing=null;e.fixed=1;e.gap=Math.min(Math.max(e.gap,.5),1)}}
+}
+function redUpd(e,dt){
+  const r=e.eng||(e.eng={logs:[],wat:[],trees:null,cd:1,turn:0});
+  if(!r.dams){r.dams=1;e.home=RED.home;for(let l=0;l<5;l++)redMk(e,'logdam',l,RED.damX,0)}
+  redFx(e,r,dt);redFire(e,r,dt);
+  if(r.trees&&(r.trees.t-=dt)<=0){r.trees=null;sfx('pop')}
+  if(e.daze>0){e.daze-=dt;return}
+  if(e.x>e.home&&!e.atk&&!e.fixing){e.x=Math.max(e.home,e.x-e.sp*2*dt);return}
+  if(e.fixing){redFix(e,dt);return}
+  if(!e.atk){
+    if(e.ih){const h=e.ih;h.t=Math.min(1,h.t+dt/.3);e.y=L[h.f]+(L[h.to]-L[h.f])*h.t-Math.sin(Math.PI*h.t)*8;e.lane=laneAt(e.y);if(h.t>=1){e.lane=h.to;e.y=L[h.to];e.ih=null}return}
+    e.gap-=dt;if(e.gap<=0){bossNext(e);return}
+    const broken=e.fixed?[]:redDams(e).filter(d=>d.hidden&&d.brk>=RED.rest);
+    if(broken.length){e.fixing={ph:'hop',dam:pick(broken),fed:0};return}
+    if((e.wt=(e.wt==null?.8:e.wt)-dt)<=0){e.wt=rnd(1.1,1.7);const to=clamp(e.lane+(rng()<.5?-1:1),0,4);if(to!==e.lane)e.ih={f:e.lane,to,t:0}}
+    return}
+  const a=e.atk;a.t+=dt;
+  if(a.id==='a1')redBuild(e,a,'trebuchet',dt);      // Q: TREBUCHET - logs fall near you, 1 in 5 throws has one right on top of you
+  else if(a.id==='a2')redBuild(e,a,'watercannon',dt); // W: WATER CANNON - follows you, then shoots at where you are
+  else if(a.id==='a3'){const m=redParts(e),n=k=>m.filter(o=>o.type===k).length;redBuild(e,a,a.kind||(n('watercannon')<n('trebuchet')?'watercannon':'trebuchet'),dt)} // E: one more of whichever he has fewer of
+  else if(a.id==='r1'){
+    // R: TIMBER! Redwoods fall on every platform but one (red first, the clear one green) and block those platforms for 2 s.
+    if(!a.ph){a.ph='warn';a.pt=RED.treeWarn;e.pose='chew';a.safe=pick([0,1,2,3,4].filter(l=>{const d=Math.abs(l-P.lane);return d>0&&d<3}));say('TIMBER!','GET TO THE GREEN PLATFORM',C.hp);sfx('growl')}
+    a.pt-=dt;
+    if(a.ph==='warn'&&a.pt<=0){a.ph='block';a.pt=RED.treeT;r.trees={safe:a.safe,t:RED.treeT};shake=Math.max(shake,.35);vib(60);sfx('boom');e.pose=null;
+      for(let l=0;l<5;l++)if(l!==a.safe)burst(110,L[l]-6,'#a8482e',10);
+      if(Math.abs(P.y-L[a.safe])>14)hurt(e)}
+    else if(a.ph==='block'&&a.pt<=0)redEnd(e)}
+}
+const seg=(x0,y0,x1,y1,s,col)=>{const n=Math.max(1,Math.ceil(Math.hypot(x1-x0,y1-y0)/Math.max(1,s-1)));for(let i=0;i<=n;i++)box(R(x0+(x1-x0)*i/n-s/2),R(y0+(y1-y0)*i/n-s/2),s,s,col)};
+function drawLogDam(e,x,y,f){
+  if(e.hidden){box(x-2,y-3,8,3,'#7a4a24');box(x+5,y-4,8,4,'#9a6236');box(x+11,y-3,2,2,'#e0b078');box(x-1,y-5,3,2,'#5a3418');return} // stump of a broken dam
+  blit('logdam',14,28,x-1,y-28,b=>{for(let i=0;i<5;i++){const o=i%2,yy=22-i*5;b(o,yy,13,5,i%2?'#7a4a24':'#9a6236');b(o,yy,13,1,i%2?'#a8703e':'#c08a5a');b(o,yy+4,13,1,'#4a2c18');b(o+1,yy+1,3,3,'#e0b078');b(o+2,yy+2,1,1,'#7a4a24')}b(3,0,2,28,'#5a3418');b(10,1,2,27,'#5a3418')});
+  if(f)box(x,y-27,12,27,f);
+  const k=e.hp/e.max;if(k<.67){box(x+3,y-20,6,2,C.dark);box(x+7,y-18,2,4,C.dark)}if(k<.34){box(x+1,y-11,8,2,C.dark);box(x+4,y-9,2,5,C.dark);box(x+8,y-26,4,4,C.dark)}
+}
+function drawTrebuchet(e,x,y,f){
+  const w=f||'#a8763e',d=f||'#6a4422',k=e.wind>0?1-e.wind/RED.wind:e.kick>0?-e.kick/.3:0; // arm: winds back, then whips over
+  box(x+1,y-4,16,2,d);box(x+2,y-3,4,3,f||'#3a2a1c');box(x+12,y-3,4,3,f||'#3a2a1c');box(x+3,y-2,1,1,'#c89a6a');box(x+13,y-2,1,1,'#c89a6a');
+  seg(x+4,y-4,x+9,y-14,2,w);seg(x+14,y-4,x+9,y-14,2,w);
+  const a=k<0?Math.PI+.9+k*-.2:-.5-k*.35,cx=x+9,cy=y-14,tx=cx+Math.cos(a)*11,ty=cy-Math.abs(Math.sin(a))*9*(k<0?1:-.6);
+  seg(cx,cy,tx,ty,2,w);seg(cx,cy,cx-(tx-cx)*.45,cy-(ty-cy)*.45,2,d);box(R(cx-(tx-cx)*.45)-2,R(cy-(ty-cy)*.45),5,5,f||'#7a828c');box(cx-1,cy-1,3,3,f||'#e0b078');
+  if(!(e.kick>0)){box(R(tx)-3,R(ty)-3,7,4,f||'#8a4a2a');box(R(tx)-3,R(ty)-3,2,4,'#e0b078')}
+}
+function drawWaterCannon(e,x,y,f){
+  const cx=x+8,cy=y-11,c1=Math.cos(e.ang),s1=Math.sin(e.ang),bk=e.kick>0?3:0,hot=e.wind>0&&Math.floor(e.wind*16)%2;
+  box(x+2,y-7,13,4,f||'#6a4422');box(x+2,y-7,13,1,f||'#a8703e');box(x+1,y-4,5,4,f||'#3a2a1c');box(x+11,y-4,5,4,f||'#3a2a1c');box(x+3,y-3,1,1,'#c89a6a');box(x+13,y-3,1,1,'#c89a6a');
+  box(x+12,y-14,6,8,f||'#2f6a94');box(x+13,y-13,2,6,f||'#7fd0ff'); // water tank
+  seg(cx-c1*bk,cy-s1*bk,cx+c1*(10-bk),cy+s1*(10-bk),5,f||'#4a90c0');seg(cx+c1*(9-bk),cy+s1*(9-bk),cx+c1*(11-bk),cy+s1*(11-bk),6,f||(hot?'#fff':'#2f6a94'));
+}
+function drawRedBeaver(e,x,y,f){
+  const D=C.dark,b=flipper(e,x,y),k=f||'#8a5432',d=f||'#5e3620',l=f||'#c08a5a',hat=f||'#ffc83a',st=Math.floor(e.t*6)%2,walk=e.x<e.home-1||e.x>e.home+1,hit=e.pose==='build'&&Math.floor(e.t*9)%2,chew=e.pose==='chew'?Math.floor(e.t*14)%2:0,wob=e.daze>0?R(Math.sin(e.t*8)):0;
+  b(27,-7-st,11,5,d);b(29,-6-st,2,1,k);b(33,-6-st,2,1,k);b(31,-4-st,2,1,k);b(35,-4-st,2,1,k); // flat scaly tail
+  b(9,-19,20,16,k);b(12,-21,14,3,k);b(9,-12,10,9,l);b(26,-16,3,10,d); // body, belly
+  b(12,-16,2,13,f||'#3a78b8');b(12,-9,14,6,f||'#3a78b8');b(16,-7,3,2,f||'#7fb4e8'); // overalls and tool belt
+  b(walk&&st?9:11,-4,7,4,d);b(walk&&st?23:21,-4,7,4,d);
+  b(0+wob,-22,17,13,k);b(13+wob,-23,4,4,d);b(-3+wob,-16,10,7,l);b(-4+wob,-17,4,3,D); // head, ear, muzzle, nose
+  b(-2+wob-chew,-9,3,5,f||'#fff8e0');b(1+wob-chew,-9,3,5,f||'#fff8e0');b(1+wob-chew,-9,1,5,'#c8b890'); // big teeth
+  b(5+wob,-19,3,4,'#fff');b(5+wob,-18,2,2,D);b(4+wob,-20,4,1,d);
+  b(1+wob,-26,15,4,hat);b(4+wob,-29,9,4,hat);b(7+wob,-30,3,5,f||'#ffe58a');b(-3+wob,-23,21,2,f||'#e0a020'); // hard hat
+  if(hit){b(4,-13,8,3,d);b(-3,-13,8,2,'#a8703e');b(-6,-16,5,8,f||'#8a929c')}
+  else{b(8,-13,9,3,d);b(19,-31,2,19,'#a8703e');b(17,-35,11,6,f||'#8a929c');b(17,-35,11,1,'#c4ccd6')}
+  if(e.daze>0)for(let i=0;i<3;i++){const t=e.t*4+i*2.1;box(R(x+10+Math.cos(t)*12),R(y-33+Math.sin(t)*3),2,2,C.gold)}
+}
+function drawRedwood(x,y,w){box(x,y-15,w,14,'#8a3e26');box(x,y-15,w,2,'#b8603c');box(x,y-3,w,2,'#5a2616');for(let i=6;i<w-10;i+=19){box(x+i,y-11,11,1,'#6a2e1c');box(x+i+7,y-7,9,1,'#6a2e1c');if(i%2)box(x+i+3,y-19,2,4,'#5a2616')}box(x+w-5,y-15,6,14,'#e0a070');box(x+w-3,y-12,3,8,'#b8603c');box(x+w-2,y-9,1,2,'#e0a070')}
+function drawRedFx(){
+  const on=Math.floor(blink*8)%2;
+  for(const e of en){
+    if(e.type!=='redbeaver'||e.fed||!e.eng)continue;
+    const r=e.eng,a=e.atk;
+    if(a&&a.ph==='build'){const x=RED.slots[a.slot],y=L[a.lane],k=1-Math.max(0,a.pt)/RED.build;c.globalAlpha=.3;box(x,y-20,18,20,'#7fb4e8');c.globalAlpha=1;for(let i=0;i<18;i+=4){box(x+i,y-20,2,1,'#c8e4ff');box(x+i,y-1,2,1,'#c8e4ff')}box(x+2,y-R(18*k),14,R(18*k),'#a8763e')}
+    if(a&&a.id==='r1'&&a.ph==='warn'){
+      for(let l=0;l<5;l++){c.globalAlpha=l===a.safe?.25:.2+.16*on;box(0,L[l]-18,W,18,l===a.safe?'#5ad06a':C.hp);c.globalAlpha=1}
+      box(e.x-12,e.y-40,10,40,'#8a3e26');box(e.x-12,e.y-40,2,40,'#b8603c');box(e.x-6,e.y-14,4,5,'#e0a070'); // the redwood he is chewing through
+    }
+    if(r.trees){const t=RED.treeT-r.trees.t,drop=t<.12?R((1-t/.12)*20):0;c.globalAlpha=r.trees.t<.3?r.trees.t/.3:1;for(let l=0;l<5;l++)if(l!==r.trees.safe)drawRedwood(0,L[l]-drop,RED.damX-4);c.globalAlpha=1}
+    for(const o of redParts(e))if(o.type==='watercannon'&&o.wind>0){const x0=o.x+8,y0=o.y-11,x1=P.x+4,y1=P.y-9,n=14;c.globalAlpha=.55;for(let i=2;i<n;i++)box(R(x0+(x1-x0)*i/n),R(y0+(y1-y0)*i/n),2,1,'#7fd0ff');c.globalAlpha=1}
+    for(const l of r.logs){const x=R(l.x),y=L[l.lane];
+      if(l.t>0){c.globalAlpha=.4+.35*on;box(x-RED.logR,y-2,RED.logR*2,2,C.hp);c.globalAlpha=.16;box(x-RED.logR,y-20,RED.logR*2,18,C.hp);c.globalAlpha=1;txt('!',x,y-13,C.hp,8,'center');
+        if(l.t<.4){const yy=R(y-l.t/.4*90);box(x-9,yy-8,18,7,'#8a4a2a');box(x-9,yy-8,18,2,'#b8703e');box(x-9,yy-8,3,7,'#e0b078')}}
+      else{box(x-9,y-7,18,6,'#8a4a2a');box(x-9,y-7,3,6,'#e0b078')}}
+    for(const w of r.wat){const x=R(w.x),y=R(w.y),k=Math.hypot(w.vx,w.vy);box(R(w.x-w.vx/k*8)-1,R(w.y-w.vy/k*8)-1,3,3,'#2f6a94');box(R(w.x-w.vx/k*4)-2,R(w.y-w.vy/k*4)-1,4,3,'#4a90c0');box(x-3,y-2,6,5,'#7fd0ff');box(x-2,y-1,2,2,'#fff')}
   }
 }
 // ---------- THE ALLIGATOR: lurks on the bottom platform. ----------
@@ -2740,7 +2909,7 @@ function drawRacFx(){
     if(e.wreck>0){c.globalAlpha=Math.min(1,e.wreck);drawTruck(R(e.wx),e.ws,1,1);for(let i=0;i<4;i++){const k=(blink*.7+i*.25)%1;c.globalAlpha=(1-k)*.5*Math.min(1,e.wreck);box(R(e.wx+92+i*5),R(L[e.ws]-10-k*30),6+R(k*6),6+R(k*6),'#5a5a62')}c.globalAlpha=1}
     if(!a)continue;
     if(a.id==='a1'&&a.ph==='wind'){c.globalAlpha=.16+.12*on;box(0,L[a.lane]-18,R(e.x),18,C.hp);c.globalAlpha=1}
-    if(a.id==='a2'&&(a.ph==='aim'||a.ph==='sweep'||a.ph==='turn')){
+    if(a.id==='a2'&&(a.ph==='aim'||a.ph==='sweep')){
       const x=R(a.x),y=R(a.y),hx=R(e.x)-9,hy=R(e.y)-7,lit=a.ph==='sweep',ang=Math.atan2(y-hy,x-hx)+Math.PI/2,ox=Math.cos(ang)*RAC.beamR,oy=Math.sin(ang)*RAC.beamR;
       c.globalAlpha=lit?.2:.07;c.fillStyle='#fff2a0';c.beginPath();c.moveTo(hx,hy);c.lineTo(x+ox,y+oy);c.lineTo(x-ox,y-oy);c.fill();
       c.globalAlpha=lit?.45:.16+.1*on;c.beginPath();c.arc(x,y,RAC.beamR,0,Math.PI*2);c.fill();c.globalAlpha=1;
@@ -3001,7 +3170,7 @@ function drawBambooFX(p,x,y,f){
 // ---------- TIER 2: Bamboo Grove enemies + GIANT PANDA (Roger 2026-12-21; spec biomes/bamboo-grove.js) ----------
 const T2={rpGap:[1.6,2.4],rpCrouch:.3,rpLeap:.4,pelletV:110,pelletCd:2.4,ratDig:.8,ratDist:70,pangoCurl:1.5,pangoTake:2,
   muntCrouch:.3,muntLeap:.4,muntRun:1,civetSee:80,mynaCd:2.4,mynaPeck:.5,mynaLife:5,seedWarn:.5,sweepV:200};
-const PANDA={tuck:.8,rollV:260,rear:.7,aim:.6,javV:150,munchT:3,heal:.1,sleepy:3,rage:.8};
+const PANDA={tuck:.8,rollV:260,rear:.7,aim:.6,javV:150,munchT:3,heal:.1,sleepy:3};
 function t2Foe(e,dt){
   switch(e.type){
     case 'leafbeetle':e.x-=e.sp*dt;break;
@@ -3049,7 +3218,6 @@ function t2Fed(e,a){
 // ---------- GIANT PANDA (id giantpanda): Bamboo Grove boss. Low stakes: long telegraphs and long recoveries ----------
 function pandaEnd(e){e.tuck=0;e.rear=0;e.aim=0;e.munch=0;e.face=0;bossEnd(e)}
 function pandaUpd(e,dt){
-  e.rage=e.hp<e.max/2;const k=e.rage?PANDA.rage:1;
   if(e.daze>0){e.daze-=dt;return}
   if(e.x>e.home&&!e.atk){e.x=Math.max(e.home,e.x-e.sp*dt);return}
   if(!e.atk){bossWander(e,dt);e.gap-=dt;if(e.gap<=0&&!e.ih)bossNext(e);return}
@@ -3057,19 +3225,19 @@ function pandaUpd(e,dt){
   if(a.id==='a1'){
     // BELLY ROLL: its platform flashes while it tucks into a ball, rolls left to the edge, bounces and rolls home
     if(!a.ph){a.ph='warn';a.lane=e.lane;e.tuck=1;sfx('windup')}
-    if(a.ph==='warn'&&a.t>=PANDA.tuck*k){a.ph='out';sfx('charge')}
+    if(a.ph==='warn'&&a.t>=PANDA.tuck){a.ph='out';sfx('charge')}
     else if(a.ph==='out'){e.x-=PANDA.rollV*dt;if(e.x<=6){e.x=6;a.ph='back';e.face=1;shake=Math.max(shake,.1);sfx('thud')}}
     else if(a.ph==='back'){e.x+=PANDA.rollV*dt;if(e.x>=e.home){e.x=e.home;pandaEnd(e)}}
   }else if(a.id==='a2'){
     // PAW SWEEP: rears up, swipes; a leafy wave runs left along its platform and the one above
     if(!a.ph){a.ph='rear';e.rear=1;sfx('growl')}
-    if(a.ph==='rear'&&a.t>=PANDA.rear*k){a.ph='swipe';e.rear=0;sfx('swoop');for(const l of[e.lane,e.lane-1].filter(l=>l>=0))bfx.push({k:'sweep',lane:l,x:e.x,t:0})}
-    if(a.t>=PANDA.rear*k+1.6)pandaEnd(e);
+    if(a.ph==='rear'&&a.t>=PANDA.rear){a.ph='swipe';e.rear=0;sfx('swoop');for(const l of[e.lane,e.lane-1].filter(l=>l>=0))bfx.push({k:'sweep',lane:l,x:e.x,t:0})}
+    if(a.t>=PANDA.rear+1.6)pandaEnd(e);
   }else if(a.id==='a3'){
     // BAMBOO JAVELIN: pulls a stalk, throws it straight down YOUR platform (long and slow)
     if(!a.ph){a.ph='aim';e.aim=1;a.lane=P.lane;sfx('windup')}
-    if(a.ph==='aim'){a.lane=P.lane;if(a.t>=PANDA.aim*k){a.ph='throw';e.aim=0;eb.push({by:e,x:W-4,y:L[a.lane]-9,vx:PANDA.javV,w:24,t5:'javelin'});sfx('swoop')}}
-    if(a.t>=PANDA.aim*k+1.4)pandaEnd(e);
+    if(a.ph==='aim'){a.lane=P.lane;if(a.t>=PANDA.aim){a.ph='throw';e.aim=0;eb.push({by:e,x:W-4,y:L[a.lane]-9,vx:PANDA.javV,w:24,t5:'javelin'});sfx('swoop')}}
+    if(a.t>=PANDA.aim+1.4)pandaEnd(e);
   }else if(a.id==='r1'){
     // SNACK BREAK (rare): sits and munches 3 s, healing unless you keep feeding it; then it's sleepy (dazed 3 s)
     if(!a.ph){a.ph='munch';e.munch=1;say('SNACK BREAK!','KEEP FEEDING IT OR IT HEALS',C.hp);sfx('munch');e.lastFed=-9}
@@ -4905,6 +5073,10 @@ function drawFoe(e){
     case 'coyote':if(e.hidden)break;drawCoyote(e,x,y,f);break;
     case 'alleyraccoon':if(e.hidden)break;drawRaccoon(e,x,y,f);break;
     case 'canlid':drawLid(e,x,y);break;
+    case 'redbeaver':drawRedBeaver(e,x,y,f);break;
+    case 'logdam':drawLogDam(e,x,y,f);break;
+    case 'trebuchet':drawTrebuchet(e,x,y,f);break;
+    case 'watercannon':drawWaterCannon(e,x,y,f);break;
     case 'gator':if(e.hidden)break;c.globalAlpha=e.alpha==null?1:e.alpha;drawGator(e,x,y,f);break;
     case 'hornet':{const k=f||e.d.col,fl=Math.floor(e.t*16)%2;box(x+2,fl?y-10:y-9,5,2,'#e8f4ff');box(x,y-7,9,6,k);box(x+3,y-7,1,6,C.dark);box(x+6,y-7,1,6,C.dark);box(x+9,y-5,2,1,C.dark);box(x,y-6,1,1,C.dark);break}
     // ---- Redwood Burrows ----
@@ -6127,7 +6299,7 @@ function drawWorld(){
   drawBossFx();
   for(const sl of slams){const y=L[sl.lane];if(sl.on){box(0,y-16,296,14,sl.col);box(0,y-16,296,2,'#fff')}else if(Math.floor(sl.t*10)%2){c.globalAlpha=.35;box(0,y-18,296,18,C.hp);c.globalAlpha=1}}
   for(const t of tracers){c.globalAlpha=Math.min(1,t.t*9);box(R(t.x1),R(t.y)-1,R(t.x2-t.x1),2,t.silver?'#c8ccd8':'#ffd84a');box(R(t.x1),R(t.y)-1,R(t.x2-t.x1),1,t.silver?'#ffffff':'#fff8c0');c.globalAlpha=1}
-  drawNight();drawLionFx();drawBossFx2();drawRacFx();drawRootFx();drawShallowsBossFx();drawPolarBossFx();drawAbyss();drawTier5Fx();drawQueenFx();drawSleighs();
+  drawNight();drawLionFx();drawBossFx2();drawRacFx();drawRedFx();drawRootFx();drawShallowsBossFx();drawPolarBossFx();drawAbyss();drawTier5Fx();drawQueenFx();drawSleighs();
   // fx
   for(const f of fx){
     c.fillStyle=f.k==='zap'?'#f6f06a':'#fff';
@@ -7244,8 +7416,8 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&st==='play
 
 newSetup();reset();
 // test hook: the automated tests (tests/game.test.mjs) set __MANDA_TEST__ to drive the game without a screen
-if(globalThis.__MANDA_TEST__)globalThis.__MANDA__={RAC,racLids,BOSS_POOL,feed,get P(){return P},clearStage,MELEE_ANIM,SHOP_DELAY,ROLL_GRACE,OVEN_MUL,LLAMA_SPLASH,LLAMA_R,LLAMA_SLOW,WOLF_MARK,WOLF_RAMP,actFrac,drawButtons,setActive,ACTIVES,FREE_MISS,FALCON_DMG,WOLF_MAX,cdOf,RICO_VY,DUCK_KILLS,LOOP_CD,LOOP_DMG,LOOP_BONUS,LOOP_COL,ducks,devList,devPick,get dev(){return dev},set dev(v){dev=v},NEEDLE_MUL,NEEDLE_DMG,NPOP_T,needlePop,get fx(){return fx},SHOP_ENDLESS,rematchBoss,BIOMES,RED_EVERY,ASC_GROUND,AL,SLUG_PELLETS,SLUG_RANGE,FOX_GAP,TIGER_EVERY,TIGER_CRIT,ORCA_SPLIT,TRASH,CUB_REACH,cubFx,EXTRA_MUL,SCORP_FIRST,melee,SELL_CUT,ALL_BOSSES,endlessBossHp,bossHP,SPIT_V,PUFF_SPINE_CD,INK_BIG,drawShallowsFX,BADGER_HEAL,CITY_PLAINS,stripOneLine,CAT_COCOON,CAT_FLY,COCOON_HIT,CAT_WING,cocoon,BACKDROPS,BACKDROP_VEIL,drawWorld,TOP,CVH,drawFrame,quotaOf,shieldDrop,SHOP_MUL,shopMul,ammoDrop,DROP_CUT,dropMul,RELIC_POW,RELIC_TAX,beginStage,FIRST_DATE,SYNS,BOBA_SPD,vinylStep,VINYL_T,VINYL_CD,stripInfo,HAZ_TXT,shopBuy,sellList,sellPrice,sellOK,sellNav,removeItem,get shop(){return shop},get swap(){return swap},HAMMER_KNOCK,QUEEN_BEE_VX,OCT,get swells(){return swells},WALK_MIN,groundSpd,GROUND_RAMP,get spd(){return spd},chimeStep,chimeNext,CHIME_STEP,CHIME_MAX,METRO_BEAT,METRO_WIN,onBeat,SPRING_HOP,get dams(){return dams},DAM_HP,DAM_FOOD,get eb(){return eb},BEAN_BOX,get bul(){return bul},shot,keys,endlessTier,endlessSp,say,SPR,SPR_ALIAS,iconOf,sprite,drawGirl,collIcon,drawSlotTok,get c(){return c},SFX_BASE,MUS_BASE,get mines(){return mines},get overTab(){return overTab},get overSel(){return overSel},OV_LIST_Y,OV_ROWH,hurt,overTap,OV_NEXT,OV_X,OV_W,OV_TAB_Y,get nameTap(){return nameTap},get nameOpen(){return nameOpen},get menu(){return menu},MENU_ROWS,get OPT(){return OPT},get holdFire(){return holdFire},layout,get G(){return G},get st(){return st},set st(v){st=v},get en(){return en},get chest(){return chest},get slot(){return slot},get shop(){return shop},get setup(){return setup},
-  MUS,SONG_IDS,WEAPONS,ITEMS,ACTIVES,addItem,addWeapon,applyRes,befriend,spawnBoss,get mroom(){return mroom},MUS_TABS,saveRun,loadRun,continueRun,setRaw:v=>localStorage.setItem('fl-run',v),get bul(){return bul},get pk(){return pk},get lbv(){return lbv},LB,lbRuns,localRuns,setName,get NAME(){return NAME},boardOf,openBoard,LB_CATS,ASC,AL,unlockAsc,ascOpen,rollItem,tapMenu,SHOP,setChest:c=>{chest=c},TIERS,RAR_POW,rollTier,rollWeapon,openShop,get cn(){return cn},get scents(){return scents},get lionW(){return lionW},get night(){return night},get coll(){return COLL},BOSS_ORDER,get dropped(){return dropped},hurt,equip,takePickup,finite,mk,feed,bearRage,BEAR_SPD,get snacks(){return snacks},CLOV,clovCard,openChest,chamTarget,finite,crownPals,shieldMax,ammoMax,clipEmpty,serpentBonus,dmgMul,goEndless,endBtns,get endSel(){return endSel},get SHIELD_MAX(){return shieldMax()},HEART_ROW,bossChest,get chestS(){return chest},beginStage,priceOf,devStage,neckOf,neckLane,NECK_MAX,spawn,FOES,BIOMES,octoUpd,polarUpd,BEAR,get pwaves(){return pwaves},get floes(){return floes},get bearRush(){return bearRush},get whiteout(){return whiteout},get inks(){return inks},get swells(){return swells},get surge(){return surge},get jetWarn(){return jetWarn},groundSpd,tierOf,foeSpdMul,foeHpAdd,spawnGap,hbox,HIT_H,straightShot,biomeOf,bioTier,rollBiomes,BIOME_BOSSES,devBiome,TH,lob,get lobs(){return lobs},get rwaves(){return rwaves},get caveIn(){return caveIn},get dev(){return dev},shopMul,setChestRaw:c=>{chest=c},get slotS(){return slot},migClassic,setLS:(k,v)=>localStorage.setItem(k,v),copyTarget,get bfx(){return bfx},T4,RAM,T2,PANDA,T3,WOLF,CEN,get moon(){return moon},bioTier,get squall(){return squall},get twister(){return twister},get abyss(){return abyss},updTier5,pushLane,abyssLights,T5,PHX,LEV,CHI,setBfx:v=>{bfx=v}};
+if(globalThis.__MANDA_TEST__)globalThis.__MANDA__={RED,redParts,redDams,trunkOn,RAC,racLids,BOSS_POOL,feed,get P(){return P},clearStage,MELEE_ANIM,SHOP_DELAY,ROLL_GRACE,OVEN_MUL,LLAMA_SPLASH,LLAMA_R,LLAMA_SLOW,WOLF_MARK,WOLF_RAMP,actFrac,drawButtons,setActive,ACTIVES,FREE_MISS,FALCON_DMG,WOLF_MAX,cdOf,RICO_VY,DUCK_KILLS,LOOP_CD,LOOP_DMG,LOOP_BONUS,LOOP_COL,ducks,devList,devPick,get dev(){return dev},set dev(v){dev=v},NEEDLE_MUL,NEEDLE_DMG,NPOP_T,needlePop,get fx(){return fx},SHOP_ENDLESS,rematchBoss,BIOMES,RED_EVERY,ASC_GROUND,AL,SLUG_PELLETS,SLUG_RANGE,FOX_GAP,TIGER_EVERY,TIGER_CRIT,ORCA_SPLIT,TRASH,CUB_REACH,cubFx,EXTRA_MUL,SCORP_FIRST,melee,SELL_CUT,ALL_BOSSES,endlessBossHp,bossHP,SPIT_V,PUFF_SPINE_CD,INK_BIG,drawShallowsFX,BADGER_HEAL,CITY_PLAINS,stripOneLine,CAT_COCOON,CAT_FLY,COCOON_HIT,CAT_WING,cocoon,BACKDROPS,BACKDROP_VEIL,drawWorld,TOP,CVH,drawFrame,quotaOf,shieldDrop,SHOP_MUL,shopMul,ammoDrop,DROP_CUT,dropMul,RELIC_POW,RELIC_TAX,beginStage,FIRST_DATE,SYNS,BOBA_SPD,vinylStep,VINYL_T,VINYL_CD,stripInfo,HAZ_TXT,shopBuy,sellList,sellPrice,sellOK,sellNav,removeItem,get shop(){return shop},get swap(){return swap},HAMMER_KNOCK,QUEEN_BEE_VX,OCT,get swells(){return swells},WALK_MIN,groundSpd,GROUND_RAMP,get spd(){return spd},chimeStep,chimeNext,CHIME_STEP,CHIME_MAX,METRO_BEAT,METRO_WIN,onBeat,SPRING_HOP,get dams(){return dams},DAM_HP,DAM_FOOD,get eb(){return eb},BEAN_BOX,get bul(){return bul},shot,keys,endlessTier,endlessSp,say,SPR,SPR_ALIAS,iconOf,sprite,drawGirl,collIcon,drawSlotTok,get c(){return c},SFX_BASE,MUS_BASE,get mines(){return mines},get overTab(){return overTab},get overSel(){return overSel},OV_LIST_Y,OV_ROWH,hurt,overTap,OV_NEXT,OV_X,OV_W,OV_TAB_Y,get nameTap(){return nameTap},get nameOpen(){return nameOpen},get menu(){return menu},MENU_ROWS,get OPT(){return OPT},get holdFire(){return holdFire},layout,get G(){return G},get st(){return st},set st(v){st=v},get en(){return en},get chest(){return chest},get slot(){return slot},get shop(){return shop},get setup(){return setup},
+  MUS,SONG_IDS,WEAPONS,ITEMS,ACTIVES,addItem,addWeapon,applyRes,befriend,spawnBoss,bossNext,get mroom(){return mroom},MUS_TABS,saveRun,loadRun,continueRun,setRaw:v=>localStorage.setItem('fl-run',v),get bul(){return bul},get pk(){return pk},get lbv(){return lbv},LB,lbRuns,localRuns,setName,get NAME(){return NAME},boardOf,openBoard,LB_CATS,ASC,AL,unlockAsc,ascOpen,rollItem,tapMenu,SHOP,setChest:c=>{chest=c},TIERS,RAR_POW,rollTier,rollWeapon,openShop,get cn(){return cn},get scents(){return scents},get lionW(){return lionW},get night(){return night},get coll(){return COLL},BOSS_ORDER,get dropped(){return dropped},hurt,equip,takePickup,finite,mk,feed,bearRage,BEAR_SPD,get snacks(){return snacks},CLOV,clovCard,openChest,chamTarget,finite,crownPals,shieldMax,ammoMax,clipEmpty,serpentBonus,dmgMul,goEndless,endBtns,get endSel(){return endSel},get SHIELD_MAX(){return shieldMax()},HEART_ROW,bossChest,get chestS(){return chest},beginStage,priceOf,devStage,neckOf,neckLane,NECK_MAX,spawn,FOES,BIOMES,octoUpd,polarUpd,BEAR,get pwaves(){return pwaves},get floes(){return floes},get bearRush(){return bearRush},get whiteout(){return whiteout},get inks(){return inks},get swells(){return swells},get surge(){return surge},get jetWarn(){return jetWarn},groundSpd,tierOf,foeSpdMul,foeHpAdd,spawnGap,hbox,HIT_H,straightShot,biomeOf,bioTier,rollBiomes,BIOME_BOSSES,devBiome,TH,lob,get lobs(){return lobs},get rwaves(){return rwaves},get caveIn(){return caveIn},get dev(){return dev},shopMul,setChestRaw:c=>{chest=c},get slotS(){return slot},migClassic,setLS:(k,v)=>localStorage.setItem(k,v),copyTarget,get bfx(){return bfx},T4,RAM,T2,PANDA,T3,WOLF,CEN,get moon(){return moon},bioTier,get squall(){return squall},get twister(){return twister},get abyss(){return abyss},updTier5,pushLane,abyssLights,T5,PHX,LEV,CHI,setBfx:v=>{bfx=v}};
 document.fonts?.load('8px "Press Start 2P"');
 const hot=window.claude?.hot;
 hot?.snapshot?.(()=>({best,vol:VOL}));
