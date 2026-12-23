@@ -3542,13 +3542,30 @@ test('the new animals are in the game at their rarities, with sprites and short 
 });
 
 test('new guns: squirrel and falcon feed the first animal; dolphin pierces all; squirrel is the rapid one', () => {
-  for (const id of ['redsquirrel', 'falcon']) {
+  for (const id of ['redsquirrel']) {
     const { grubs } = gunRange(id, 60);
     assert.ok(grubs[0].hp < 500 && grubs[1].hp === 500, id + ' hits only the first');
   }
   const { grubs } = gunRange('dolphin', 60);
   assert.ok(grubs.every(e => e.hp < 500), 'dolphin sonar hits all three');
   assert.ok(gunRange('redsquirrel', 60).made.length >= 4 * gunRange('falcon', 60).made.length);
+});
+
+test('peregrine falcon: one shot every 3 s; pierces only through animals it finishes, minus their food', () => {
+  // tough first animal: shot stops there
+  let r = gunRange('falcon', 60 * 4);
+  assert.equal(r.T.cdOf('falcon'), 3);
+  assert.ok(r.made.length <= 2, 'only one or two shots in 4 s');
+  assert.ok(r.grubs[0].hp < 500 && r.grubs[1].hp === 500, 'stops in an animal it does not finish');
+  // weak first animal: finishes it and carries the leftover into the next
+  const { T, step } = startRun(); T.addWeapon('falcon', 'shop'); T.st = 'play'; T.equip('falcon');
+  T.G.quota = 1e9; T.G.phase = 'fight'; T.en.length = 0; T.P.inv = 99;
+  const ln = T.P.lane; T.mk('grub', ln, 120); T.mk('grub', ln, 160);
+  const [a, b] = T.en; a.sp = b.sp = 0; a.hp = 2; b.hp = b.max = 500; T.bul.length = 0; T.P.fire = 0;
+  for (let i = 0; i < 40; i++) { a.x = 120; b.x = 160; step(1) }
+  assert.ok(a.fed, 'first one finished');
+  const hitA = 2 - a.hp, got = 500 - b.hp;
+  assert.ok(Math.abs(got - (hitA - 2)) < .5, `second got the leftover: ${got.toFixed(2)} of ${hitA.toFixed(2)} minus 2`);
 });
 
 test('blue rework: llama glob splashes a close neighbour, not a far one', () => {
@@ -3610,8 +3627,6 @@ test('new guns: wolf fires 3 in a row, fox double-taps with a harder 2nd shot, t
 });
 
 test('new guns: toucan fruit is slow and heavy, raccoon throws all three kinds of trash, orca torpedo splits on hit', () => {
-  const tou = gunRange('toucan', 5).made[0], ll = gunRange('redsquirrel', 5).made[0];
-  assert.ok(tou.vx < ll.vx && tou.dmg > 2 * ll.dmg);
   const rac = gunRange('raccoon', 60 * 8, [300]).made.filter(b => b.trash);
   assert.equal(new Set(rac.map(b => b.col)).size, 3, 'can, core and cap all show up');
   const { T, grubs, made } = gunRange('orca', 60, [150]);
@@ -3684,4 +3699,70 @@ test('dev menu lists animals and items alphabetically', () => {
     assert.deepEqual(names, names.slice().sort((a, b) => a.localeCompare(b)), 'tab ' + tab);
     assert.ok(names.length > 20);
   }
+});
+
+test('dev menu: replacing the starter with a full hand does not give the new animal infinite ammo', () => {
+  const { T } = startRun();
+  T.P.own = ['frog', 'archerfish', 'cat', 'owl', 'beaver']; T.P.w = 'frog'; T.P.starter = 'frog';
+  T.dev = { tab: 0, sel: 0 }; const o = T.devList().find(x => x.id === 'toucan');
+  T.devPick(o);
+  assert.equal(T.P.w, 'toucan'); assert.ok(T.finite('toucan'), 'toucan uses ammo'); assert.ok(T.P.ammo.toucan > 0);
+});
+
+test('mama duck: pecks with an animation, and only her own melee finishes hatch ducklings', () => {
+  const { T, step } = startRun();
+  T.addWeapon('mamaduck', 'shop'); T.st = 'play'; T.equip('mamaduck');
+  T.G.quota = 1e9; T.G.phase = 'fight'; T.en.length = 0; T.P.inv = 99; T.G.duckF = 0;
+  assert.equal(T.ducks().length, 0, 'no ducklings to start');
+  // animals fed by something else don't count
+  T.mk('grub', T.P.lane, 300); T.befriend(T.en[0], true); assert.equal(T.G.duckF, 0);
+  // peck finishes do
+  for (let i = 0; i < T.DUCK_KILLS; i++) {
+    T.en.length = 0; T.mk('grub', T.P.lane, T.P.x + 10); const e = T.en[0]; e.sp = 0; e.hp = 1;
+    T.P.fire = 0; let g = 0; while (!e.fed && g++ < 60) { e.x = T.P.x + 10; step(1) }
+    assert.ok(e.fed, 'peck finished it');
+  }
+  assert.equal(T.G.duckF, T.DUCK_KILLS); assert.equal(T.ducks().length, 1, 'a duckling hatched');
+  T.P.fire = 0; T.P.mfx.length = 0; T.en.length = 0; T.mk('grub', T.P.lane, T.P.x + 10); T.en[0].sp = 0; T.en[0].hp = 99; step(2);
+  assert.ok(T.P.mfx.some(m => m.style === 'peck'), 'peck animation plays');
+});
+
+test('toucan: fast rainbow ring rifle, all 7 colours on one animal gives a big bonus', () => {
+  const { T, made } = gunRange('toucan', 120, [300]);
+  const rings = made.filter(b => b.ring);
+  assert.ok(T.LOOP_CD < .15 && T.LOOP_CD >= .1, 'a little slower than an AK');
+  assert.ok(rings.length >= 7);
+  assert.deepEqual(rings.slice(0, 7).map(b => b.col), T.LOOP_COL, 'red, orange, yellow, green, blue, indigo, violet');
+  assert.equal(rings[7] && rings[7].col, T.LOOP_COL[0], 'then loops back to red');
+  // bonus only when all 7 colours land
+  const { T: U, step: st } = startRun(); U.G.phase = 'fight'; U.G.quota = 1e9; U.en.length = 0;
+  U.mk('grub', 2, 200); const e = U.en[0]; e.hp = 999; e.sp = 0;
+  const hit = i => { U.bul.push({ x: e.x + 1, y: LANES[2] - 6, vx: 1, vy: 0, dmg: .01, col: U.LOOP_COL[i], w: 4, h: 4, pierce: 0, life: 1, trav: 0, hit: new Set(), k: 'shot', loop: 1 << i, ring: 1, hb: 1 }); e.x = 200; st(1) };
+  for (let i = 0; i < 6; i++) hit(i);
+  const before = e.hp; assert.ok(before > 990, 'six colours: no bonus');
+  hit(6); assert.ok(before - e.hp >= U.LOOP_BONUS * .9, 'seventh colour: bonus lands'); assert.equal(e.loops, 0, 'resets');
+});
+
+test('llama spit slows what it hits (and splashes) to half speed for a bit', () => {
+  const { T, grubs } = gunRange('spitllama', 40, [200, 210]);
+  assert.ok(grubs[0].spitT > 0 && grubs[1].spitT > 0, 'hit and splashed animals are slowed');
+  // a slowed grub walks half as far
+  const { T: U, step } = startRun(); U.G.phase = 'fight'; U.G.quota = 1e9; U.en.length = 0;
+  U.mk('grub', 0, 300); U.mk('grub', 4, 300); const [a, b] = U.en; a.hp = b.hp = 999;
+  for (let i = 0; i < 30; i++) { a.spitT = U.LLAMA_SLOW; step(1) }
+  const slowed = 300 - a.x, free = 300 - b.x;
+  assert.ok(free > 0 && Math.abs(slowed / free - .5) < .1, `half speed (${slowed.toFixed(1)} vs ${free.toFixed(1)})`);
+});
+
+test('wolf pack hunt: shots mark prey for 2 s, marked hits ramp fire rate, unmarked hits reset it', () => {
+  const { T, grubs, step } = gunRange('wolf', 60 * 3, [150]);
+  assert.ok(grubs[0].wolfT > 0 && grubs[0].wolfT <= T.WOLF_MARK, 'prey is marked');
+  assert.ok(T.P.wolfN > 0, 'ramped from hitting marked prey');
+  assert.ok(T.cdOf('wolf') < .7, 'fires faster');
+  assert.ok(T.cdOf('wolf') >= .7 / (1 + T.WOLF_RAMP * T.WOLF_MAX) - 1e-9, 'capped');
+  // swap the prey for a fresh, unmarked animal: the next wolf hit resets the ramp
+  T.en.length = 0; T.bul.length = 0; T.mk('grub', T.P.lane, 150); const g = T.en[0]; g.sp = 0; g.hp = g.max = 500;
+  let n = 0; while (!(g.wolfT > 0) && n++ < 120) { g.x = 150; step(1) }
+  assert.ok(g.wolfT > 0, 'new prey got marked');
+  assert.ok(T.P.wolfN <= 3, `ramp reset (now ${T.P.wolfN})`);
 });

@@ -780,6 +780,7 @@ function melee(o){
     if(m.crit&&rng()<m.crit){d*=4;burst(e.x+e.w/2,e.y-e.h,C.gold,6)}
     if(!shelled(e)&&e.type!=='bear'&&!e.d.boss&&e.ph!==2)e.x+=6+(has('bigbites')?4:0);
     const was=e.fed,landed=feed(e,d,{k:'melee'}); // false when nothing landed, e.g. a turtle in its shell
+    if(m.duck&&!was&&e.fed&&!e.d.boss)G.duckF++; // mama duck: a melee finish counts toward the next duckling
     if(m.coinKill&&!was&&e.fed&&!e.d.boss)dropCoin(e.x+e.w/2,e.lane); // goldfish: every animal it finishes feeding drops a coin
     if(m.stun)e.stun=Math.max(e.stun,m.stun);
     if(m.dot&&landed)e.dot.push({r:m.dot*S,t:3}); // poison only takes when the sting itself fed
@@ -886,6 +887,10 @@ function drawJelly(){
 // ---------- animal weapons ----------
 // grp: ranged / melee / odd. rar: 0 common, 1 uncommon, 2 rare, 3 epic, 4 legendary. cd: seconds between automatic attacks
 const LLAMA_SPLASH=.5,LLAMA_R=26,RICO_VY=220,NEEDLE_MUL=1.3,NEEDLE_DMG=.2,NPOP_T=.3,SLUG_PELLETS=6,SLUG_RANGE=.28; // llama glob splashes 50% within 26 px; otter stone ricochets; hedgehog: straight needles (0.2 food, no homing since 2026-12-23), each stuck one stores 1.3x its food, all popped when you swap away, hold fire or run dry; slug: 6 pellets, ~95 px range
+const FALCON_DMG=12; // peregrine falcon sniper shot
+const WOLF_MARK=2,WOLF_RAMP=.04,WOLF_MAX=15; // wolf: mark lasts 2 s; each marked hit +4% fire rate, up to +60%
+const LLAMA_SLOW=2; // seconds llama spit holds an animal at half speed
+const LOOP_CD=.12,LOOP_DMG=.3,LOOP_SPRAY=40,LOOP_BONUS=5,LOOP_COL=['#ff3a3a','#ff9020','#ffd84a','#4ad860','#3a8aff','#5a4ad8','#b05aff']; // toucan: fire gap (an AK is ~.1), ring food, vertical spray px/s, food when all 7 colours land, ROYGBIV
 const FOX_GAP=.12,TIGER_EVERY=4,TIGER_CRIT=3,ORCA_SPLIT=.4; // fox 2nd tap delay; tiger crits every 4th shot for 3x; orca torpedo splits into an orca-tail spray of 5 shots at 40% (2 diagonal + 3 down the lane)
 const TRASH=[{dmg:1.2,vx:200,w:5,h:5,col:'#a0a8b0'},{dmg:.5,vx:360,pierce:1,special:1,line:1,w:4,h:3,col:'#d8c070'},{dmg:.7,vx:260,vy:120,pierce:2,special:1,w:3,h:3,col:'#7ad0a0',bnc:1}]; // raccoon: tin can (heavy), apple core (fast, pierces 1), bottle cap (bounces)
 const WEAPONS=[
@@ -932,16 +937,16 @@ const WEAPONS=[
   {id:'pelican',name:'PELICAN',grp:'ranged',rar:2,col:'#f0e0c0',cd:.3,snd:'bloop',desc:'SWALLOWS SPIT, SPITS BACK',fire(){shot({dmg:.5,col:this.col})},
     tick(){for(const b of eb)if(!b.dead&&Math.abs(b.x-P.x)<40&&Math.abs(b.y-(P.y-9))<20){b.dead=1;shot({dmg:1.5,col:C.spit,w:5,h:3});sfx('bloop')}}},
   // generalists (Dec 2026): plain, easy-to-read guns for the blue, green and red tiers
-  {id:'spitllama',name:'LLAMA',grp:'ranged',rar:1,col:'#e8dcc4',cd:.8,snd:'spit',desc:'SPIT GLOB - SPLASHES NEARBY',fire(){shot({dmg:1.3,vx:230,w:6,h:4,splash:1,col:'#9ef0a8'})}},
+  {id:'spitllama',name:'LLAMA',grp:'ranged',rar:1,col:'#e8dcc4',cd:.8,snd:'spit',desc:'SPIT SPLASHES, SLOWS 50%',fire(){shot({dmg:1.3,vx:230,w:6,h:4,splash:1,col:'#9ef0a8'})}},
   {id:'redsquirrel',name:'RED SQUIRREL',grp:'ranged',rar:1,col:'#c8582a',cd:.14,snd:'tick',desc:'ACORN RAPID FIRE',fire(){shot({dmg:.3,vx:340,w:3,h:3,col:'#a8743a'})}},
   {id:'otter',name:'OTTER',grp:'ranged',rar:1,col:'#7a5034',cd:.55,snd:'bloop',desc:'STONE RICOCHETS TO NEXT LANE',fire(){shot({dmg:.8,vx:260,pierce:1,w:4,h:3,special:1,line:1,rico:1,col:'#b8bcc8'})}},
   {id:'hedgehog',name:'HEDGEHOG',grp:'ranged',rar:1,col:'#8a6a4a',cd:.14,snd:'tick',desc:'NEEDLES POP ON SWAP OR HOLD',fire(){shot({dmg:NEEDLE_DMG,vx:320,w:4,h:2,needle:1,col:'#ff8ad8'})}},
   {id:'slug',name:'SLUG',grp:'ranged',rar:1,col:'#e8d050',cd:.9,snd:'bang',desc:'SHOTGUN - BRUTAL UP CLOSE',fire(){for(let i=0;i<SLUG_PELLETS;i++)shot({dmg:.45,vx:330,vy:(i-(SLUG_PELLETS-1)/2)*34+mr(-8,8),life:SLUG_RANGE,w:3,h:2,special:1,line:1,hb:1,pellet:1,col:'#f4e8a0'})}},
-  {id:'wolf',name:'WOLF',grp:'ranged',rar:2,col:'#8a92a0',cd:.7,snd:'bark',desc:'PACK OF 3 IN A ROW',fire(){for(let i=0;i<3;i++)later(i*.08,()=>shot({dmg:.55,vx:320,w:5,h:3,col:'#c8d0dc'}))}},
+  {id:'wolf',name:'WOLF',grp:'ranged',rar:2,col:'#8a92a0',cd:.7,snd:'bark',desc:'PACK HUNT - MARKED PREY RAMPS',cd(){return .7/(1+WOLF_RAMP*(P.wolfN||0))},fire(){for(let i=0;i<3;i++)later(i*.08,()=>shot({dmg:.55,vx:320,w:5,h:3,col:'#c8d0dc',wolf:1}))}},
   {id:'fox',name:'FOX',grp:'ranged',rar:2,col:'#e8762a',cd:.55,snd:'swish',desc:'DOUBLE TAP, 2ND HITS HARD',fire(){shot({dmg:.4,col:this.col});later(FOX_GAP,()=>shot({dmg:1,w:5,h:3,col:'#ffd0a0'}))}},
-  {id:'toucan',name:'TOUCAN',grp:'ranged',rar:2,col:'#ff9020',cd:1.1,snd:'thud',desc:'BIG FRUIT, SLOW, HEAVY',fire(){shot({dmg:2.4,vx:170,w:7,h:6,knock:4,col:'#ff5a3a',top:'#ffd84a'})}},
+  {id:'toucan',name:'TOUCAN',grp:'ranged',rar:2,col:'#ff9020',cd:LOOP_CD,snd:'tick',desc:'RAINBOW RINGS - 7 COLOURS = BOOM',fire(){const i=(P.loopI||0)%7;P.loopI=i+1;shot({dmg:LOOP_DMG,vx:330,vy:(rng()-.5)*LOOP_SPRAY,hb:1,w:4,h:4,col:LOOP_COL[i],loop:1<<i,ring:1})}}, // cereal-ring assault rifle: rings cycle red>violet; a foe hit by all 7 colours takes a big bonus (Roger 2026-12-23)
   {id:'raccoon',name:'RACCOON',grp:'ranged',rar:2,col:'#8a8a94',cd:.45,snd:'thud',desc:'THROWS RANDOM TRASH',fire(){const t=pick(TRASH);shot({...t,trash:1,bounce:t.bnc?bounds(P.lane):null})}},
-  {id:'falcon',name:'PEREGRINE FALCON',grp:'ranged',rar:3,col:'#586478',cd:1,snd:'swish',desc:'SNIPER DIVE - FAST, HEAVY',fire(){shot({dmg:2.8,vx:700,w:8,h:2,col:'#e8eef8'})}},
+  {id:'falcon',name:'PEREGRINE FALCON',grp:'ranged',rar:3,col:'#586478',cd:3,snd:'swish',desc:'SNIPER - PIERCES ON FINISH',fire(){shot({dmg:FALCON_DMG,vx:700,w:8,h:2,pierce:999,special:1,line:1,snipe:1,col:'#e8eef8'})}}, // Roger 2026-12-23: one shot every 3 s, huge food, pierces only through animals it finishes
   {id:'orca',name:'ORCA',grp:'ranged',rar:3,col:'#f4f8fc',cd:1.1,snd:'bloop',desc:'TORPEDO, SPLITS ON HIT',fire(){shot({dmg:1.6,vx:190,w:10,h:5,split:1,col:'#d8e4f0',top:'#14111f'})}},
   {id:'tiger',name:'TIGER',grp:'ranged',rar:3,col:'#f08a28',cd:.3,snd:'swish',desc:'CLAW SHOTS, 4TH CRITS',fire(){G.tig=((G.tig||0)+1)%TIGER_EVERY;const c=!G.tig;shot({dmg:.6*(c?TIGER_CRIT:1),w:c?6:4,h:c?4:2,col:c?C.gold:this.col})}},
   {id:'dolphin',name:'DOLPHIN',grp:'ranged',rar:3,col:'#6aa8d8',cd:.6,snd:'ping',desc:'SONAR PIERCES ALL',fire(){shot({dmg:.9,vx:330,pierce:999,w:4,h:7,special:1,line:1,col:'#a8f0ff'})}},
@@ -1008,8 +1013,8 @@ const WEAPONS=[
   {id:'glassfrog',name:'GLASS FROG',grp:'odd',rar:3,col:'#c8fff0',cd:.45,snd:'thwip',desc:'HUGE TONGUE - SHATTERS',fire(){melee({reach:36,h:6,dmg:G.glass.broken?.5:10,style:'stab',fx:G.glass.broken?'#888':'#ff7fa8',dx:13})}},
   {id:'axolotl',name:'AXOLOTL',grp:'odd',rar:2,col:'#ffa8c8',cd:.3,snd:'bloop',desc:'MORE SHOTS WHEN HURT',fire(){const n=1+Math.ceil((P.max-P.hp)/2);for(let i=0;i<n;i++)shot({dmg:.5,vy:(i-(n-1)/2)*60,col:this.col})}},
   {id:'chameleon',name:'CHAMELEON',grp:'odd',rar:3,col:'#6ad86a',dele:()=>chamTarget(),scale:1,desc:'COPIES THE ANIMAL TO ITS LEFT'},
-  {id:'mamaduck',name:'MAMA DUCK',grp:'odd',rar:4,col:'#f0e070',cd:.6,snd:'quack',desc:'DUCKLINGS SHOOT TOO',fire(){
-    melee({reach:14,h:10,dmg:1,style:'box'});ducks().forEach(d=>shot({dmg:.3,x:d.x+5,y:d.y-4,w:3,h:2,col:'#ffe890'}))}},
+  {id:'mamaduck',name:'MAMA DUCK',grp:'odd',rar:4,col:'#f0e070',cd:.6,snd:'quack',desc:'PECK FINISHES HATCH DUCKLINGS',fire(){
+    melee({reach:14,h:10,dmg:1,style:'peck',dur:.2,duck:1});ducks().forEach(d=>shot({dmg:.3,x:d.x+5,y:d.y-4,w:3,h:2,col:'#ffe890'}))}},
   {id:'phoenix',name:'BABY PHOENIX',grp:'odd',rar:4,col:'#ff8a3a',cd:.3,snd:'fire',desc:'GROWS AS YOU FEED, HITS RESET',fire(){const k=Math.min(PHX_MAX,G.phx||0);shot({dmg:.5+.5*k,dot:.3,col:k?'#ffcf3a':this.col,phx:1})}}
 ];
 const WD={};WEAPONS.forEach(w=>WD[w.id]=w);
@@ -1065,7 +1070,8 @@ function fireW(id){
 }
 function ducks(){
   if(!owns('mamaduck'))return[];
-  const n=Math.min(syn('flock')?10:6,1+Math.floor(G.duckF/15)+(syn('flock')?Math.floor(G.duckF/5):0));
+  // ducklings only hatch from Mama Duck's own pecks: every DUCK_KILLS animals she finishes in melee (every 1 with FLOCK) (Roger 2026-12-23: getting them from duckling shots was too strong)
+  const n=Math.min(syn('flock')?10:6,Math.floor(G.duckF/(syn('flock')?1:DUCK_KILLS)));
   return Array.from({length:n},(_,i)=>({x:P.x-12-i*8,y:P.y}));
 }
 
@@ -1625,7 +1631,6 @@ function befriend(e,credit){
   const n=has('wild')?2:1;
   G.score+=10*n;G.friends+=n;G.befriended++;G.lastType=e.type;
   if(cur()==='caterpillar'){const was=G.catN;G.catN++;if(was<CAT_COCOON&&G.catN>=CAT_COCOON)say('CATERPILLAR','IS NOW A COCOON');if(was<CAT_FLY&&G.catN>=CAT_FLY)say('CATERPILLAR','BECAME A BUTTERFLY!',C.gold)}
-  if(owns('mamaduck'))G.duckF++;
   if(has('crumb'))for(let i=0;i<6;i++){const a=i*Math.PI/3;bul.push({x:e.x+e.w/2,y:e.y-e.h/2,vx:Math.cos(a)*160,vy:Math.sin(a)*160,dmg:.4,col:'#e8c890',w:2,h:2,pierce:0,life:.4,trav:0,hit:new Set([e]),k:'shot',special:1,seed:1,nomod:1})}
   if(has('bracelet')&&Math.floor(G.friends/25)>Math.floor((G.friends-n)/25)&&P.hp<P.max){P.hp=Math.min(P.max,P.hp+2);say('FRIENDSHIP BRACELET','+1 HEART')}
   if(has('whistle')){const per=10;if(Math.floor(G.friends/per)>Math.floor((G.friends-n)/per)){P.fol.push({col:e.d.col});sfx('quack')}}
@@ -1666,6 +1671,8 @@ function updFoe(e,dt){
   }
   for(const p of puddles)if(p.lane===e.lane&&e.x<p.x+p.w&&e.x+e.w>p.x)e.slow=Math.max(e.slow,.1);
   if(e.slow>0)e.slow-=dt;
+  if(e.spitT>0)e.spitT-=dt;
+  if(e.wolfT>0)e.wolfT-=dt;
   if(e.crowT>0)e.crowT-=dt; // rooster crow: half speed
   if(e.beamT>0){e.beamT-=dt;if(e.beamT<=0)e.lit=0}
   if(e.sting>0)e.sting-=dt; // latched by the jellyfish // out of the anglerfish light: the burn starts over
@@ -1912,6 +1919,7 @@ function updFoe(e,dt){
   if(e.sting>0&&!e.d.boss&&e.x<x0)e.x=x0+(e.x-x0)*.25; // jellyfish sting: quarter speed
   else if(e.beamT>0&&!e.d.boss&&e.x<x0)e.x=x0+(e.x-x0)*.5; // in the anglerfish light: half speed
   else if(e.crowT>0&&!e.d.boss&&e.x<x0)e.x=x0+(e.x-x0)*.5; // rooster crow: half speed
+  else if(e.spitT>0&&!e.d.boss&&e.x<x0)e.x=x0+(e.x-x0)*.5; // llama spit: half speed
   else if(e.slow>0&&e.x<x0)e.x=x0+(e.x-x0)*.6;
   if(e.toss){const k=Math.min(1,(e.toss.t+=dt)/GOR_T);e.x=e.toss.x0+(e.toss.x1-e.toss.x0)*k;e.y=L[e.lane]-Math.sin(Math.PI*k)*26; // gorilla throw: in the air
     if(k>=1){const x1=e.toss.x1,f=e.toss.f;e.toss=null;e.y=L[e.lane];shake=Math.max(shake,.08);burst(x1+e.w/2,L[e.lane]-2,'#b8b8cc',10);
@@ -4111,7 +4119,7 @@ function updShots(dt){
       if(!ov(b.x,b.y,b.w,b.h,...(straightShot(b)?hbox(e):[e.x,e.y-e.h,e.w,e.h])))continue;
       b.hit.add(e);
       if(e.type==='crystal'&&straightShot(b)){e.dir=e.lane===0?1:e.lane===4?-1:-(e.dir||-1);b.vy=e.dir*T3.crystalDefl;burst(b.x,b.y,'#68f0e8',3);bfx.push({k:'spark',x:b.x,y:b.y,t:0});sfx('tink');continue} // straight shots deflect up or down a platform
-      const ok=feed(e,b.dmg,{k:b.nomod?'misc':'shot',proj:b,col:b.col});
+      const hp0=e.hp,ok=feed(e,b.dmg,{k:b.nomod?'misc':'shot',proj:b,col:b.col});
       if(ok&&solid(e)){
         if(b.dot)e.dot.push({r:b.dot,t:3});
         if(b.freeze){e.stun=Math.max(e.stun,1);e.frozen=1}
@@ -4121,12 +4129,16 @@ function updShots(dt){
       if(ok)beanKid(b,e);
       if(b.puff){puffBurst(b);b.dead=1;break}
       if(e.type==='pufferfish'&&e.swollen){b.dead=1;break} // a swollen pufferfish soaks up the shot, piercing or not
-      if(ok&&b.splash)for(const o of en)if(o!==e&&solid(o)&&o.lane===e.lane&&Math.abs(o.x+o.w/2-e.x-e.w/2)<LLAMA_R){b.hit.add(o);feed(o,b.dmg*LLAMA_SPLASH,{k:'shot',col:b.col})} // llama glob splashes its neighbours
+      if(ok&&b.splash)for(const o of en)if(o!==e&&solid(o)&&o.lane===e.lane&&Math.abs(o.x+o.w/2-e.x-e.w/2)<LLAMA_R){b.hit.add(o);feed(o,b.dmg*LLAMA_SPLASH,{k:'shot',col:b.col});o.spitT=LLAMA_SLOW}
+      if(ok&&b.splash)e.spitT=LLAMA_SLOW; // llama spit slows whatever it hits to half speed (Roger 2026-12-23) // llama glob splashes its neighbours
       if(ok&&b.splash)burst(b.x,b.y,b.col,5);
       if(ok&&b.needle&&solid(e)){e.needles=(e.needles||0)+1;e.needleF=(e.needleF||0)+b.dmg*NEEDLE_MUL} // hedgehog needles stick until needlePop()
       if(ok&&b.rico&&b.pierce>0){b.rico=0;const ln=laneShot(b.y),up=ln>0?ln-1:null,dn=ln<4?ln+1:null,busy=l=>l!=null&&en.some(o=>solid(o)&&o.lane===l&&o.x>b.x);const to=busy(up)&&!busy(dn)?up:busy(dn)&&!busy(up)?dn:up==null?dn:dn==null?up:(rng()<.5?up:dn);b.ricoY=L[to]-9;b.vy=Math.sign(b.ricoY-b.y)*RICO_VY;b.line=0} // otter: the stone ricochets onto the busier neighbouring platform
+      if(ok&&b.loop&&solid(e)){e.loops=(e.loops||0)|b.loop;if(e.loops===127){e.loops=0;feed(e,LOOP_BONUS,{k:'shot',col:'#fff'});for(const col of LOOP_COL)burst(e.x+e.w/2,e.y-e.h/2,col,2)}} // toucan: all 7 ring colours on one foe = bonus
+      if(ok&&b.wolf&&solid(e)){if(e.wolfT>0)P.wolfN=Math.min(WOLF_MAX,(P.wolfN||0)+1);else P.wolfN=0;e.wolfT=WOLF_MARK} // pack hunt: hitting marked prey ramps wolf fire rate, an unmarked one resets it (Roger 2026-12-23)
       if(ok&&b.split&&!b.seed)for(const[vx,vy]of[[240,-150],[240,150],[200,0],[250,0],[300,0]])bul.push({x:b.x+4,y:b.y+1,vx,vy,dmg:b.dmg*ORCA_SPLIT,col:b.col,w:3,h:2,pierce:0,life:.6,trav:0,hit:new Set([e]),k:'shot',seed:1,special:1,line:vy?0:1}); // orca torpedo bursts into a tail: 2 diagonal flukes + 3 strung out down the lane
       if(ok&&has('seeds')&&!b.seed&&!b.special)for(const vy of[-90,0,90])bul.push({x:b.x+4,y:b.y,vx:240,vy,dmg:b.dmg*.4,col:b.col,w:2,h:2,pierce:0,life:.5,trav:0,hit:new Set([e]),k:'shot',seed:1,special:1});
+      if(ok&&b.snipe){if(!e.fed){b.dead=1;break}const got=hp0-e.hp;b.dmg*=got>0?Math.max(0,1-Math.max(0,hp0)/got):0;if(b.dmg<=.01){b.dead=1;break}} // falcon: only carries on through a finished animal, minus what that one needed (Roger 2026-12-23)
       if(!ok||--b.pierce<0){b.dead=1;break}
     }
   }
@@ -4603,7 +4615,10 @@ function drawGirl(x,y){
 // battle animations for melee animals (visual only: the hit itself still lands on the first frame).
 // k runs 0 -> 1 over the animation; x0 is where the reach starts; cy is the middle of the lane; r is the lane offset
 const pxb=(x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(R(x),R(y),w,h)};
+const DUCK_KILLS=2;
 const MELEE_ANIM={
+  // mama duck: her head darts out for a peck, beak open, with a little wing flap and a hit spark
+  peck:(m,x,cy,k)=>{const d=R((m.reach-4)*Math.sin(Math.PI*k));c.globalAlpha=1;box(x+d-2,cy-3,5,4,'#f0e070');box(x+d+3,cy-2,3,1,'#ff8820');box(x+d+3,cy,3,1,'#ff8820');box(x+d,cy-2,1,1,'#14111f');const f=k<.5?-2:0;box(x-3,cy+1+f,4,2,'#fff8b8');if(k>.35&&k<.7){box(x+d+7,cy-3,1,1,'#ffffff');box(x+d+7,cy+2,1,1,'#ffffff');box(x+d+8,cy-1,1,1,'#ffffff')}},
   // mantis shrimp: a club-fist snaps out, cracks with an impact star, then a ring of shock pops past it
   punch(m,x0,cy,k){
     const out=k<.3?k/.3:1-(k-.3)/.7*.6,len=R((m.reach-4)*out);
@@ -5896,12 +5911,14 @@ function drawWorld(){
   }
   for(const e of en)if(e.rev){c.save();c.translate(2*R(e.x)+e.w,0);c.scale(-1,1);drawFoe(e);c.restore()}else drawFoe(e); // jackals from behind run right
   for(const e of en)drawNeedles(e); // hedgehog needles stuck in animals
+  for(const e of en)if(e.wolfT>0&&!e.fed){const x=R(e.x+e.w/2)-3,y=R(e.y-e.h)-5;for(let i=0;i<3;i++)box(x+i*2,y+i%2,1,3,'#c8d0dc')} // wolf mark: three claw scratches above marked prey
   for(const e of en)if(e.red&&!e.fed&&!e.dead){c.globalAlpha=.38;box(R(e.x)-1,R(e.y-e.h)-1,e.w+2,e.h+2,'#ff2a2a');c.globalAlpha=1} // appetite 9+: red animals glow red
   for(const a of allies){const y=L[a.lane];box(R(a.x),y-7,8,7,a.col);heart(R(a.x)+2,y-14,C.love)}
   for(const b of bul){
     if(b.dog){const x=R(b.x),y=R(b.y),g=Math.floor(blink*14)%2,k='#2a2a34';c.globalAlpha=.5;box(x-10,y+1,6,1,'#fff');box(x-14,y+4,8,1,'#fff');c.globalAlpha=1;box(x,y,9,1,'#8a8aa4');box(x+8,y-2,4,1,'#8a8aa4');box(x+9,y-3,1,1,'#8a8aa4');box(x,y+1,9,3,k);box(x+8,y-1,4,4,k);box(x+11,y+1,2,1,k);box(x+9,y-2,1,2,k);box(x-2,y,3,1,k);box(x+g,y+4,2,3-g,k);box(x+6-g,y+4,2,2+g,k);box(x+10,y,1,1,'#fff');box(x+12,y+2,1,1,'#ff7fa8');continue}
     if(b.barrel){const x=R(b.x),y=R(b.y),k=Math.floor(b.trav/5)%3;box(x,y,7,7,b.col);box(x,y+1,7,1,'#5a3418');box(x,y+5,7,1,'#5a3418');box(x+1+k*2,y+2,1,3,'#c8864a');continue} // rolling barrel
     if(b.noodle){for(let k=0;k<4;k++)box(R(b.x)+k*2,R(b.y)+Math.round(Math.sin(b.trav*.25+k*1.4)),2,1,k%2?'#ffe98a':b.col);continue} // a wiggly yellow noodle
+    if(b.ring){const x=R(b.x),y=R(b.y);box(x+1,y,2,1,b.col);box(x+1,y+3,2,1,b.col);box(x,y+1,1,2,b.col);box(x+3,y+1,1,2,b.col);continue} // a little cereal ring
     box(R(b.x),R(b.y),b.w,b.h,b.col);if(b.top)box(R(b.x),R(b.y),b.w,1,b.top)}
   for(const b of eb){if(b.t5){drawT5Shot(b);continue}if(b.snap){drawShallowsFX({kind:'snapbubble',t:blink},R(b.x)+3,R(b.y)+3);continue}if(b.pel){drawPolarFX({kind:'pellet'},R(b.x)+2,R(b.y)+3);continue}box(R(b.x),R(b.y),b.w||(b.col?5:4),b.col?4:3,b.col||C.spit);if(b.bee){box(R(b.x)+2,R(b.y),1,4,C.dark);box(R(b.x)+1,R(b.y)-2-(Math.floor(blink*16)%2),3,2,'#e8f4ff')}}
   drawBossFx();
@@ -6624,7 +6641,7 @@ function closeDev(){st='play';sfx('ui')}
 function devPick(o){
   if(o.k==='w'){
     if(P.own.includes(o.id)){equip(o.id);sfx('swap');return}
-    if(P.own.length>=MAXW){const i=P.own.indexOf(P.w),old=P.w;P.own[i]=o.id;delete P.ammo[old];if(P.starter===old)P.starter=o.id}else P.own.push(o.id);
+    if(P.own.length>=MAXW){const i=P.own.indexOf(P.w),old=P.w;P.own[i]=o.id;delete P.ammo[old]}else P.own.push(o.id); // (the replaced animal's starter status used to pass on, giving the new one infinite ammo)
     giveAmmo(o.id);equip(o.id);checkSyn();sfx('buy');return}
   if(o.k==='i'){if(P.items.has(o.id)){P.items.delete(o.id);P.list=P.list.filter(x=>x!==o.id);checkSyn();sfx('deny')}else{addItem(o.id,true);checkSyn();sfx('buy')}return}
   if(P.act===o.id){P.act=null;sfx('deny')}else{setActive(o.id);P.actC=AD[o.id].charge;sfx('buy')}
@@ -7018,7 +7035,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&st==='play
 
 newSetup();reset();
 // test hook: the automated tests (tests/game.test.mjs) set __MANDA_TEST__ to drive the game without a screen
-if(globalThis.__MANDA_TEST__)globalThis.__MANDA__={get P(){return P},clearStage,MELEE_ANIM,SHOP_DELAY,ROLL_GRACE,OVEN_MUL,LLAMA_SPLASH,LLAMA_R,RICO_VY,devList,get dev(){return dev},set dev(v){dev=v},NEEDLE_MUL,NEEDLE_DMG,NPOP_T,needlePop,get fx(){return fx},SHOP_ENDLESS,rematchBoss,BIOMES,RED_EVERY,ASC_GROUND,AL,SLUG_PELLETS,SLUG_RANGE,FOX_GAP,TIGER_EVERY,TIGER_CRIT,ORCA_SPLIT,TRASH,CUB_REACH,cubFx,EXTRA_MUL,SCORP_FIRST,melee,SELL_CUT,ALL_BOSSES,endlessBossHp,bossHP,SPIT_V,PUFF_SPINE_CD,INK_BIG,drawShallowsFX,BADGER_HEAL,CITY_PLAINS,stripOneLine,CAT_COCOON,CAT_FLY,COCOON_HIT,CAT_WING,cocoon,BACKDROPS,BACKDROP_VEIL,drawWorld,TOP,CVH,drawFrame,quotaOf,shieldDrop,SHOP_MUL,shopMul,ammoDrop,DROP_CUT,dropMul,RELIC_POW,RELIC_TAX,beginStage,FIRST_DATE,SYNS,BOBA_SPD,vinylStep,VINYL_T,VINYL_CD,stripInfo,HAZ_TXT,shopBuy,sellList,sellPrice,sellOK,sellNav,removeItem,get shop(){return shop},get swap(){return swap},HAMMER_KNOCK,QUEEN_BEE_VX,OCT,get swells(){return swells},WALK_MIN,groundSpd,GROUND_RAMP,get spd(){return spd},chimeStep,chimeNext,CHIME_STEP,CHIME_MAX,METRO_BEAT,METRO_WIN,onBeat,SPRING_HOP,get dams(){return dams},DAM_HP,DAM_FOOD,get eb(){return eb},BEAN_BOX,get bul(){return bul},shot,keys,endlessTier,endlessSp,say,SPR,SPR_ALIAS,iconOf,sprite,drawGirl,collIcon,drawSlotTok,get c(){return c},SFX_BASE,MUS_BASE,get mines(){return mines},get overTab(){return overTab},get overSel(){return overSel},OV_LIST_Y,OV_ROWH,hurt,overTap,OV_NEXT,OV_X,OV_W,OV_TAB_Y,get nameTap(){return nameTap},get nameOpen(){return nameOpen},get menu(){return menu},MENU_ROWS,get OPT(){return OPT},get holdFire(){return holdFire},layout,get G(){return G},get st(){return st},set st(v){st=v},get en(){return en},get chest(){return chest},get slot(){return slot},get shop(){return shop},get setup(){return setup},
+if(globalThis.__MANDA_TEST__)globalThis.__MANDA__={get P(){return P},clearStage,MELEE_ANIM,SHOP_DELAY,ROLL_GRACE,OVEN_MUL,LLAMA_SPLASH,LLAMA_R,LLAMA_SLOW,WOLF_MARK,WOLF_RAMP,FALCON_DMG,WOLF_MAX,cdOf,RICO_VY,DUCK_KILLS,LOOP_CD,LOOP_DMG,LOOP_BONUS,LOOP_COL,ducks,devList,devPick,get dev(){return dev},set dev(v){dev=v},NEEDLE_MUL,NEEDLE_DMG,NPOP_T,needlePop,get fx(){return fx},SHOP_ENDLESS,rematchBoss,BIOMES,RED_EVERY,ASC_GROUND,AL,SLUG_PELLETS,SLUG_RANGE,FOX_GAP,TIGER_EVERY,TIGER_CRIT,ORCA_SPLIT,TRASH,CUB_REACH,cubFx,EXTRA_MUL,SCORP_FIRST,melee,SELL_CUT,ALL_BOSSES,endlessBossHp,bossHP,SPIT_V,PUFF_SPINE_CD,INK_BIG,drawShallowsFX,BADGER_HEAL,CITY_PLAINS,stripOneLine,CAT_COCOON,CAT_FLY,COCOON_HIT,CAT_WING,cocoon,BACKDROPS,BACKDROP_VEIL,drawWorld,TOP,CVH,drawFrame,quotaOf,shieldDrop,SHOP_MUL,shopMul,ammoDrop,DROP_CUT,dropMul,RELIC_POW,RELIC_TAX,beginStage,FIRST_DATE,SYNS,BOBA_SPD,vinylStep,VINYL_T,VINYL_CD,stripInfo,HAZ_TXT,shopBuy,sellList,sellPrice,sellOK,sellNav,removeItem,get shop(){return shop},get swap(){return swap},HAMMER_KNOCK,QUEEN_BEE_VX,OCT,get swells(){return swells},WALK_MIN,groundSpd,GROUND_RAMP,get spd(){return spd},chimeStep,chimeNext,CHIME_STEP,CHIME_MAX,METRO_BEAT,METRO_WIN,onBeat,SPRING_HOP,get dams(){return dams},DAM_HP,DAM_FOOD,get eb(){return eb},BEAN_BOX,get bul(){return bul},shot,keys,endlessTier,endlessSp,say,SPR,SPR_ALIAS,iconOf,sprite,drawGirl,collIcon,drawSlotTok,get c(){return c},SFX_BASE,MUS_BASE,get mines(){return mines},get overTab(){return overTab},get overSel(){return overSel},OV_LIST_Y,OV_ROWH,hurt,overTap,OV_NEXT,OV_X,OV_W,OV_TAB_Y,get nameTap(){return nameTap},get nameOpen(){return nameOpen},get menu(){return menu},MENU_ROWS,get OPT(){return OPT},get holdFire(){return holdFire},layout,get G(){return G},get st(){return st},set st(v){st=v},get en(){return en},get chest(){return chest},get slot(){return slot},get shop(){return shop},get setup(){return setup},
   MUS,SONG_IDS,WEAPONS,ITEMS,ACTIVES,addItem,addWeapon,applyRes,befriend,spawnBoss,get mroom(){return mroom},MUS_TABS,saveRun,loadRun,continueRun,setRaw:v=>localStorage.setItem('fl-run',v),get bul(){return bul},get pk(){return pk},get lbv(){return lbv},LB,lbRuns,localRuns,setName,get NAME(){return NAME},boardOf,openBoard,LB_CATS,ASC,AL,unlockAsc,ascOpen,rollItem,tapMenu,SHOP,setChest:c=>{chest=c},TIERS,RAR_POW,rollTier,rollWeapon,openShop,get cn(){return cn},get scents(){return scents},get lionW(){return lionW},get night(){return night},get coll(){return COLL},BOSS_ORDER,get dropped(){return dropped},hurt,equip,takePickup,finite,mk,feed,bearRage,BEAR_SPD,get snacks(){return snacks},CLOV,clovCard,openChest,chamTarget,finite,crownPals,shieldMax,ammoMax,clipEmpty,serpentBonus,dmgMul,goEndless,endBtns,get endSel(){return endSel},get SHIELD_MAX(){return shieldMax()},HEART_ROW,bossChest,get chestS(){return chest},beginStage,priceOf,devStage,neckOf,neckLane,NECK_MAX,spawn,FOES,BIOMES,octoUpd,polarUpd,BEAR,get pwaves(){return pwaves},get floes(){return floes},get bearRush(){return bearRush},get whiteout(){return whiteout},get inks(){return inks},get swells(){return swells},get surge(){return surge},get jetWarn(){return jetWarn},groundSpd,tierOf,foeSpdMul,foeHpAdd,spawnGap,hbox,HIT_H,straightShot,biomeOf,bioTier,rollBiomes,BIOME_BOSSES,devBiome,TH,lob,get lobs(){return lobs},get rwaves(){return rwaves},get caveIn(){return caveIn},get dev(){return dev},shopMul,setChestRaw:c=>{chest=c},get slotS(){return slot},migClassic,setLS:(k,v)=>localStorage.setItem(k,v),copyTarget,get bfx(){return bfx},T4,RAM,T2,PANDA,T3,WOLF,CEN,get moon(){return moon},bioTier,get squall(){return squall},get twister(){return twister},get abyss(){return abyss},updTier5,pushLane,abyssLights,T5,PHX,LEV,CHI,setBfx:v=>{bfx=v}};
 document.fonts?.load('8px "Press Start 2P"');
 const hot=window.claude?.hot;
