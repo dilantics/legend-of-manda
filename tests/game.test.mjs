@@ -4781,3 +4781,23 @@ test('Blood Moon: STAY IN THE LIGHT stands in the beam from the howl until 1.5 s
   }
   assert.ok(on > 140 && off > 200 && arrows > 100, [on, off, arrows].join());
 });
+
+test("Queen's Fury: one green platform that never hurts; the old one goes harmless-orange for .8 s, then bees sweep it left to right and hurt only what they reached", () => {
+  let moves = 0;
+  for (let n = 0; n < 10; n++) { // she reacts .3 s late with a real hop, from every platform and across the stage
+    const s = stage5('queenbee', 'r1'), { T, b } = s, a = b.atk; s.at(n % 5, 4 + n * 30); T.P.shield = 0; T.P.inv = 0; const h = T.G.hits; let last = null, wait = 0;
+    while (b.atk === a) { s.tick(1, false); if (b.atk !== a) break; if (last != null && a.safe !== last) { moves++; assert.equal(Math.abs(a.safe - last), 1); assert.equal(a.old, last); wait = 18 } last = a.safe;
+      if (--wait === 0) s.key(a.safe < T.P.lane ? 'w' : 's') } assert.equal(T.G.hits, h, 'follow the green'); }
+  assert.equal(moves, 30, '3 moves each time');
+  for (const x of [4, 120, 230]) { const s = stage5('queenbee', 'r1'), { T, b } = s, a = b.atk; s.at(2, x); T.P.shield = 0; T.P.inv = 0; let left = 0, h = T.G.hits;
+    for (let i = 0; i < 400 && T.G.hits === h; i++) { s.tick(1, false); if (a.old === 2 && !left) left = a.t; if (a.safe === 2) assert.equal(T.G.hits, h, 'green never hurts') }
+    const d = a.t - left; assert.ok(left && d > .78 && d < 1.12, 'stayed at ' + x + ': ' + d); if (x === 230) assert.ok(d > .95, 'the bees need time to get there: ' + d) }
+});
+test("Queen's Fury drawing: only the safe platform is green, and the old one says which way to move", () => {
+  let calls = [], cur = ''; const ctx = new Proxy({}, { get: (o, k) => k === 'fillText' ? (s, x, y) => calls.push([String(s), y]) : k === 'fillRect' ? (x, y, w, h) => { if (h === 18) calls.push([cur, y]) } : k in o ? o[k] : () => ({}), set: (o, k, v) => { if (k === 'fillStyle') cur = v; o[k] = v; return true } });
+  const { T, key, step } = boot({ ctx }); step(2); for (const k of ['s', 's', 's', 's', 's', 's', 'Enter']) key(k); T.st = 'play'; T.en.length = 0; T.G.phase = 'boss'; T.G.stage = 5; T.G.lap = 1; T.spawnBoss('queenbee');
+  const b = T.en.find(e => e.d.boss), a = { id: 'r1', t: 0 }; b.x = b.home; b.atk = a; let warned = 0;
+  for (let i = 0; i < 500 && b.atk === a; i++) { T.P.inv = 5; T.P.fire = 9; calls = []; step(1); if (b.atk !== a || a.t >= 7.1) break; const green = calls.filter(q => q[0] === '#9be36b'); assert.equal(green.length, 1, 'one green at ' + a.t); assert.equal(green[0][1], LANES[a.safe] - 18);
+    const m = calls.filter(q => /^MOVE (UP|DOWN)$/.test(q[0])); if (a.old != null && a.lt < .8) { assert.equal(m[0][0], a.safe < a.old ? 'MOVE UP' : 'MOVE DOWN'); warned++ } else if (a.old == null) assert.equal(m.length, 0) }
+  assert.ok(warned > 120, warned);
+});

@@ -2960,6 +2960,9 @@ function waxUpd(e,dt){
     if(P.lane===w.fl&&P.jt>=1&&P.x+8>w.fx&&P.x<w.fx+w.w){const left=P.x+4<w.fx+w.w/2,to=left?w.fx-8:w.fx+w.w;P.x=Math.abs(P.x-to)<8?to:P.x+Math.sign(to-P.x)*320*dt} // she can't walk through it
   }
 }
+const FURY={start:1.5,len:5.6,every:1.4,leave:.8,sweep:.3};
+// how far right the bees on platform l have come (0 = none there); she is hurt once they are past her
+const furyBees=(a,l)=>l===a.safe?0:W*clamp((l===a.old?a.lt-FURY.leave:a.t-FURY.start)/FURY.sweep,0,1);
 function queenUpd(e,dt){
   waxUpd(e,dt);
   if(e.x>e.home&&!e.atk){e.x=Math.max(e.home,e.x-e.sp*dt);return}
@@ -2986,16 +2989,14 @@ function queenUpd(e,dt){
       mk('waxwall',m.lane,m.x);const w=en[en.length-1];Object.assign(w,{owner:e,fx:m.x,fl:m.lane,age:0,red:0,swoop:1});w.hp=w.max=Math.max(1,Math.round((e.bar||e.max)*WAX.hp))}}
     if(a.k>=WAX.n&&a.marks.every(m=>m.t<=0))bossEnd(e);
   }else if(a.id==='r1'){
-    // QUEEN'S FURY (rare): after 1.5 s, hornets pour down every platform but one safe one (green). Every 1.4 s the
-    // safe platform moves one step up or down; the next one flashes green 0.7 s ahead, and both are safe meanwhile.
-    if(a.safe==null){a.safe=P.lane;a.next=null;a.step=1.5+1.4;sfx('buzz');say("THE QUEEN'S FURY!",'STAY ON THE GREEN PLATFORM',C.hp)}
-    const on=a.t>=1.5;
-    if(on&&a.t<1.5+5.6){
-      if(a.next==null&&a.t>=a.step-.7){const c=[a.safe-1,a.safe+1].filter(l=>l>=0&&l<=4);a.next=pick(c)}
-      if(a.t>=a.step){a.safe=a.next;a.next=null;a.step+=1.4;sfx('buzz')}
-      if(P.jt>=1&&P.lane!==a.safe&&P.lane!==a.next)hurt();
-    }
-    if(a.t>=1.5+5.8)bossEnd(e);
+    // QUEEN'S FURY (rare): after 1.5 s, bees sweep in from the left over every platform but the green one. Every 1.4 s the green moves one
+    // step up or down (Roger 2026-12-23: green must always mean safe): the old platform loses its green at once and flashes orange, stays
+    // harmless for .8 s, then the bees sweep over it from left to right and only hurt once they reach her.
+    if(a.safe==null){a.safe=P.jt<1?P.to:P.lane;a.old=null;a.step=FURY.start+FURY.every-FURY.leave-FURY.sweep;sfx('buzz');say("THE QUEEN'S FURY!",'STAY ON THE GREEN PLATFORM',C.hp)}
+    if(a.old!=null&&(a.lt+=dt)>=FURY.leave+FURY.sweep)a.old=null;
+    if(a.t>=a.step&&a.step<FURY.start+FURY.len-FURY.every){a.old=a.safe;a.safe=pick([a.safe-1,a.safe+1].filter(l=>l>=0&&l<=4));a.lt=a.t-a.step;a.step+=FURY.every;sfx('buzz')}
+    if(P.jt>=1&&a.t<FURY.start+FURY.len&&furyBees(a,P.lane)>P.x+8)hurt(e);
+    if(a.t>=FURY.start+FURY.len+.2)bossEnd(e);
   }
 }
 function updCombs(dt){
@@ -5254,6 +5255,7 @@ function drawWaxWall(e,x,y,f){
   // the grub inside fills in as it gets close to hatching
   const k=clamp((e.age||0)/WAX.hatch,0,1),h=R(12*k);box(x+4+wob,y-7-h,6,h,left<1.5&&Math.floor(e.t*10)%2?C.hp:'#3a2410');if(k>.4)box(x+5+wob,y-6-h,2,1,'#ffcf3a');
 }
+const furyBee=(x,y)=>{box(x,y,5,4,'#ffd84a');box(x+2,y,1,4,C.dark);box(x+1,y-2,3,2,'#e8f4ff')};
 function drawQueenFx(){
   const on=Math.floor(blink*8)%2;
   for(const c2 of combs){const y=L[c2.lane];c.globalAlpha=Math.min(1,c2.t);box(R(c2.x),y-5,c2.w,5,'#d8a040');for(let i=0;i<4;i++)box(R(c2.x)+2+i*6,y-4,3,2,'#ffd84a');c.globalAlpha=1}
@@ -5266,10 +5268,13 @@ function drawQueenFx(){
     if(a.id==='a2'&&!a.sent&&on)box(R(e.x)+24,R(e.y)-10,4,3,C.hp);
     if(a.id==='a3'&&a.marks)for(const m of a.marks)if(m.t>0){const y=L[m.lane],k=1-m.t/WAX.warn,x=R(m.x);c.globalAlpha=.25+.15*on;box(x,y-26,14,26,'#ffcf3a');c.globalAlpha=1;box(x,y-1,14,1,'#fff');const bx=R(e.x+(m.x+2-e.x)*k),by=R(e.y-10+(y-14-e.y+10)*k-Math.sin(Math.PI*k)*26);box(bx,by,9,8,'#e8a020');box(bx+2,by+1,3,2,'#ffe58a')}
     if(a.id==='r1'){
-      if(a.t<1.5){if(on){c.globalAlpha=.25;box(0,L[a.safe]-18,W,18,'#9be36b');c.globalAlpha=1}txt('SAFE',W/2,L[a.safe]-14,'#9be36b',8,'center')}
-      else if(a.t<1.5+5.6)for(let l=0;l<5;l++){const y=L[l];
-        if(l===a.safe||l===a.next){c.globalAlpha=l===a.safe?.25:(on?.3:.1);box(0,y-18,W,18,'#9be36b');c.globalAlpha=1;if(l===a.safe)txt('SAFE',W/2,y-14,'#9be36b',8,'center')}
-        else for(let i=0;i<14;i++){const bx=R((W+40-((blink*140+i*31+l*17)%(W+40)))),by=y-14+((i*7+l)%3)*4;box(bx,by,5,4,'#ffd84a');box(bx+2,by,1,4,C.dark);box(bx+1,by-2,3,2,'#e8f4ff')}}
+      if(a.safe!=null&&a.t<FURY.start+FURY.len)for(let l=0;l<5;l++){const y=L[l],bee=furyBees(a,l);
+        if(l===a.safe){c.globalAlpha=.3;box(0,y-18,W,18,'#9be36b');c.globalAlpha=1;box(0,y-19,W,1,'#9be36b');txt('SAFE',W/2,y-14,'#9be36b',8,'center');continue}
+        if(l===a.old){ // it was green a moment ago: orange, and which way to go
+          c.globalAlpha=on?.34:.14;box(bee,y-18,W-bee,18,'#ff9a2e');c.globalAlpha=1;if(bee<W/2-40)txt(a.safe<l?'MOVE UP':'MOVE DOWN',W/2,y-14,on?'#fff':'#ff9a2e',8,'center')}
+        const wait=l===a.old?a.lt:a.t-FURY.start+FURY.leave; // they gather at the left edge first
+        if(!bee&&wait>0)for(let i=0;i<5;i++){const x=R(1+(i*7)%19+Math.sin(blink*22+i*2)*2),by=y-15+((i*7+l)%3)*4;furyBee(x,by)}
+        if(bee)for(let i=0;i<14;i++){const x=R((blink*140+i*31+l*17)%(W+40)-10);if(x<bee)furyBee(x,y-14+((i*7+l)%3)*4)}}
     }
   }
 }
