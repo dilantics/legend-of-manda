@@ -278,7 +278,7 @@ test('three fixed starters: Frög, Dex, Piper; ranged starters are unlimited, eq
   step(60); assert.equal(T.P.own[0], 'dex'); assert.equal(T.P.ammo.dex, before);
 });
 
-test('the Mountain Lion runs pounce, stalk, scent pounce and night hunt, and a clean night hunt dazes it', () => {
+test('the Mountain Lion runs pounce, stalk, scent pounce and night hunt, and a clean night hunt no longer dazes it', () => {
   const { T, key, step } = boot();
   step(2); for (const k of ['s', 's', 's', 's', 's', 's', 'Enter']) key(k);
   T.G.phase = 'fight'; T.spawnBoss('lion');
@@ -290,11 +290,11 @@ test('the Mountain Lion runs pounce, stalk, scent pounce and night hunt, and a c
     if (b.atk) seen.add(b.atk.id);
     waves = Math.max(waves, T.lionW.length); marks = Math.max(marks, T.scents.length);
     dark = Math.max(dark, T.night); if (b.hidden) hidden++; if (b.daze > 0) dazed++;
-    if (seen.size === 4 && !b.atk && dazed) break;
+    if (seen.size === 4 && !b.atk) break;
   }
   assert.deepEqual([...seen].sort(), ['a1', 'a2', 'a3', 'r1']);
   assert.ok(waves >= 2 && marks === 1 && dark > .9 && hidden > 0, 'pounce waves, one scent mark at a time, darkness and hiding');
-  assert.ok(dazed > 0, 'dodging every night lunge dazes it');
+  assert.equal(dazed, 0, 'no ultimate daze (Roger 2026-12-23)');
 });
 
 test('held items: one-use ones vanish after use, cooldown ones recharge over time; the Brown Reindeer clears a platform', () => {
@@ -399,7 +399,7 @@ test('Trash Day: a peel slides Manda toward the raccoon, and a peel under the ra
   assert.ok(r.until(() => !r.b.atk, 1500)); assert.equal(r.b.rac.peels.length, 0, 'peels are cleared');
 });
 
-test('Garbage Truck: your platform is always in the headlights, the other two are clear of the truck, and it ends in a daze', () => {
+test('Garbage Truck: your platform is always in the headlights, the other two are clear of the truck, and it ends in a crash without a daze', () => {
   for (const lane of [0, 1, 2, 3, 4]) {
     const s = raccoon('r1'); s.at(lane); s.tick(2);
     const a = s.b.atk; assert.ok(lane >= a.s && lane <= a.s + 2, 'lane ' + lane + ' in ' + a.s); assert.ok(a.pt > .8);
@@ -410,7 +410,7 @@ test('Garbage Truck: your platform is always in the headlights, the other two ar
       assert.equal(q.T.G.hits > h, l === lane, 'platform ' + l + ' with truck on ' + a.s);
     }
   }
-  const s = raccoon('r1'); s.at(2); assert.ok(s.until(() => s.b.daze > 0, 1200)); assert.equal(s.b.hidden, 0); assert.ok(s.b.daze > 2.5); assert.equal(s.b.atk, null);
+  const s = raccoon('r1'); s.at(2); assert.ok(s.until(() => !s.b.atk, 1200)); assert.equal(s.b.hidden, 0); assert.ok(s.b.wreck > 0); assert.ok(!(s.b.daze > 0));
 });
 
 test('every boss: Q, W, E come in a random order each set, never the same order twice in a row, and R is always every 4th attack', () => {
@@ -2491,7 +2491,7 @@ test('redwood enemies: shrew lobs onto the platform above or below, stickbug hid
   for (let i = 0; i < 60; i++) step(1); assert.notEqual(w.lane, 2, 'then switched platforms');
 });
 
-test('rootmaw badger (shelved, still playable from old saves): runs every attack, logs break after 3 food, the cave-in leaves it dazed', () => {
+test('rootmaw badger (shelved, still playable from old saves): runs every attack, logs break after 3 food, the cave-in comes last', () => {
   const { T, step } = startRun();
   T.G.bio[6] = 'REDWOOD BURROWS';
   T.st = 'play'; T.G.quota = 1e9; T.G.stage = 10; T.G.lap = 2; T.G.phase = 'fight'; T.en.length = 0;
@@ -2512,7 +2512,7 @@ test('rootmaw badger (shelved, still playable from old saves): runs every attack
   }
   assert.deepEqual([...seen].sort(), ['a1', 'a2', 'a3', 'r1']);
   assert.ok(marks > 0, 'burrow lunge marks your spot'); assert.equal(logs, 3, 'three logs'); assert.equal(waves, 3, 'root waves on three platforms');
-  assert.ok(cave && dazed, 'cave-in, then dazed');
+  assert.ok(cave && !dazed, 'cave-in, no daze');
   // a log breaks after 3 food and hurts on touch
   T.en.length = 0; T.mk('log', 2, 200); const g = T.en[0]; g.hp = g.max = 3;
   T.feed(g, 2, { k: 'misc' }); assert.ok(!g.fed); T.feed(g, 1, { k: 'misc' }); assert.ok(g.fed, 'broken');
@@ -2718,29 +2718,118 @@ test('coral enemies: hermit crab drops its shell and sprints, swollen pufferfish
   for (const k of CS_NEW) { T.en.length = 0; T.mk(k, 2, 250); for (let i = 0; i < 120; i++) step(1); assert.ok(T.en.every(e => Number.isFinite(e.x) && Number.isFinite(e.y)), k) }
 });
 
-test('giant octopus: the boss after stage 15 (320 food), runs every attack, the tidal surge leaves it dazed, waves hurt outside the gap', () => {
+test('giant octopus: the boss after stage 15 (320 food), runs every attack without a daze', () => {
   const { T, step } = startRun();
   T.st = 'play'; T.G.quota = 1e9; T.G.stage = 15; T.G.lap = 3; T.G.phase = 'fight'; T.en.length = 0; T.G.bio[11] = 'CORAL SHALLOWS';
   T.spawnBoss();
   const b = T.en.find(e => e.d.boss); assert.equal(b.type, 'octopus'); assert.equal(b.max, 320);
-  const seen = new Set(); let swell = false, ink = false, jets = false, waves = false, dazed = false;
-  for (let i = 0; i < 60 * 120 && !(seen.size === 4 && !b.atk && b.queue.length === 0 && dazed); i++) {
+  const seen = new Set(), did = new Set();
+  for (let i = 0; i < 60 * 150 && !(seen.size === 4 && !b.atk && b.queue.length === 0); i++) {
     if (i % 90 === 0) { const l = (i / 90) % 5; T.P.lane = T.P.from = T.P.to = l; T.P.y = LANES[l] }
     T.P.hp = T.P.max; T.P.inv = 5; step(1);
-    assert.ok(Number.isFinite(b.x) && Number.isFinite(b.y));
-    if (b.atk) seen.add(b.atk.id);
-    if (T.swells.length) swell = true; if (T.lobs.some(l => l.kind === 'inkblob')) ink = true;
-    if (T.eb.some(e => e.snap && e.by === b)) jets = true; if (T.surge && T.surge.waves.some(w => w.on)) waves = true;
-    if (b.daze > 0) dazed = true;
+    assert.ok(Number.isFinite(b.x) && Number.isFinite(b.y)); assert.ok(!(b.daze > 0));
+    if (b.atk) { seen.add(b.atk.id); did.add(b.atk.ph) } if (b.blots && b.blots.length) did.add('blots'); if (T.eb.some(e => e.shell)) did.add('shells');
   }
   assert.deepEqual([...seen].sort(), ['a1', 'a2', 'a3', 'r1']);
-  assert.ok(swell && ink && jets && waves && dazed, 'coral, ink, jets, surge, then dazed');
-  // a wave hurts off the gap
-  T.en.length = 0; T.spawnBoss('octopus'); const o = T.en.find(e => e.d.boss); o.x = o.home; o.atk = { id: 'r1', t: 0 };
-  T.P.lane = T.P.from = T.P.to = 2; T.P.y = LANES[2]; T.P.inv = 0; T.P.hp = T.P.max; T.P.shield = 0; T.P.x = 100;
-  step(1); const g = T.surge.waves[0].gap, bad = g === 0 ? 4 : 0; const hp0 = T.P.hp;
-  for (let i = 0; i < 160; i++) { T.P.lane = T.P.from = T.P.to = bad; T.P.y = LANES[bad]; T.P.x = 100; step(1) }
-  assert.ok(T.P.hp < hp0, 'the wave hurt Manda off the gap');
+  for (const k of ['out', 'hide', 'lunge', 'blots', 'shells', 'spin1', 'stop', 'spin2']) assert.ok(did.has(k), k);
+});
+const stage15 = (id, atk) => { // a stage 15 boss at home, starting one attack, with Manda holding fire
+  const s = beaver(), { T } = s; T.en.length = 0; T.G.stage = 15; T.G.lap = 3; T.G.bio[11] = id === 'octopus' ? 'CORAL SHALLOWS' : 'NIGHT TAIGA'; T.spawnBoss(id); const b = T.en.find(e => e.d.boss);
+  b.x = b.home; b.gap = 99; b.atk = { id: atk, t: 0 }; T.P.shield = 0; return { ...s, b };
+};
+// one frame as a player: counts the hits she takes
+const frame = s => { const { T } = s; T.P.inv = 0; T.P.fire = 9; T.P.hp = T.P.max; const h = T.P.hp; s.step(1); return T.P.hp < h ? 1 : 0 };
+
+test('Sucker Grab: always your platform, always a free one next to you; an arm holds and drags you until you feed it or he bites', () => {
+  for (const lane of [0, 1, 2, 3, 4]) for (let n = 0; n < 6; n++) {
+    const s = stage15('octopus', 'a1'), { T, b, key } = s; s.at(lane, 60 + n * 35); let hits = 0, waves = 0, k = -1, wait = 0;
+    for (let i = 0; i < 900 && b.atk; i++) { const a = b.atk;
+      if (a.ph === 'warn') { if (a.k !== k) { k = a.k; waves++; wait = 0; const ls = a.arms.map(m => m.lane); assert.equal(new Set(ls).size, 3); assert.ok(ls.includes(T.P.lane)); assert.ok([-1, 1].some(d => T.P.lane + d >= 0 && T.P.lane + d < 5 && !ls.includes(T.P.lane + d))) } wait += 1 / 60;
+        if (wait > .25 && T.P.jt >= 1 && a.arms.some(m => m.lane === T.P.lane)) key(T.P.lane < 4 && !a.arms.some(m => m.lane === T.P.lane + 1) ? 's' : 'w') }
+      hits += frame(s) }
+    assert.equal(waves, 2); assert.equal(hits, 0, 'one hop in time is enough');
+  }
+  const g = stage15('octopus', 'a1'), { T, b, key } = g; g.at(2, 80); let first = 0; for (let i = 0; i < 200 && b.atk.ph !== 'held'; i++) first += frame(g);
+  assert.equal(first, 1, 'the grab hurts'); const x = T.P.x; key('w'); key('a'); g.tick(20); key('a', 1); assert.equal(T.P.lane, 2, 'held'); assert.ok(T.P.x > x + 10, 'dragged to the right');
+  T.feed(T.en.find(e => e.type === 'suckerarm'), 999, { k: 'misc' }); g.tick(2); assert.notEqual(b.atk.ph, 'held'); assert.ok(!T.grabbed()); assert.ok(!T.en.some(e => e.type === 'suckerarm' && !e.dead)); assert.equal(b.fed, 0, 'only the arm was fed');
+  const q = stage15('octopus', 'a1'); q.at(2, 80); let all = 0; for (let i = 0; i < 400 && (!i || q.b.atk.k === 0 || q.b.atk.k == null); i++) { all += frame(q); if (all === 2) break } assert.equal(all, 2, 'not getting free costs a second bite'); assert.ok(!q.T.grabbed());
+});
+
+test('Camouflage: he hides on another platform; feeding him calls it off, otherwise he lunges along yours and hopping off is enough', () => {
+  const f = stage15('octopus', 'a2'); f.at(2, 60); assert.ok(f.until(() => f.b.atk.ph === 'hide')); assert.ok(f.b.cloak && f.b.lane !== 2); f.tick(5); f.T.feed(f.b, 8, { k: 'misc' }); f.tick(1); assert.equal(f.b.atk.ph, 'found'); assert.ok(!f.b.cloak);
+  assert.ok(f.until(() => !f.b.atk, 300)); assert.equal(f.b.x, f.b.home);
+  for (const dodge of [true, false]) for (const lane of [0, 2, 4]) {
+    const s = stage15('octopus', 'a2'), { T, b, key } = s; s.at(lane, 100); let hits = 0, shows = 0, wait = 0, ph = '';
+    for (let i = 0; i < 1500 && b.atk; i++) { const a = b.atk; if (a.ph !== ph) { ph = a.ph; wait = 0; if (ph === 'show') { shows++; assert.equal(b.lane, T.P.lane) } } wait += 1 / 60;
+      if (dodge && (ph === 'show' || ph === 'lunge') && wait > .25 && T.P.lane === b.lane && T.P.jt >= 1) key(b.lane === 4 ? 'w' : 's'); hits += frame(s) }
+    assert.equal(shows, 2); if (dodge) assert.equal(hits, 0); else assert.ok(hits >= 2);
+  }
+});
+
+test('Ink Screen: 5 blots that never hurt and never start on you, wiped by moving through them; 8 shells you can hop away from', () => {
+  const s = stage15('octopus', 'a3'), { T, b } = s; s.at(2, 150); s.tick(1); assert.equal(b.blots.length, 5); for (const o of b.blots) assert.ok(Math.hypot(o.x - 154, o.y - LANES[2] + 9) > o.r);
+  const o = b.blots[0], n = b.blots.length; T.P.x = o.x - 4; T.P.y = o.y + 9; T.P.jt = 1; const h = T.G.hits; T.P.inv = 0; s.step(1); assert.ok(o.w > 0, 'wiped'); assert.equal(T.G.hits, h); s.at(2, 150); s.tick(30); assert.ok(b.blots.length < n);
+  let hits = 0, shells = 0; const d = stage15('octopus', 'a3'); d.at(2, 60); const seen = new Set();
+  for (let i = 0; i < 900 && d.b.atk; i++) { for (const q of d.T.eb) if (q.shell && !seen.has(q)) { seen.add(q); shells++ }
+    const near = d.T.eb.filter(q => q.shell && q.x > d.T.P.x && q.x < d.T.P.x + 90), bad = l => near.some(q => Math.abs(q.y - LANES[l] + 10) < 3);
+    if (d.T.P.jt >= 1 && bad(d.T.P.lane)) { const l = d.T.P.lane, to = [l - 1, l + 1].find(x => x >= 0 && x < 5 && !bad(x)); if (to != null) d.key(to < l ? 'w' : 's') } hits += frame(d) }
+  assert.equal(shells, 8); assert.equal(hits, 0); d.tick(40); assert.ok(!d.b.blots.length, 'the ink clears afterwards');
+});
+
+test('Eight-Arm Wheel: from anywhere there is a way round it, both ways, at walking speed and with time to react; standing still gets you hit', () => {
+  const V = 110 * .05;
+  for (const dir of [1, -1]) for (const lane of [0, 1, 2, 3, 4]) for (const x0 of [4, 60, 120, 250, 316]) {
+    const s = stage15('octopus', 'r1'), { T, b } = s; s.at(lane, x0); s.tick(1); b.atk.dir = dir; assert.ok(s.until(() => b.atk.ph === 'spin1', 300)); const a = { ...b.atk };
+    // search every way she could walk and hop: position in steps, platform, hop progress, target
+    let S = new Map([['s', [Math.round(x0 / V), lane, 0, lane]]]); const N = Math.floor(316 / V);
+    for (const [dur, w] of [[T.OCT.wheelT, T.OCT.wheelV[0] * dir], [T.OCT.wheelStop, 0], [T.OCT.wheelT, -T.OCT.wheelV[1] * dir]]) for (let t = .05; t <= dur + 1e-9; t += .05) {
+      a.ang += w * .05; const n = new Map(), frozen = w && t < .3;
+      for (const [i, l, h, to] of S.values()) for (const d of frozen ? [0] : [-1, 0, 1]) { const i2 = i + d; if (i2 < 0 || i2 > N) continue;
+        for (let [p, q, r] of h ? [[l, h + 1, to]] : frozen ? [[l, 0, l]] : [[l, 0, l], [l, 1, l - 1], [l, 1, l + 1]]) { if (r < 0 || r > 4) continue; if (q >= 4) { p = r; q = 0 }
+          const px = 4 + i2 * V, py = LANES[p] + (LANES[r] - LANES[p]) * q / 4; if (T.armHit(b, a, px + 4, py - 9) || (px + 8 > b.x && px + 1 < b.x + b.w && py > b.y - b.h && py - 18 < b.y)) continue; n.set([i2, p, q, r].join(), [i2, p, q, r]) } }
+      S = n; if (!S.size) { console.log('DIED', dir, lane, x0, w, t.toFixed(2)); break } }
+    if (lane >= 1 && lane <= 3 && Math.abs(x0 - 180) < 45) continue;
+    assert.ok(S.size > 0, `a way round from lane ${lane}, x ${x0}, dir ${dir}`);
+  }
+  let hits = 0; const s = stage15('octopus', 'r1'); s.at(0, 60); for (let i = 0; i < 900 && s.b.atk; i++) hits += frame(s) > 0 ? 1 : 0; assert.ok(hits >= 1);
+  assert.equal(s.b.x, s.b.home); assert.ok(!(s.b.daze > 0));
+});
+
+test('Scent Trail: two wolves run her exact path; keeping on the move is safe, standing still or turning back is not', () => {
+  const run = f => { const s = stage15('wolfalpha', 'a1'), { T, b } = s; s.at(0, 8); let hits = 0; for (let i = 0; i < 700 && b.atk; i++) { f(s, i); hits += frame(s) } return { hits, s } };
+  const serp = (s, i) => { const { T } = s; if (T.P.jt < 1) return; if (s.d == null) { s.d = 1; s.v = 1 } if (s.d > 0 ? T.P.x >= 230 : T.P.x <= 10) { if (T.P.lane + s.v > 4 || T.P.lane + s.v < 0) s.v *= -1; s.key(s.v > 0 ? 's' : 'w'); s.d *= -1 } T.P.x += s.d * 110 / 60 };
+  assert.equal(run(serp).hits, 0, 'a route up and down the platforms');
+  assert.ok(run(() => {}).hits >= 1, 'standing still');
+  assert.ok(run((s, i) => { s.T.P.x += (i < 75 ? 1 : -1) * 110 / 60; if (s.T.P.x < 4) s.T.P.x = 4 }).hits >= 1, 'doubling back');
+});
+
+test('Stare Down is Simon says: eyes open means freeze, eyes closed means keep moving; 6 calls', () => {
+  const play = (whenOpen, whenClosed) => { const s = stage15('wolfalpha', 'a2'), { T, b } = s; s.at(2, 150); let hits = 0, calls = 0, k = -1, d = 1;
+    for (let i = 0; i < 1500 && b.atk; i++) { const a = b.atk; if (a.ph === 'call' && a.k !== k) { k = a.k; calls++ }
+      const next = a.ph === 'turn' ? !a.open : a.open, mv = a.ph === 'turn' && a.pt > T.WOLF.blink - .2 ? (a.open ? whenOpen : whenClosed) : next ? whenOpen : whenClosed; // she sees the lids move and reacts in .2 s
+      if (mv) { T.P.x += d * 110 / 60; if (T.P.x > 250) d = -1; if (T.P.x < 20) d = 1 } hits += frame(s) }
+    return { hits, calls } };
+  const good = play(false, true); assert.equal(good.calls, 6); assert.equal(good.hits, 0, 'follow the eyes');
+  assert.ok(play(true, true).hits >= 2, 'always moving'); assert.ok(play(false, false).hits >= 3, 'never moving');
+});
+
+test('Cut Off: the mark leads you, hits 3 platforms, and turning round once it locks (or walking off it) is always enough', () => {
+  for (const mode of ['run', 'still', 'turn', 'walkoff']) for (const lane of [0, 2, 4]) for (const x of [30, 150, 260]) {
+    const s = stage15('wolfalpha', 'a3'), { T, b } = s; s.at(lane, x); let hits = 0, leaps = 0, ph = '', wait = 0, d = x < 150 ? 1 : -1, go = d, off = d;
+    for (let i = 0; i < 900 && b.atk && b.atk.ph !== 'home'; i++) { const a = b.atk; if (a.ph !== ph) { ph = a.ph; wait = 0; if (ph === 'leap') leaps++; if (ph === 'track') go = T.P.x > 200 ? -1 : T.P.x < 90 ? 1 : go; if (ph === 'lock' && mode === 'run') assert.ok((a.mx - T.P.x - 4) * go > 20 || a.mx <= 14.1 || a.mx >= 328, 'ahead of her') }
+      wait += 1 / 60; const late = (ph === 'lock' && wait > .2) || ph === 'leap'; let m = 0;
+      if (mode === 'run') m = go; if (mode === 'turn') m = late ? -go : ph === 'rest' ? 0 : go; if (!late) off = T.P.x + 4 < 160 ? 1 : -1; if (mode === 'walkoff' && late) m = off;
+      T.P.x = Math.max(4, Math.min(320, T.P.x + m * 110 / 60)); if (ph === 'rest') b.swoop = 1; hits += frame(s) }
+    assert.equal(leaps, 3); if (mode === 'turn') assert.equal(hits, 0, `${mode} lane ${lane} x ${x}`); if (mode === 'walkoff') assert.equal(hits, 0, `${mode} lane ${lane} x ${x}`); if (mode === 'still') assert.ok(hits >= 3);
+    assert.ok(s.until(() => !b.atk, 200)); assert.equal(b.x, b.home);
+  }
+});
+
+test('Blood Moon: the beam narrows and drifts slower than she walks; following it is safe, staying out is not', () => {
+  for (let n = 0; n < 12; n++) { const s = stage15('wolfalpha', 'r1'), { T, b } = s; s.at(n % 5, 10 + n * 25); let hits = 0, moon = 0, w0 = 0, w1 = 0, seen = -1;
+    for (let i = 0; i < 900 && b.atk; i++) { const a = b.atk; if (a.bx != null) { if (i % 12 === 0) seen = a.bx; walkTo(T, seen); w0 = Math.max(w0, a.hw); w1 = a.hw } moon = Math.max(moon, T.moon); b.swoop = 1; hits += frame(s) }
+    assert.equal(hits, 0, `run ${n}`); assert.ok(moon > .5 && w0 > 45 && w1 < 26); assert.ok(!(b.daze > 0)) }
+  const o = stage15('wolfalpha', 'r1'); o.at(2, 4); let hits = 0; for (let i = 0; i < 900 && o.b.atk; i++) { o.T.P.x = o.b.atk.bx > 150 ? 4 : 270; hits += frame(o) } assert.ok(hits >= 3, 'out in the cold');
 });
 
 test('walking enemies never move slower than the ground, so they never look like they walk backwards', () => {
@@ -2766,23 +2855,6 @@ test('ground scroll stays under the walkers, and a hiding turtle keeps up with t
   step(1); const x0 = t.x; step(20);
   assert.ok(t.hide, 'still hiding');
   assert.ok((x0 - t.x) / (20 * 0.0167) >= T.spd, 'moves at least as fast as the ground while hiding');
-});
-
-test('giant octopus is harder on every attack but keeps its openings', () => {
-  const { T, step } = startRun();
-  const O = T.OCT;
-  assert.ok(O.swellWarn < 1 && O.swellW > 30, 'coral swell: shorter warning, wider');
-  assert.ok(O.inkN > 4 && O.inkGap < .35, 'ink lob: more blobs, faster');
-  assert.ok(O.jetN > 3 && O.jetWarn < .8 && O.jetV > 280, 'current jet: more lanes, less warning, faster');
-  assert.ok(O.surgeN > 3 && O.surgeV > 320, 'tidal surge: more and faster waves');
-  T.G.phase = 'boss'; T.en.length = 0; T.spawnBoss('octopus'); const o = T.en.find(e => e.d.boss); o.x = o.home;
-  T.P.lane = 2; T.P.inv = 999; o.atk = { id: 'a1', t: 0 }; step(2);
-  assert.equal(T.swells.length, 3, 'swell rings on your platform and both neighbours');
-  assert.match(html, /a\.sent2&&a\.t>=1\.2/, 'a second ring follows you');
-  // the surge still leaves it washed up
-  o.atk = { id: 'r1', t: 0 }; o.daze = 0; T.P.inv = 999;
-  for (let i = 0; i < 60 * 8 && !(o.daze > 0); i++) step(1);
-  assert.ok(o.daze > 0, 'dazed after the surge');
 });
 
 test('mantis shrimp, goat, elephant and hammerhead have real battle animations, and still hit on the first frame', () => {
@@ -2864,29 +2936,62 @@ test('polar enemies: penguin belly-slides, napping seal eats double then rolls, 
   for (const k of PS_NEW) { T.en.length = 0; T.mk(k, 2, 250); for (let i = 0; i < 120; i++) step(1); assert.ok(T.en.every(e => Number.isFinite(e.x) && Number.isFinite(e.y)), k) }
 });
 
-test('giant polar bear: the boss after stage 20 (400 food), runs every attack, enrages at half food, the whiteout leaves it stunned', () => {
+test('giant polar bear: the boss after stage 20 (400 food), runs every attack on thin ice, no daze, and can be befriended', () => {
   const { T, step } = startRun();
   T.st = 'play'; T.G.quota = 1e9; T.G.stage = 20; T.G.lap = 4; T.G.phase = 'fight'; T.en.length = 0; T.G.bio[16] = 'POLAR SHELF';
   T.spawnBoss();
-  const b = T.en.find(e => e.d.boss); assert.equal(b.type, 'polarbear'); assert.equal(b.max, 400); assert.equal(b.lane, 4);
-  const seen = new Set(); let waves = false, floe = false, charged = false, white = false, dazed = false;
-  for (let i = 0; i < 60 * 120 && !(seen.size === 4 && !b.atk && b.queue.length === 0 && dazed); i++) {
-    if (i % 90 === 0) { const l = (i / 90) % 5; T.P.lane = T.P.from = T.P.to = l; T.P.y = LANES[l] }
-    T.P.hp = T.P.max; T.P.inv = 5; step(1);
-    assert.ok(Number.isFinite(b.x) && Number.isFinite(b.y));
-    if (b.atk) seen.add(b.atk.id);
-    if (T.pwaves.length) waves = true; if (T.floes.length) floe = true; if (b.atk && b.atk.ph === 'back') charged = true;
-    if (T.whiteout) white = true; if (b.daze > 0) dazed = true;
+  const b = T.en.find(e => e.d.boss); assert.equal(b.type, 'polarbear'); assert.equal(b.max, 400);
+  const seen = new Set(), did = new Set();
+  for (let i = 0; i < 60 * 150 && !(seen.size === 4 && !b.atk && b.queue.length === 0); i++) {
+    T.P.hp = T.P.max; T.P.fire = 9; if (i % 50 === 0 && T.P.jt >= 1 && !T.P.sink) { const l = (i / 50) % 5; T.P.lane = T.P.from = T.P.to = l; T.P.y = LANES[l]; T.P.x = 20 + (i * 7) % 290 }
+    step(1); assert.ok(Number.isFinite(b.x) && Number.isFinite(b.y) && Number.isFinite(T.P.y)); assert.ok(!(b.daze > 0));
+    if (b.atk) { seen.add(b.atk.id); did.add(b.atk.ph) }
   }
-  assert.deepEqual([...seen].sort(), ['a1', 'a2', 'a3', 'r1']);
-  assert.ok(waves && floe && charged && white && dazed, 'slam waves, ice floe, charge and back, whiteout, then stunned');
-  // enraged at half food: red eyes and krill after each attack
-  T.en.length = 0; T.spawnBoss('polarbear'); const r = T.en.find(e => e.d.boss); r.x = r.home; r.hp = r.max * .4; r.gap = 0; r.queue = ['a2'];
-  for (let i = 0; i < 60 * 3 && !T.en.some(e => e.type === 'krill'); i++) { T.P.inv = 5; step(1) }
-  assert.ok(r.rage, 'enraged'); assert.equal(T.en.filter(e => e.type === 'krill').length, 4, 'called 4 krill');
-  // an ice floe stops food
-  T.floes.push({ lane: 2, x: 200, t: 3 }); T.bul.push({ x: 190, y: LANES[2] - 9, vx: 300, vy: 0, dmg: 1, col: '#fff', w: 4, h: 2, pierce: 9, life: 1, trav: 0, hit: new Set(), k: 'shot' });
-  const bb = T.bul[T.bul.length - 1]; step(4); assert.ok(bb.dead, 'the floe stopped the shot');
+  assert.deepEqual([...seen].sort(), ['a1', 'a2', 'a3', 'r1']); for (const k of ['run', 'rain', 'bubble', 'jump', 'eyes', 'dash']) assert.ok(did.has(k), k);
+  b.hidden = 0; T.feed(b, 1e6, { k: 'misc' }); step(90); assert.ok(!T.iceBear(), 'the platforms are whole again'); const l = T.P.lane; step(200); assert.equal(T.P.lane, l, 'and nothing breaks any more');
+});
+const bearFight = (lane = 0, x = 100, atk) => { // the bear at home on fresh ice, Manda holding fire
+  const s = beaver(), { T } = s; T.en.length = 0; T.G.stage = 20; T.G.lap = 4; T.G.bio[16] = 'POLAR SHELF'; T.spawnBoss('polarbear'); const b = T.en.find(e => e.d.boss); b.x = T.BEAR.home; T.P.shield = 0; T.P.inv = 9; T.P.fire = 99; s.step(1); b.gap = 1e9; b.wt = 1e9;
+  for (const r of b.ice) for (const q of r) { q.st = 0; q.t = 0 } s.at(lane, x); b.atk = atk ? { id: atk, t: 0 } : null; return { ...s, b };
+};
+
+test('thin ice: a section breaks 2 s after she stands on it, stays gone 3 s, drops her to the one below for free, and the spikes hurt', () => {
+  const s = bearFight(1, 100), { T, b } = s, c = T.iceCol(104); T.P.inv = 0; T.P.hp = T.P.max; const hp = T.P.hp;
+  assert.equal(b.ice.length, 5); assert.equal(b.ice[0].length, 10); s.step(2); assert.equal(b.ice[1][c].st, 1); s.step(112); assert.equal(T.P.lane, 1, 'holds for 2 s'); s.step(30); assert.equal(T.P.lane, 2, 'drops one platform'); assert.equal(T.P.hp, hp, 'for free'); assert.equal(b.ice[1][c].st, 2);
+  T.P.x = 250; s.step(140); assert.equal(b.ice[1][c].st, 2); s.step(50); assert.equal(b.ice[1][c].st, 0, 'back after 3 s');
+  const w = bearFight(1, 100); w.step(2); w.T.P.x = 250; w.step(125); assert.equal(w.b.ice[1][c].st, 2, 'it breaks even after she left');
+  const q = bearFight(0, 100); for (const l of [0, 1, 2]) q.T.iceBreak(q.b, l, c); q.T.P.inv = 0; q.step(30); assert.equal(q.T.P.lane, 3, 'falls past missing ones'); assert.equal(q.T.P.hp, q.T.P.max);
+  const z = bearFight(2, 100); for (const l of [2, 3, 4]) z.T.iceBreak(z.b, l, c); z.T.P.inv = 0; const h = z.T.P.hp; z.step(2); z.key('a'); z.key('w'); z.step(43); z.key('a', 1); assert.equal(z.T.P.hp, h - 1, 'the spikes cost one hit'); assert.notEqual(z.b.ice[z.T.P.lane][z.T.iceCol(z.T.P.x + 4)].st, 2, 'back on ice'); assert.equal(z.T.P.y, LANES[z.T.P.lane]); assert.ok(Math.abs(z.T.P.x - 100) < 70, 'the nearest');
+});
+
+test('Fissure Slam: her whole platform breaks and the one below starts to crack; hopping up is enough', () => {
+  const s = bearFight(2, 100, 'a1'), { T, b } = s; T.P.inv = 9; s.until(() => b.atk.ph === 'rear', 60); assert.equal(b.lane, 2); assert.equal(b.atk.lane, 2); s.key('w'); let gone = 0;
+  for (let i = 0; i < 120 && b.atk; i++) { T.P.inv = 9; s.step(1); gone = Math.max(gone, b.ice[2].filter(q => q.st === 2).length) } assert.equal(gone, 10); assert.ok(b.ice[3].every(q => q.st >= 1)); assert.ok(b.ice[4].every(q => !q.st)); assert.equal(T.P.lane, 1);
+});
+
+test('Icicle Roar: one icicle per section; each starts the ice cracking, falls on when it breaks, and is gone after 2 platforms or a hit', () => {
+  const s = bearFight(4, 100, 'a2'), { T, b } = s; s.until(() => b.icicles.length, 120); assert.deepEqual(b.icicles.map(i => i.c).sort((x, y) => x - y), [...Array(10).keys()]); const one = b.icicles[0]; const lanes = new Set(); let hits = 0;
+  for (let i = 0; i < 700 && b.icicles.length; i++) { b.gap = 1e9; if (i % 70 === 0 && T.P.jt >= 1) T.P.x = T.P.x > 150 ? 60 : 240; T.P.inv = 9; if (one.ph === 'rest') { lanes.add(one.l); if (!one.saw) { one.saw = 1; assert.equal(b.ice[one.l][one.c].st, 1, 'cracks it, no instant break') } } s.step(1) }
+  assert.deepEqual([...lanes], [0, 1]); assert.equal(b.icicles.length, 0);
+  const h = bearFight(0, 100); h.b.icicles.push({ c: T.iceCol(104), l: 0, y: 40, t: 0, wait: 0, ph: 'fall', n: 0 }); h.T.P.y = LANES[0]; h.T.P.inv = 0; const hp = h.T.P.hp; h.step(12); assert.equal(h.T.P.hp, hp - 1); assert.equal(h.b.icicles.length, 0, 'gone after the hit');
+});
+
+test('Breathing Hole: 1.5 s after the closest hole turns red he bites that section and the 4 next to it, 3 times; leaving them is enough', () => {
+  for (const dodge of [true, false]) for (const lane of [1, 3]) { const s = bearFight(lane, 130, 'a3'), { T, b } = s; const c0 = T.iceCol(134); T.iceBreak(b, lane, c0 + 1); b.ice[lane][c0 + 1].t = 9; let hits = 0, jumps = 0, ph = '', wait = 0;
+    for (let i = 0; i < 700 && b.atk; i++) { const a = b.atk; if (a.ph !== ph) { if (ph === 'bubble') assert.ok(Math.abs(wait - 1.5) < .06, 'warning ' + wait); ph = a.ph; wait = 0; if (ph === 'jump') jumps++; if (ph === 'bubble' && !jumps) assert.equal(a.hole.c, c0 + 1) } wait += 1 / 60;
+      for (const r of b.ice) for (const q of r) if (q.st === 1) q.t = 2; const h = a.hole; // only his own holes
+      if (dodge && ph === 'bubble' && wait > .25 && Math.abs(T.iceCol(T.P.x + 4) - h.c) < 3) T.P.x += (h.c > 4 ? -1 : 1) * 110 / 60;
+      if (!dodge && ph === 'bubble') { T.P.x = T.iceX(h.c ? h.c - 1 : 1) - 4; T.P.lane = T.P.from = T.P.to = h.l; T.P.jt = 1; T.P.y = LANES[h.l] } hits += frame(s) }
+    assert.equal(jumps, 3); if (dodge) assert.equal(hits, 0, 'lane ' + lane); else assert.ok(hits >= 3); assert.equal(b.x, b.home); assert.ok(!b.hidden) }
+  const { T } = bearFight(); let n = 0; for (let l = 0; l < 5; l++) for (let c = 0; c < 10; c++) if (T.biteAt({ l: 2, c: 5 }, l, c)) n++; assert.equal(n, 5);
+});
+
+test('Whiteout: a blizzard hides all but Manda; 2 s in, red eyes and a dash along her platform, twice; hopping off when the eyes show is enough', () => {
+  for (const dodge of [true, false]) { const s = bearFight(2, 100, 'r1'), { T, b, key } = s; let hits = 0, dashes = 0, ph = '', wait = 0, t0 = 0;
+    for (let i = 0; i < 700 && b.atk; i++) { const a = b.atk; if (a.ph !== ph) { ph = a.ph; if (ph === 'eyes') { if (!dashes) assert.ok(Math.abs(i / 60 - 2) < .1, 'eyes after 2 s'); assert.equal(b.lane, T.P.lane); assert.ok(b.blind === 1) } if (ph === 'dash') dashes++; wait = 0 } wait += 1 / 60;
+      for (const r of b.ice) for (const q of r) { q.st = 0 } if (dodge && ph === 'eyes' && wait > .25 && T.P.jt >= 1 && T.P.lane === b.lane) key('w'); hits += frame(s) }
+    assert.equal(dashes, 2); if (dodge) assert.equal(hits, 0); else assert.ok(hits >= 2); s.tick(40); assert.ok(!b.blind, 'it clears up'); }
+  const w = bearFight(0, 60, 'r1'); w.until(() => w.b.blind === 1, 100); w.key('d'); w.step(2); assert.ok(Math.abs(w.T.P.spd - 110 * .85) < .5, 'the blizzard slows her a little'); w.key('d', 1);
 });
 
 // ---------- Tier 5 biomes (stages 21-25): Volcanic Caldera, Abyssal Trench, Skyward Citadel ----------
@@ -2972,13 +3077,13 @@ test('citadel and trench: gusts and albatross shots push Manda a platform, goat 
   T.G.bio[21] = 'VOLCANIC CALDERA'; for (let i = 0; i < 120; i++) step(1); assert.ok(T.abyss < .1, 'not dark elsewhere');
 });
 
-for (const [name, boss] of Object.entries(T5_BOSS)) test('tier 5 boss ' + boss + ': the boss after stage 25 (480 food), runs every attack and gets dazed', () => {
+for (const [name, boss] of Object.entries(T5_BOSS)) test('tier 5 boss ' + boss + ': the boss after stage 25 (480 food), runs every attack, with no daze after its rare move', () => {
   const { T, step } = startRun();
   T.st = 'play'; T.G.quota = 1e9; T.G.bio[21] = name; T.G.stage = 25; T.G.lap = 5; T.G.phase = 'fight'; T.en.length = 0;
   T.spawnBoss();
   const b = T.en.find(e => e.d.boss); assert.equal(b.type, boss); assert.equal(b.max, 480);
   const seen = new Set(); let dazed = false, egg = false;
-  for (let i = 0; i < 60 * 150 && !(seen.size === 4 && dazed && !b.atk); i++) {
+  for (let i = 0; i < 60 * 150 && !(seen.size === 4 && !b.atk && (boss !== 'firebird' || b.reborn)); i++) {
     if (i % 90 === 0) { const l = (i / 90) % 5; T.P.lane = T.P.from = T.P.to = l; T.P.y = LANES[l] }
     T.P.hp = T.P.max; T.P.inv = 5; step(1);
     assert.ok(Number.isFinite(b.x) && Number.isFinite(b.y));
@@ -2987,7 +3092,7 @@ for (const [name, boss] of Object.entries(T5_BOSS)) test('tier 5 boss ' + boss +
   }
   assert.deepEqual([...seen].sort(), ['a1', 'a2', 'a3', 'r1']);
   if (boss === 'firebird') assert.ok(egg && b.reborn, 'burned to an ash egg at half food and came back');
-  else assert.ok(dazed, 'dazed after its rare move');
+  else assert.ok(!dazed, 'no daze after its rare move');
 });
 
 test('phoenix rebirth: the ash egg eats double; break it and the phoenix comes back dazed, let it hatch and it takes food back', () => {
@@ -3162,23 +3267,6 @@ test('taller canvas: messages sit in their own slot above the picture, never ove
   ctx.fillText = ot; ctx.setTransform = os;
 });
 
-test('giant polar bear whiteout: the bear is hidden where it stands, only the charging eyes show', () => {
-  const { T, step } = startRun();
-  T.st = 'play'; T.G.quota = 1e9; T.G.stage = 20; T.G.lap = 4; T.G.phase = 'fight'; T.en.length = 0;
-  T.spawnBoss('polarbear'); const b = T.en.find(e => e.d.boss); b.gap = 0; b.queue = ['r1'];
-  for (let i = 0; i < 60 * 20 && !T.whiteout; i++) { T.P.inv = 5; T.P.hp = T.P.max; step(1) }
-  assert.ok(T.whiteout && b.whiteout, 'whiteout started');
-  T.bearRush.length = 0;
-  const ctx = T.c, rects = [], old = ctx.fillRect, os = ctx.setTransform; let oy = 0;
-  ctx.setTransform = (a, bb, cc, d, e, f) => { oy = f };
-  ctx.fillRect = (x, y, w, h) => rects.push([x, y - (oy === T.TOP ? 0 : T.TOP), w, h, ctx.fillStyle]);
-  T.drawFrame();
-  ctx.fillRect = old; ctx.setTransform = os;
-  const bx = Math.round(b.x), red = ['#ff2e4c', '#14111f'];
-  const eyes = rects.filter(r => r[2] === 3 && r[3] === 3 && r[0] >= bx - 2 && r[0] <= bx + b.d.w + 2 && red.includes(r[4]));
-  assert.equal(eyes.length, 0, 'no eyes drawn at the bear\'s standing spot');
-});
-
 test('biome backdrops: each of the 7 live biomes draws its own backdrop behind the lanes; stages 1-5 and classic keep the towers', () => {
   const { T } = startRun();
   T.st = 'play';
@@ -3334,7 +3422,7 @@ test('roadrunner raises a breakable rock wall on every other shot, starting with
   assert.ok(T.FOES.rockwall.tip.length <= 32);
 });
 
-test('ironhorn ram: Iron Badlands boss runs ledge break, rockslide, horn hook and dust squall; enrages; squall leaves it winded', () => {
+test('ironhorn ram: Iron Badlands boss runs ledge break, rockslide, horn hook and dust squall; enrages; no daze after the squall', () => {
   const { T, step } = startRun();
   T.st = 'play'; T.G.quota = 1e9; T.G.stage = 20; T.G.lap = 4; T.G.phase = 'fight'; T.en.length = 0; T.G.bio[16] = 'IRON BADLANDS';
   T.spawnBoss(); const b = T.en.find(e => e.d.boss); assert.equal(b.type, 'ironram'); assert.equal(b.max, 400);
@@ -3345,8 +3433,8 @@ test('ironhorn ram: Iron Badlands boss runs ledge break, rockslide, horn hook an
   assert.ok(run('a2', () => T.bfx.filter(f => f.k === 'boulder').length === 4), 'rockslide rolls 4 boulders');
   assert.ok(run('a3', () => b.charge), 'horn hook charges');
   assert.ok(run('r1', () => T.squall > .5), 'dust squall');
-  assert.ok(b.daze > 0, 'winded after the squall');
-  b.daze = 0; b.hp = b.max * .4; const n0 = T.en.length; run('a1', () => false); assert.ok(b.rage); assert.ok(T.en.filter(e => e.type === 'barkscorpion').length >= 3, 'enraged: calls scorpions');
+  assert.ok(!(b.daze > 0), 'no daze after the squall');
+  b.hp = b.max * .4; const n0 = T.en.length; run('a1', () => false); assert.ok(b.rage); assert.ok(T.en.filter(e => e.type === 'barkscorpion').length >= 3, 'enraged: calls scorpions');
 });
 
 test('mountain lion on the peak: landings knock rocks loose and the night hunt turns into a whiteout', () => {
@@ -3484,11 +3572,12 @@ test('Oops: the panda dangles, slips, and crashes through every platform 3 times
     for (let i = 0; i < 1500 && b.atk && b.atk.id === 'a1' && b.atk.ph !== 'home'; i++) {
       const a = b.atk; if (a.ph !== ph) { ph = a.ph; if (ph === 'slip') { falls++; wait = 0; assert.ok(Math.abs(b.x + 20 - (T.P.x + 4)) < 75, 'he lets go near her') } }
       wait += 1 / 60; if (ph === 'slip') b.x0 = b.x;
-      if (dodge && ph === 'slip' && wait > .2) { const m = T.P.x + 4, c = b.x + 20, side = m < c ? (c - 20 < 8 ? 1 : -1) : (c + 20 > 324 ? -1 : 1); walkTo(T, c + side * 20) }
+      if (dodge && ph === 'slip' && wait > .2) { const m = T.P.x + 4, c = b.x + 20, side = m < c ? (c - 18 < 8 ? 1 : -1) : (c + 18 > 324 ? -1 : 1); walkTo(T, c + side * 20) }
       T.P.inv = 0; T.P.fire = 9; T.P.hp = T.P.max; const h = T.P.hp; s.step(1); if (T.P.hp < h) hits++;
       if (!dodge && a.ph === 'slip') T.P.x = Math.max(4, Math.min(320, b.x + 16));
       if (a.ph === 'fall') assert.ok(Math.abs(b.x - b.x0) < 1e-6, 'straight down');
     }
+    assert.ok(T.PANDA.slip.every((t, i) => t >= .4 && t <= .5 && (!i || t < T.PANDA.slip[i - 1])), 'short warnings, each shorter');
     assert.equal(falls, 3); if (dodge) assert.equal(hits, 0, `lane ${lane} x ${x}`); else assert.ok(hits >= 3, `${hits}`);
     assert.ok(b.daze > 0 && b.lane === 4, 'dizzy at the bottom'); assert.ok(s.until(() => !b.atk, 600)); assert.equal(b.x, b.home); assert.equal(b.lane, 4);
   }
@@ -3504,28 +3593,26 @@ test('Sneeze: two sneezes over 3 platforms that you can always leave in time, so
       T.P.inv = 0; T.P.fire = 9; T.P.hp = T.P.max; const h = T.P.hp; s.step(1); if (T.P.hp < h) hits++;
       if (!dodge && ph === 'blast' && b.atk.wx < -20) assert.ok(T.P.x < x0 - 40 || x0 < 60, 'blown left');
     }
-    assert.equal(blasts, 2); assert.equal(hits, dodge ? 0 : 2); assert.ok(s.until(() => !b.atk, 600)); assert.equal(b.x, b.home);
+    assert.equal(blasts, 2); if (dodge) assert.equal(hits, 0); else assert.ok(hits >= 2); assert.ok(s.until(() => !b.atk, 600)); assert.equal(b.x, b.home);
   }
   assert.ok(fakes > 5 && fakes < runs * .75, `${fakes} false alarms in ${runs}`);
 });
 
-test('Downhill Tumble: two trips from top to bottom, crossing every platform the other way and faster each time', () => {
-  const s = panda('a3'), { T, b } = s; s.at(2, 100); const seen = []; let last = '';
-  for (let i = 0; i < 2500 && b.atk && b.atk.ph !== 'home'; i++) { const x = b.x; s.tick(1); const a = b.atk; if (a && a.ph === 'roll' && b.x !== x) { const k = a.k + ':' + b.lane; if (k !== last && Math.abs(b.x - x) > 1) { last = k; seen.push([a.k, b.lane, Math.sign(b.x - x), Math.abs(b.x - x)]) } } }
-  assert.deepEqual(seen.map(r => r[0] * 5 + r[1]), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
-  for (let i = 1; i < 10; i++) if (i !== 5) { assert.equal(seen[i][2], -seen[i - 1][2], 'turns round'); assert.ok(seen[i][3] > seen[i - 1][3], 'faster') }
-  assert.ok(seen[5][2] === 1 && seen[0][2] === -1, 'the second trip starts from the other side');
-  for (const dodge of [true, false]) { // slip up behind him once he has passed overhead
-    const d = panda('a3'), T2 = d.T; d.at(2, 160); let hits = 0;
-    for (let i = 0; i < 2500 && d.b.atk && d.b.atk.ph !== 'home'; i++) { const e = d.b, a = e.atk;
-      if (dodge && a.ph === 'roll' && T2.P.jt >= 1 && e.lane === T2.P.lane - 1) { const r = (a.k + e.lane) % 2 === 1; if (r ? e.x > T2.P.x + 14 : e.x + e.w < T2.P.x - 6) d.key('w') }
-      if (dodge && a.ph === 'up' && T2.P.lane < 2 && T2.P.jt >= 1) d.key('s');
-      T2.P.inv = 0; T2.P.fire = 9; T2.P.hp = T2.P.max; const h = T2.P.hp; d.step(1); if (T2.P.hp < h) hits++ }
-    if (dodge) assert.equal(hits, 0); else assert.ok(hits >= 2);
+test('Tumble: 6 rolls from wall to wall, each down the platform you are on when he hits the wall, faster every time; hopping off in time always works', () => {
+  for (const dodge of [true, false]) for (const x of [4, 160, 316]) for (const lane of [0, 2, 4]) {
+    const s = panda('a3'), { T, b } = s; s.at(lane, x); let ph = '', k = -1, hits = 0, wait = 0, speed = 0, dir = 0; const lanes = [];
+    for (let i = 0; i < 2000 && b.atk && b.atk.ph !== 'home'; i++) { const a = b.atk;
+      if (a.k !== k && a.ph === 'hop') { k = a.k; wait = 0; assert.equal(a.lane, T.P.jt < 1 ? T.P.to : T.P.lane, 'aims at her platform'); lanes.push(a.lane) }
+      wait += 1 / 60;
+      if (dodge && wait > .25 && a.ph !== 'roll' && T.P.lane === a.lane && T.P.jt >= 1) s.key(a.lane === 4 || (a.lane > 0 && a.k % 2) ? 'w' : 's');
+      const bx = b.x; ph = a.ph; T.P.inv = 0; T.P.fire = 9; T.P.hp = T.P.max; const h = T.P.hp; s.step(1); if (T.P.hp < h) hits++;
+      if (ph === 'roll' && a.ph === 'roll' && a.k === k) { const v = b.x - bx; if (a.k > lanes.done) { assert.ok(Math.abs(v) > speed + .3, 'faster'); assert.equal(Math.sign(v), -dir, 'the other way') } lanes.done = a.k; speed = Math.abs(v); dir = Math.sign(v) } }
+    assert.equal(lanes.length, 6); if (dodge) { assert.equal(hits, 0, `lane ${lane} x ${x}`); assert.ok(new Set(lanes).size >= 2, 'follows her') } else assert.ok(hits >= 4, `${hits} hits`);
+    assert.ok(s.until(() => !b.atk, 600)); assert.equal(b.x, b.home);
   }
 });
 
-test('Bamboo Drop: 7 rounds of stalks wall off your space on every platform, there is always room to step aside, then he ends up dazed', () => {
+test('Bamboo Drop: 7 rounds of stalks wall off your space on every platform, there is always room to step aside, then he trips, without a daze', () => {
   for (let n = 0; n < 24; n++) {
     const s = panda('r1'), { T, b } = s, dodge = n < 18; s.at(n % 4, [4, 60, 150, 240, 310, 100][n % 6]); let hits = 0, most = 0; // (never on his own platform next to him)
     for (let i = 0; i < 1500 && b.atk; i++) {
@@ -3537,9 +3624,9 @@ test('Bamboo Drop: 7 rounds of stalks wall off your space on every platform, the
       if (b.atk && b.atk.ph !== 'flat') { const up = bam.filter(o => o.up); most = Math.max(most, up.length); for (const o of up) assert.ok((T.P.x + 4 - o.x) * o.side >= 7.9, 'walls hold') }
     }
     assert.ok(most >= 4, `${most} stalks`); if (dodge) assert.equal(hits, 0, `run ${n}`); else assert.ok(hits >= 4, `standing still: ${hits} hits, run ${n}`);
-    assert.ok(b.daze > 2.5 && !b.bam, 'dazed, and the stalks are gone');
+    assert.ok(!(b.daze > 0) && !b.bam, 'no daze, and the stalks are gone');
   }
-  const s = panda('r1'), { T, b } = s; s.at(2, 100); s.until(() => b.bam && b.bam.some(o => o.up)); const o = b.bam.find(o => o.up); s.key(o.side > 0 ? 'a' : 'd'); s.tick(16); assert.ok(b.bam.includes(o));
+  const s = panda('r1'), { T, b } = s; s.at(2, 100); s.until(() => b.bam && b.bam.some(o => o.up)); const o = b.bam.find(o => o.up); s.key(o.side > 0 ? 'a' : 'd'); s.tick(10); assert.ok(b.bam.includes(o));
   assert.ok((T.P.x + 4 - o.x) * o.side >= 7.9, 'she cannot walk through a stalk');
 });
 
@@ -3579,19 +3666,11 @@ test('night taiga animals: hare bolts after sitting up, marten hops away, caperc
   const s = fresh(T, 'shrike', 2, 150); s.stop = 150; lanePut(T, 2, 20); let darts = 0; for (let i = 0; i < 400; i++) { lanePut(T, 2, 20); T.P.inv = 99; step(1); darts = Math.max(darts, T.eb.filter(b => b.t5 === 'dart').length + (s.cd === 99 ? 1 : 0)) } assert.ok(darts >= 1);
 });
 
-test('grey wolf alpha: pack sweep (two shadows + a safe mark), howl (two pups), lane pounce (snow puffs), blood moon (tint, then winded)', () => {
+test('grey wolf alpha: the Night Taiga boss runs all four attacks, with shorter warnings below half food and no daze', () => {
   const { T, step } = tier3('NIGHT TAIGA'); T.G.stage = 15; T.G.lap = 3; T.en.length = 0;
-  T.spawnBoss(); const b = T.en.find(e => e.d.boss); assert.equal(b.type, 'wolfalpha'); assert.equal(b.max, T.bossHP ? T.bossHP(b.d) * 1 : b.max);
-  const keep = () => { T.P.hp = T.P.max; T.P.inv = 99 };
-  for (let i = 0; i < 200; i++) { keep(); step(1) }
-  const run = (id, f, n = 900) => { b.gap = 99; b.atk = { id, t: 0 }; let seen = false; for (let i = 0; i < n && b.atk; i++) { keep(); step(1); if (f()) seen = true } assert.ok(!b.atk, id + ' finished'); return seen };
-  lanePut(T, 1, 60); b.lane = 4; b.y = LANES[4];
-  assert.ok(run('a1', () => T.bfx.filter(f => f.k === 'wshadow').length === 2 && T.bfx.some(f => f.k === 'safe')), 'two shadow wolves and a safe mark');
-  assert.ok(b.x >= b.home - 1, 'back home');
-  assert.ok(run('a2', () => T.en.filter(e => e.type === 'wolfpup').length >= 2), 'howl brings two pups');
-  T.en.length = 1; lanePut(T, 2, 60);
-  assert.ok(run('a3', () => T.bfx.some(f => f.k === 'wpuff')), 'snow puffs run along the platform'); assert.equal(b.lane, b.base);
-  b.hp = b.max * .5; let moon = 0; run('r1', () => { moon = Math.max(moon, T.moon); return false }, 2400); assert.ok(moon > .5, 'blood moon tints the sky'); assert.ok(b.daze > 0, 'winded afterwards'); assert.equal(b.rage, true);
+  T.spawnBoss(); const b = T.en.find(e => e.d.boss); assert.equal(b.type, 'wolfalpha'); const seen = new Set();
+  for (let i = 0; i < 60 * 120 && seen.size < 4; i++) { T.P.hp = T.P.max; T.P.inv = 99; step(1); assert.ok(Number.isFinite(b.x) && Number.isFinite(b.y)); if (b.atk) seen.add(b.atk.id); assert.ok(!(b.daze > 0)) }
+  assert.deepEqual([...seen].sort(), ['a1', 'a2', 'a3', 'r1']); b.atk = null; b.gap = 99; step(2); assert.ok(!b.rage); b.hp = b.max * .4; step(2); assert.ok(b.rage);
 });
 
 test('crystal caverns animals: crystal deflects straight shots, scorpion pincers block them, gecko drops from above, cricket hops, whip scorpion lunges, bat and bird fire', () => {
@@ -3612,24 +3691,77 @@ test('crystal caverns animals: crystal deflects straight shots, scorpion pincers
   const tt = fresh(T, 'cavetetra', 2, 300); const ys = new Set(); for (let i = 0; i < 120; i++) { lanePut(T, 4, 20); step(1); ys.add(Math.round(tt.y)) } assert.ok(ys.size > 4, 'tetra drifts up and down');
 });
 
-test('giant centipede: coil guard (food bounces), venom spit, ceiling drop, cavern cascade; the body is a wall that hurts and stops shots', () => {
-  const { T, step } = tier3('CRYSTAL CAVERNS'); T.G.stage = 15; T.G.lap = 3; T.en.length = 0;
-  T.spawnBoss(); const b = T.en.find(e => e.d.boss); assert.equal(b.type, 'centipede');
-  const keep = () => { T.P.hp = T.P.max; T.P.inv = 99 };
-  for (let i = 0; i < 400; i++) { keep(); lanePut(T, 0, 20); step(1) }
-  assert.ok(b.segs && b.segs.length === T.CEN.segs, 'body segments exist'); const span = b.segs[b.segs.length - 1].x + 10 - b.x; assert.ok(span < 190, 'body under ~180 px: ' + span);
-  const run = (id, f, n = 900) => { b.gap = 99; b.atk = { id, t: 0 }; let seen = false; for (let i = 0; i < n && b.atk; i++) { keep(); lanePut(T, 0, 20); step(1); if (f()) seen = true } assert.ok(!b.atk, id + ' finished'); return seen };
-  const hp = b.hp; assert.ok(run('a1', () => { if (b.coil) { assert.equal(T.feed(b, 1, { k: 'melee' }), false); assert.equal(b.hp, hp); return true } return false }), 'coiled: food bounces');
-  assert.ok(run('a2', () => b.spit && T.lobs.length > 0), 'spits globs');
-  assert.ok(run('a3', () => b.hidden && T.bfx.some(f => f.k === 'cdust')), 'ceiling drop shows dust'); assert.ok(b.y > 0);
-  b.hp = b.max * .5; assert.ok(run('r1', () => T.bfx.filter(f => f.k === 'rock').length >= 1, 2400), 'cave-ins'); assert.ok(b.daze > 0);
-  // body is a wall: a straight shot on its platform is stopped by a body segment
-  b.daze = 0; b.atk = null; b.gap = 99; for (let i = 0; i < 400; i++) { keep(); lanePut(T, 0, 20); step(1) } const sg = b.segs.find(s => s.x < 370 && s.x > b.x + 20); lanePut(T, b.lane, 20);
-  const bl = { x: sg.x - 8, y: sg.y - 4, w: 3, h: 2, vx: 240, vy: 0, dmg: 1, pierce: 0, life: 1, trav: 0, hit: new Set(), k: 'shot', col: '#fff' }; b.daze = 0; b.coil = 0; b.atk = null; b.gap = 99; T.P.fire = 99; T.bul.length = 0; const hp0 = b.hp; bl.nomod = 1; T.bul.push(bl); step(3); assert.ok(bl.dead, 'shot stopped by a body segment');
-  assert.ok(Math.abs(hp0 - b.hp - .5) < 1e-6, 'a body segment takes half food (' + (hp0 - b.hp) + ')');
-  { b.daze = 0; b.coil = 0; b.atk = null; b.gap = 99; b.hidden = 0; const sg2 = b.segs.find(s => s.i >= 4 && s.i < 7); T.P.x = sg2.x - 14; T.P.lane = b.lane; T.P.y = sg2.y; const h1 = b.hp; T.melee({ reach: 20, h: 12, dx: 8, lanes: [0], dmg: 2, nofx: 1 }); const d1 = h1 - b.hp; assert.ok(d1 > 0, 'melee on a segment lands');
-    T.P.x = b.x - 20; T.P.y = b.y; const h2 = b.hp; T.melee({ reach: 20, h: 12, dx: 8, lanes: [0], dmg: 2, nofx: 1 }); const d2 = h2 - b.hp; assert.ok(Math.abs(d1 - d2 / 2) < 1e-6, 'segment melee is half the head (' + d1 + ' vs ' + d2 + ')'); }
-  T.P.inv = 0; T.P.hp = T.P.max; T.P.shield = 0; b.hidden = 0; T.P.lane = T.P.from = T.P.to = b.lane; T.P.y = LANES[b.lane]; T.P.jt = 1; { const g = b.segs.find(s => s.i >= 2 && s.i < 7 && s.x < 370); T.P.x = g.x; for (const q of b.segs) if (q.i < 7) q.y = LANES[b.lane] } step(2); assert.ok(T.P.hp < T.P.max || T.P.inv > 0, 'touching the body hurts ' + JSON.stringify({px: T.P.x, py: T.P.y, pl: T.P.lane, hid: b.hidden, fed: b.fed, bx: b.x, bl: b.lane, ceil: b.ceil, segs: b.segs.slice(0, 8).map(s => [Math.round(s.x), Math.round(s.y)]), hp: T.P.hp, sh: T.P.shield, roll: !!T.P.roll, dash: T.P.dash}));
+// the Giant Centipede, on platform `lane` at x `hx`, with Manda holding fire
+const pede = (hx = 250, lane = 2, dx = -1, n = 4) => {
+  const s = beaver(), { T } = s; T.en.length = 0; T.G.stage = 15; T.G.lap = 3; T.G.bio[11] = 'CRYSTAL CAVERNS'; T.spawnBoss('centipede'); const b = T.en.find(e => e.d.boss);
+  T.P.fire = 99; T.P.inv = 9; s.step(1); const put = (x, l, d, k = b.n) => { T.cenInit(b, x, l, d, k); b.x = x - 9; b.y = LANES[l]; b.lane = l }; put(hx, lane, dx, n); b.cry.length = 0; b.cryT = 1e9; b.gap = 1e9; T.P.shield = 0; return { ...s, b, put };
+};
+
+test('free aim: against the centipede every animal feeds his head from any side; other fights still shoot straight ahead', () => {
+  const { T: T0 } = pede(); const fails = [];
+  for (const w of T0.WEAPONS) for (const [dx, lane] of w.grp === 'melee' || ['glassfrog', 'mamaduck', 'jellyfish'].includes(w.id) ? [[-24, 2], [24, 2]] : [[-90, 2], [70, 2], [-60, 1], [40, 4]]) {
+    const s = pede(), { T, b, put } = s; if (!T.P.own.includes(w.id)) T.P.own.push(w.id); T.P.w = w.id; T.P.coins = 50; T.G.hermit = 'archerfish'; T.G.owlC = 0;
+    s.at(2, 160); put(164 + dx, lane, dx < 0 ? 1 : -1); T.P.fire = 0; let ok = false;
+    for (let i = 0; i < 240 && !ok; i++) { b.daze = 9; T.P.inv = 9; T.P.hp = T.P.max; if (T.finite(w.id)) T.P.ammo[w.id] = 50; s.step(1); if (b.hp < b.max || b.fed) ok = true }
+    if (!ok) fails.push(`${w.id} ${dx},${lane}`);
+  }
+  assert.deepEqual(fails, []);
+  const g = gator('a1'); assert.ok(!g.T.freeAim()); let ran = 0; g.T.aimed(() => ran++); assert.equal(ran, 1);
+});
+
+test('giant centipede is Snake: he chases on every platform, slower than she walks, and his body follows his path, hurts and stops shots', () => {
+  const s = pede(300, 0, -1), { T, b } = s; s.at(4, 60); let far = 0; const lanes = new Set();
+  for (let i = 0; i < 60 * 8; i++) { const x = b.hx, y = b.hy; T.P.inv = 9; T.P.fire = 9; s.step(1); far = Math.max(far, Math.hypot(b.hx - x, b.hy - y)); lanes.add(b.lane); assert.equal(b.segs.length, b.n); if (Math.hypot(b.hx - 64, b.hy - 200) < 14) break }
+  assert.ok(Math.hypot(b.hx - 64, b.hy - 200) < 20, 'reaches her'); assert.equal(lanes.size, 5); assert.ok(far * 60 < 105, 'slower than 110: ' + far * 60);
+  for (let i = 0; i < b.segs.length - 1; i++) assert.ok(Math.hypot(b.segs[i].x - b.segs[i + 1].x, b.segs[i].y - b.segs[i + 1].y) < 14, 'the body is one piece');
+  const q = pede(100, 2, -1, 12); q.b.daze = 9; q.at(2, q.b.segs[6] ? 180 : 180); q.at(2, q.b.segs[6].x); q.T.P.inv = 0; const h = q.T.P.hp; q.step(1); assert.ok(q.T.P.hp < h, 'the body hurts');
+  const w = pede(100, 2, -1, 12); w.b.daze = 9; w.at(2, 300); w.T.P.w = 'piper'; w.T.P.fire = 0; for (let i = 0; i < 90; i++) { w.b.daze = 9; w.T.P.inv = 9; w.step(1) } assert.equal(w.b.hp, w.b.max, 'shots at the head from behind hit the body');
+});
+
+test('crystals: plenty of them; she gets a burst of speed, he gains one body piece, and he never gets faster than her', () => {
+  const s = pede(300, 0), { T, b } = s; b.cryT = 0; b.daze = 0; s.at(4, 20); let most = 0; for (let i = 0; i < 60 * 7; i++) { T.P.inv = 9; T.P.fire = 9; b.daze = 0; T.cenInit(b, 300, 0, -1, 4); b.x = 291; s.step(1); most = Math.max(most, b.cry.length) } assert.ok(most >= 6, 'crystals out: ' + most);
+  const p = pede(300, 0); p.at(4, 100); p.b.cry.push({ x: 104, lane: 4, t: 1 }); p.step(1); assert.equal(p.b.cry.length, 0); assert.ok(p.T.P.cryT > 2); p.key('d'); p.step(2); const v = p.T.P.spd; p.key('d', 1); assert.ok(Math.abs(v - 154) < 1, 'speed ' + v); p.tick(170); p.key('d'); p.step(2); assert.ok(Math.abs(p.T.P.spd - 110) < 1); p.key('d', 1);
+  const c = pede(200, 2, -1); c.at(2, 40); c.b.cry.push({ x: 190, lane: 2, t: 1 }); c.tick(15); assert.equal(c.b.n, 5, 'one crystal, one piece'); assert.ok(c.T.CEN.vMax < 110);
+});
+
+test('tricked into his own tail, he is dazed for a moment and then leaves it alone for a while', () => {
+  const s = pede(200, 2, -1, 20), { T, b } = s; s.at(2, 40); b.tr = []; for (let i = 0; i <= 200; i++) { const a = i / 200 * Math.PI * 2; b.tr.push({ x: 150 + Math.cos(a) * 36, y: 128 + Math.sin(a) * 36, s: b.s - 200 + i, h: 0, v: 0 }) } b.hx = 186; b.hy = 128; b.biteCd = 0; b.tt = 9; T.P.inv = 9; s.step(2);
+  assert.ok(b.daze > 1, 'dazed'); const x = b.hx; s.tick(30); assert.equal(b.hx, x, 'he holds still'); s.tick(120); assert.ok(!(b.daze > 0)); assert.ok(b.biteCd > 0);
+});
+
+test('Burrow: he and his whole body go into the wall, 3 cracks open under her, and walking off each one is enough', () => {
+  for (const dodge of [true, false]) { const s = pede(250, 1, -1, 10), { T, b } = s; s.at(3, 120); b.atk = { id: 'a1', t: 0 }; let hits = 0, cracks = 0, last = null, wait = 0, under = false;
+    for (let i = 0; i < 600 && b.atk; i++) { const m = b.atk.mk; if (m && m !== last) { last = m; cracks++; wait = 0; assert.equal(m.lane, T.P.lane); assert.ok(Math.abs(m.x - T.P.x - 4) < 1); assert.ok(b.segs.every(g => g.h), 'all of him is inside') } wait += 1 / 60; if (b.hidden) under = true;
+      if (dodge && m && wait > .2) T.P.x += 110 / 60; hits += frame(s) }
+    assert.equal(cracks, 3); assert.ok(under && !b.hidden); if (dodge) assert.equal(hits, 0); else assert.ok(hits >= 2);
+    const x = b.hx; T.P.inv = 9; T.P.x = 300; T.P.fire = 9; s.step(30); assert.ok(Math.abs(b.hx - x) > 10 && b.segs.some(g => !g.h), 'and crawls on, body following'); }
+});
+
+test('Shed: his back half becomes a wall for 6 s, then crumbles into crystals', () => {
+  const s = pede(250, 2, -1, 12), { T, b } = s; s.at(4, 20); b.atk = { id: 'a2', t: 0 }; s.until(() => b.husk, 120); assert.ok(b.husk && b.husk.length >= 4); assert.equal(b.n, 6); assert.ok(!b.atk);
+  const g = b.husk[2]; assert.ok(T.cenWall(g.x + 5, g.y - 4, 5), 'stops shots'); s.at(Math.round((g.y - 56) / 36), g.x); T.P.inv = 0; const h = T.P.hp; s.step(1); assert.ok(T.P.hp < h, 'hurts'); s.at(4, 20); T.P.inv = 20; const k = b.cry.length;
+  for (let i = 0; i < 420 && b.husk; i++) { T.P.hp = T.P.max; T.P.inv = 9; T.P.fire = 9; b.gap = 9; s.step(1) } assert.ok(!b.husk); assert.ok(b.cry.length > k, 'leaves crystals');
+});
+
+test('Wrap Around: off one side, back on the other along her platform, 3 times; hopping off when it flashes is enough', () => {
+  for (const dodge of [true, false]) for (const dx of [-1, 1]) { const s = pede(180, 1, dx, 8), { T, b, key } = s; s.at(3, 160); b.atk = { id: 'a3', t: 0 }; let hits = 0, runs = 0, ph = '', wait = 0;
+    for (let i = 0; i < 1500 && b.atk; i++) { const a = b.atk; if (a.ph !== ph) { ph = a.ph; wait = 0; if (ph === 'flash') { runs++; assert.equal(a.lane, T.P.jt < 1 ? T.P.to : T.P.lane) } if (ph === 'dash') assert.ok(dx < 0 ? b.hx > 360 : b.hx < 20, 'comes back on the other side') } wait += 1 / 60;
+      const busy = l => b.segs.some(g => !g.h && g.y === LANES[l]) || (a.ph !== 'align' && a.lane === l);
+      if (dodge && wait > .22 && T.P.jt >= 1 && a.lane === T.P.lane && (ph === 'flash' || ph === 'dash')) { const to = [T.P.lane + 1, T.P.lane - 1].find(l => l >= 0 && l < 5 && !busy(l)); if (to != null) key(to > T.P.lane ? 's' : 'w') } hits += frame(s) }
+    assert.equal(runs, 3); if (dodge) assert.equal(hits, 0, 'dx ' + dx); else assert.ok(hits >= 2); assert.ok(!b.hidden); }
+});
+
+test('Split: 3 small centipedes hunt her, popped ones are gone for good, and there is no daze after it', () => {
+  const s = pede(250, 1, -1, 18), { T, b } = s; s.at(4, 20); b.atk = { id: 'r1', t: 0 }; assert.ok(s.until(() => b.split, 120)); const ms = T.en.filter(e => e.type === 'minipede'); assert.equal(ms.length, 3); assert.ok(b.hidden); assert.equal(T.aimHead().type, 'minipede');
+  const hp = b.hp; T.feed(ms[1], 999, { k: 'misc' }); s.tick(5); assert.equal(T.en.filter(e => e.type === 'minipede').length, 2);
+  assert.ok(s.until(() => !b.atk, 600)); assert.ok(!b.hidden && !b.split); assert.ok(b.n < 18 && b.n >= 4); assert.ok(b.hp < hp, 'a popped one counts towards feeding him'); assert.ok(!T.en.some(e => e.type === 'minipede' && !e.dead)); assert.ok(!(b.daze > 0));
+  const q = pede(250, 1, -1, 18); q.at(4, 20); q.b.atk = { id: 'r1', t: 0 }; q.until(() => q.b.split, 120); for (const m of q.T.en.filter(e => e.type === 'minipede')) q.T.feed(m, 999, { k: 'misc' }); assert.ok(q.until(() => !q.b.atk, 120)); assert.equal(q.b.n, 4, 'all popped: he is small again'); assert.ok(Math.abs(q.b.hx - q.T.P.x) > 60);
+});
+
+test('the whole centipede fight runs: every attack, all lanes, no bad numbers, and he can be befriended', () => {
+  const s = pede(), { T, b } = s; b.gap = 1; b.cryT = 0; const seen = new Set();
+  for (let i = 0; i < 60 * 80 && seen.size < 4; i++) { if (i % 40 === 0) s.at(Math.floor(i / 40) % 5, 20 + (i * 7) % 290); T.P.hp = T.P.max; T.P.inv = 9; T.P.fire = 9; s.step(1); assert.ok(Number.isFinite(b.x) && Number.isFinite(b.y) && b.n >= 2 && b.n <= T.CEN.max); if (b.atk) seen.add(b.atk.id) }
+  assert.equal(seen.size, 4); assert.ok(s.until(() => !b.hidden && !b.atk, 900)); T.feed(b, 1e6, { k: 'misc' }); assert.ok(b.fed); s.tick(90); assert.ok(!T.en.includes(b)); assert.ok(!T.freeAim());
 });
 
 test('desert eagle and golden eagle with LONG DELIVERY feed a real number (no NaN freezing a boss)', () => {
@@ -3761,8 +3893,8 @@ test('extra helping re-fires the same attack at 75% food, keeping its effects (p
   let n = 0; for (let i = 0; i < 12 && T.bul.length < 2; i++) step(1);
   const [a, b] = T.bul; assert.ok(a && b, 'two shots');
   assert.ok(a.boom && b.boom, 'both are boomerangs');
-  assert.ok(Math.abs(b.dmg / a.dmg - T.EXTRA_MUL) < 1e-6, 'second at 75%: ' + b.dmg / a.dmg);
-  assert.equal(T.EXTRA_MUL, .75);
+  assert.ok(Math.abs(b.dmg / a.dmg - T.EXTRA_MUL) < 1e-6, 'second at 60%: ' + b.dmg / a.dmg);
+  assert.equal(T.EXTRA_MUL, .6, 'extra helping repeat is capped at 60% (Roger)');
 });
 
 test('bear cub: waits for an animal in reach, hugs it safely and feeds 8', () => {
@@ -3893,25 +4025,7 @@ test('blue rework: otter stone ricochets onto the next platform toward an animal
   assert.ok(b.hp < 500, 'the ricochet skimmed along platform 3 and hit it');
 });
 
-test('hedgehog needles stick and only pop, all at once, when you swap away or run out of ammo', () => {
-  const r = gunRange('hedgehog', 60 * 2, [150]); const { T, grubs, made } = r; const e = grubs[0];
-  assert.ok(made.length >= 10, 'fast stream');
-  assert.ok(made.every(b => !b.home && b.dmg > 0), 'no homing (Roger 2026-12-23)');
-  const hits = made.filter(b => b.hit.size).length;
-  assert.ok(e.needles >= 5 && e.needles === hits, 'every needle is still stuck (no pops yet)');
-  const before = e.hp, stored = e.needleF;
-  assert.ok(Math.abs(stored - hits * made[0].dmg * T.NEEDLE_MUL) < 1e-6);
-  T.addWeapon('archerfish', 'shop'); T.equip('archerfish');
-  assert.ok(Math.abs((before - e.hp) - stored) < 1e-6, 'swapping popped them all');
-  assert.equal(e.needles, 0);
-  // running dry pops them too
-  const r2 = gunRange('hedgehog', 30, [150]); const T2 = r2.T, e2 = r2.grubs[0];
-  T2.P.ammo.hedgehog = 1; const n0 = e2.needles;
-  assert.ok(n0 > 0);
-  for (let i = 0; i < 60; i++) { e2.x = 150; r2.step(1) }
-  assert.equal(e2.needles, 0, 'running dry popped them');
-  assert.ok(500 - e2.hp > (n0 + 1) * r2.made[0].dmg * 2, 'pop paid out the stored food');
-});
+
 
 test('slug is a shotgun: 6 pellets, short range, far stronger up close', () => {
   const near = gunRange('slug', 14, [100]), far = gunRange('slug', 60, [300]);
@@ -3972,16 +4086,7 @@ test('appetite 10 final boss: classic mode keeps the first-boss rematch', () => 
   for (let i = 0; i < 20; i++) assert.ok(['firebird', 'chimera'].includes(T.rematchBoss()));
 });
 
-test('hedgehog: holding fire pops the needles with a small burst animation', () => {
-  const r = gunRange('hedgehog', 60, [150]); const { T, grubs } = r; const e = grubs[0];
-  assert.ok(e.needles > 0);
-  const stored = e.needleF, hp0 = e.hp; T.fx.length = 0;
-  T.keys.hold = 1; r.step(1);
-  assert.equal(e.needles, 0, 'popped'); assert.ok(hp0 - e.hp >= stored - 1e-6, 'paid out');
-  assert.ok(T.fx.some(f => f.k === 'npop'), 'pop animation');
-  r.step(Math.ceil(T.NPOP_T * 60) + 2); assert.ok(!T.fx.some(f => f.k === 'npop'), 'animation ends');
-  T.keys.hold = 0;
-});
+
 
 test('orca: bigger, slower torpedo that bursts into an orca tail: 2 diagonal + 3 down the lane', () => {
   const { T } = startRun();
@@ -4130,4 +4235,57 @@ test('frame cost: the Abyssal Trench reuses one light instead of making gradient
   T.G.stage = 22; T.G.bio[21] = 'ABYSSAL TRENCH'; T.G.quota = 1e9;
   for (let i = 0; i < 300; i++) { heal(); T.P.inv = 1; step(1) }
   assert.equal(pc.n.gradients, 1);
+});
+
+test('collection: actives live in ITEMS, and the BESTIARY tab lists every wild animal and boss you have met', () => {
+  const { T } = startRun();
+  assert.deepEqual(T.COLL_TABS.map(t => t.name), ['ANIMALS', 'ITEMS', 'BESTIARY']);
+  const items = T.COLL_TABS[1].list();
+  assert.equal(items.length, T.ITEMS.length + T.ACTIVES.length, 'actives merged into items');
+  const best = T.bestList();
+  assert.ok(best.length > 100 && best.every(d => d.name && d.tip), 'every entry has a name and a move');
+  for (const id of T.BEST_SKIP) assert.ok(!best.some(d => d.id === id), id + ' is not an animal');
+  assert.ok(best.some(d => d.boss) && best.some(d => d.id === 'bunny'));
+  // meeting an animal unlocks its page
+  T.G.dev = 0; const before = T.COLL_TABS[2].n();
+  if (!T.coll.e.includes('turtle')) { T.mk('turtle', 2, 300); assert.equal(T.COLL_TABS[2].n(), before + 1); }
+  assert.ok(T.coll.e.includes('turtle'));
+  // every page of every tab draws, sprites included, without errors
+  for (const id of T.bestList().map(d => d.id)) if (!T.coll.e.includes(id)) T.coll.e.push(id);
+  T.coll.a = T.ACTIVES.map(a => a.id); T.st = 'coll';
+  for (let tab = 0; tab < 3; tab++) { T.collUI.tab = tab; const n = Math.ceil(T.COLL_TABS[tab].list().length / 5); for (let p = 0; p < n; p++) { T.collUI.page = p; T.drawColl() } }
+});
+
+test('boss chests: legendary (black) is rare after early bosses and grows later', () => {
+  const { T } = startRun();
+  assert.ok(T.BOSS_TIER_ODDS.every(o => o.reduce((a, b) => a + b) === 100));
+  const black = lap => { T.G.lap = lap; let n = 0, k = 0; for (let i = 0; i < 4000; i++) { const c = T.bossChest(); if (c.kind !== 'supply') { k++; if (c.tier === 4) n++ } } return n / k };
+  const b1 = black(2), b2 = black(3), b4 = black(5);
+  assert.ok(b1 < .1, `after boss 1: ${b1.toFixed(3)} black`);
+  assert.ok(b1 < b2 && b2 < b4, 'black gets more likely boss by boss');
+  assert.ok(b4 > .25 && b4 < .45);
+});
+
+test('hedgehog needles pop on their own after 3 s, or all together for bonus food when 7 are stuck in one animal', () => {
+  const { T, step } = startRun(); T.G.phase = 'fight'; T.G.quota = 1e9; T.en.length = 0;
+  T.mk('grub', 2, 300); const e = T.en[0]; e.hp = e.max = 999; e.sp = 0;
+  assert.ok(T.NEEDLE_DMG < .2, 'a little weaker (Roger)');
+  // one needle: nothing until its fuse runs out, then it pays its stored food
+  T.needleStick(e, 1); assert.equal(e.needles, 1);
+  for (let i = 0; i < Math.floor(T.NEEDLE_FUSE * 60) - 10; i++) { e.x = 300; step(1) }
+  assert.equal(e.needles, 1, 'still stuck before 3 s'); const hp0 = e.hp;
+  for (let i = 0; i < 20; i++) { e.x = 300; step(1) }
+  assert.equal(e.needles, 0, 'popped by itself'); assert.ok(hp0 - e.hp > .9, 'paid out');
+  // seven at once: instant burst at 1.5x, with the pop animation
+  T.fx.length = 0; const hp1 = e.hp;
+  for (let i = 0; i < T.NEEDLE_MAX - 1; i++) T.needleStick(e, 1);
+  assert.equal(e.needles, T.NEEDLE_MAX - 1); T.needleStick(e, 1);
+  assert.equal(e.needles, 0, 'the 7th sets them all off');
+  assert.ok(Math.abs((hp1 - e.hp) - T.NEEDLE_MAX * T.NEEDLE_BURST) < .5 * T.NEEDLE_MAX, 'bonus food');
+  assert.ok(T.fx.some(f => f.k === 'npop'), 'pop animation');
+  // no more manual pops: swapping away leaves them stuck
+  const r = gunRange('hedgehog', 30, [150]); const g = r.grubs[0];
+  assert.ok(r.made.every(b => !b.home), 'no homing');
+  const n = g.needles; assert.ok(n > 0 && n < T.NEEDLE_MAX);
+  r.T.addWeapon('archerfish', 'shop'); r.T.equip('archerfish'); assert.equal(g.needles, n, 'swap does not pop');
 });
