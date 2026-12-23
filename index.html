@@ -101,6 +101,8 @@ const FOES={
   lion:    {name:'THE MOUNTAIN LION',tip:'POUNCES, STALKS, SCENT POUNCES, NIGHT HUNT',w:40,h:22,hp:160,sp:[45,45],pts:3000,col:'#c8945a',from:99,wt:0,boss:1,big:1,hl:3,song:'prowl'},
   coyote:  {name:'THE COYOTE PACK LEADER',tip:'HOWLS, FAKE-OUTS, CIRCLING, THE LURE',w:34,h:22,hp:160,sp:[45,45],pts:3000,col:'#a8906c',from:99,wt:0,boss:1,big:1,hl:2,song:'howl'},
   gator:   {name:'THE ALLIGATOR',tip:'EYES, DEATH ROLL, TAIL SWIPE, AMBUSH POND',w:60,h:14,hp:160,sp:[40,40],pts:3000,col:'#4a7a3a',from:99,wt:0,boss:1,big:1,hl:4,song:'bayou'},
+  alleyraccoon:{name:'THE ALLEY RACCOON',tip:'LID RALLY, FLASHLIGHT, TRASH DAY',w:36,h:24,hp:160,sp:[45,45],pts:3000,col:'#8a8a94',from:99,wt:0,boss:1,big:1,hl:2,song:'howl'},
+  canlid:  {name:'TRASH CAN LID',tip:'FEED IT TO KNOCK IT BACK',w:12,h:14,hp:99,sp:[170,170],pts:0,col:'#a0a8b0',from:99,wt:0},
   pup:     {name:'COYOTE PUP',tip:'RUNS WITH THE PACK',w:16,h:10,hp:3,sp:[170,170],pts:0,col:'#b89a78',from:99,wt:0},
   // ---- Redwood Burrows (tier 2 biome, stages 6-10): only spawn through BIOMES, so "from" is 99 ----
   grub:    {name:'BARK GRUB',tip:'CRAWLS IN PAIRS',w:10,h:6,hp:1,sp:[40,50],pts:10,col:'#b88a58',from:99,wt:3},
@@ -507,7 +509,7 @@ const SONGS={
       ['D5',2],['r',2],['D5',2],['F5',2],['A5',4],['D6',4],['A#5',4],['A5',2],['G5',2],['D5',4],['G5',4],
       ['F5',4],['D5',2],['F5',2],['A#5',4],['A5',4],['G#5',2],['A5',2],['E5',4],['C#5',4],['A4',4]],
       chords:['Dm','Dm','A#','A','Dm','Gm','A#','A']}},
-  howl:{name:'PACK HOWL',use:'BOSS: COYOTE PACK LEADER - DESERT GALLOP',step:.085,bar:12,lead:.25,lv:.9,drums:'shuffle',bass:'oom',arp:'none',
+  howl:{name:'PACK HOWL',use:'BOSS: ALLEY RACCOON - DESERT GALLOP',step:.085,bar:12,lead:.25,lv:.9,drums:'shuffle',bass:'oom',arp:'none',
     intro:{lead:[['E5',6],['B5',18]],chords:['Em','B']},
     loop:{lead:[['E5',3],['G5',3],['B5',3],['A5',3],['G5',3],['E5',3],['B4',6],['D5',3],['F#5',3],['A5',3],['D6',3],['B5',6],['G5',3],['E5',3],
       ['C5',3],['E5',3],['G5',3],['C6',3],['B5',3],['A5',3],['F#5',3],['D5',3],['B4',3],['D#5',3],['F#5',3],['B5',3],['A5',3],['F#5',3],['D#5',6]],
@@ -890,6 +892,8 @@ const LLAMA_SPLASH=.5,LLAMA_R=26,RICO_VY=220,NEEDLE_MUL=1.3,NEEDLE_DMG=.2,NPOP_T
 const FALCON_DMG=12; // peregrine falcon sniper shot
 const WOLF_MARK=2,WOLF_RAMP=.04,WOLF_MAX=15; // wolf: mark lasts 2 s; each marked hit +4% fire rate, up to +60%
 const LLAMA_SLOW=2; // seconds llama spit holds an animal at half speed
+let FED=0; // counts landed feeds, so zap/tether/beam/honk animals can refund ammo when an attack touches nothing
+const FREE_MISS=['eel','jellyfish','anglerfish','goose']; // Roger 2026-12-23: these don't spend ammo when they don't feed anyone
 const LOOP_CD=.12,LOOP_DMG=.3,LOOP_SPRAY=40,LOOP_BONUS=5,LOOP_COL=['#ff3a3a','#ff9020','#ffd84a','#4ad860','#3a8aff','#5a4ad8','#b05aff']; // toucan: fire gap (an AK is ~.1), ring food, vertical spray px/s, food when all 7 colours land, ROYGBIV
 const FOX_GAP=.12,TIGER_EVERY=4,TIGER_CRIT=3,ORCA_SPLIT=.4; // fox 2nd tap delay; tiger crits every 4th shot for 3x; orca torpedo splits into an orca-tail spray of 5 shots at 40% (2 diagonal + 3 down the lane)
 const TRASH=[{dmg:1.2,vx:200,w:5,h:5,col:'#a0a8b0'},{dmg:.5,vx:360,pierce:1,special:1,line:1,w:4,h:3,col:'#d8c070'},{dmg:.7,vx:260,vy:120,pierce:2,special:1,w:3,h:3,col:'#7ad0a0',bnc:1}]; // raccoon: tin can (heavy), apple core (fast, pierces 1), bottle cap (bounces)
@@ -958,7 +962,7 @@ const WEAPONS=[
     // the horn shoves animals away from Manda instead of pushing her into them
     melee({reach:24,h:10,dmg:3,style:'stab'});
     for(const e of en)if(solid(e)&&!e.d.boss&&e.lane===P.lane&&e.x>P.x-4&&e.x<P.x+34){e.x=Math.min(W-e.w,e.x+22);burst(e.x,e.y-e.h/2,this.col,3)}}},
-  {id:'cat',name:'CAT',grp:'melee',rar:2,col:'#ffb347',cd:.3,snd:'swish',desc:'CLAW SWIPE - STRONGEST',fire(){melee({reach:20,h:24,dmg:3,style:'swipe',fx:'#ffffff',dx:10})}},
+  {id:'cat',name:'CAT',grp:'melee',rar:2,col:'#ffb347',cd:.3,snd:'swish',desc:'FAST CLAWS - TOP MELEE DPS',fire(){melee({reach:20,h:24,dmg:3,style:'swipe',fx:'#ffffff',dx:10})}},
   {id:'goldfish',name:'GOLDFISH',grp:'melee',rar:4,col:'#ffb020',cd:1,snd:'thud',desc:'SLOW SMACK - FRIENDS DROP COINS',fire(){melee({reach:22,h:14,dmg:10,style:'swipe',fx:'#ffd84a',coinKill:1})}},
   {id:'goat',name:'GOAT',grp:'melee',rar:0,col:'#d8c8a8',cd:.5,snd:'thud',desc:'HEADBUTT - SHOVES A LANE',fire(){melee({reach:26,h:12,dmg:2,shove:1,style:'headbutt',dur:.22})}},
   {id:'beaver',name:'BEAVER',grp:'odd',rar:1,col:'#8a5a3a',cd:DAM_CD,snd:'thud',desc:'LOG DAM - BLOCKS A LANE',fire(){
@@ -1602,14 +1606,14 @@ function feed(e,amt,src){
     const ch=has('catnip')?(syn('crazycat')&&cur()==='cat'?.15:.05):0;
     if(ch&&rng()<ch){charm(e);return true}
   }
-  if(!t4Fed(e,a)||!t2Fed(e,a)||!t3Fed(e,a,src))return false;
+  if(!racFed(e)||!t4Fed(e,a)||!t2Fed(e,a)||!t3Fed(e,a,src))return false;
   sfx('munch');
   G.stageFood=(G.stageFood||0)+Math.max(0,Math.min(a,e.hp)); // earrings count food dealt this stage
   if(src.proj&&src.proj.phx&&(G.phx||0)<PHX_MAX){G.phxFood=(G.phxFood||0)+Math.max(0,Math.min(a,e.hp));const need=50+50*(G.phx||0);
     if(G.phxFood>=need){G.phxFood-=need;G.phx=(G.phx||0)+1;say('BABY PHOENIX',G.phx>=PHX_MAX?'FULLY GROWN!':'GREW TO STEP '+G.phx,'#ffcf3a');burst(P.x+4,P.y-18,'#ffcf3a',10)}}
   if(e.type==='barkscorpion'&&!e.scratched&&a>0){e.scratched=1;a=Math.min(a,SCORP_FIRST)} // the first hit on a bark scorpion only ever feeds 1 (Roger 2026-12-22)
   if(!Number.isFinite(a))a=0; // a bad number must never poison an animal's food (it froze the Rootmaw at NaN)
-  e.hp-=a;e.flash=.06;burst(e.x+e.w/2,e.y-e.h/2,src.col||'#fff',2);
+  e.hp-=a;e.flash=.06;burst(e.x+e.w/2,e.y-e.h/2,src.col||'#fff',2);if(a>0)FED++;
   if(e.type==='bear'&&e.hp>0){const k=bearRage(e);if(k>(e.angry||0)){e.angry=k;sfx('growl');burst(e.x+e.w/2,e.y-e.h,'#ff6a4a',4+k*2)}}
   if(e.hp<=1e-6)befriend(e,true);
   return true;
@@ -1898,6 +1902,8 @@ function updFoe(e,dt){
     case 'eagle':eagleUpd(e,dt);break;
     case 'lion':lionUpd(e,dt);break;
     case 'coyote':coyoteUpd(e,dt);break;
+    case 'alleyraccoon':racUpd(e,dt);break;
+    case 'canlid':lidUpd(e,dt);break;
     case 'gator':gatorUpd(e,dt);break;
     case 'dragon':
       // flies and breathes fireball fans; every few seconds locks onto your platform and charges; fire pillars when half fed
@@ -2131,6 +2137,7 @@ function rollFor(kind,odds,not){
   if(kind==='supply')return rollSupply(odds,not);
   return rollItem(odds,not);
 }
+function actFrac(){const a=P.act&&AD[P.act];return a?Math.max(0,Math.min(1,P.actC/a.charge)):0} // share of the active item's cooldown done (1 = ready)
 function setActive(id){seeColl('a',id);P.act=id;P.actC=AD[id].charge;checkSyn();say('NEW ACTIVE: '+AD[id].name,AD[id].desc+' - SPACE'+(AD[id].once?' (ONE USE)':' ('+AD[id].charge+'S COOLDOWN)'),AD[id].col)}
 function applyRes(r,ret){
   if(r.type==='weapon')return addWeapon(r.id,ret);
@@ -2164,8 +2171,8 @@ function clearStage(){
 }
 // boss pool: each run fights random bosses it has not fought yet
 // the five full-design bosses; a run fights all five in a random order.
-// shelved older bosses (code kept, not in the pool): grizzly, ram, kraken, dragon
-const BOSS_POOL=['eagle','lion','coyote','gator','queenbee'];
+// shelved older bosses (code kept, not in the pool): grizzly, ram, kraken, dragon, coyote
+const BOSS_POOL=['eagle','lion','alleyraccoon','gator','queenbee']; // the Alley Raccoon took the Coyote Pack Leader's place (Roger 2026-12-22)
 const BOSS_ORDER=BOSS_POOL;
 // boss food: about as long as an average stage; full-design bosses weigh 1, the older ones a bit less; grows each boss
 // endless (Roger 2026-12-21): any live boss can show up, biome or not, and its food is set by the stage number alone:
@@ -2364,6 +2371,112 @@ function coyoteUpd(e,dt){
       else if(a.lure.mad){a.ph='pack';a.pt=1;a.safe=Math.floor(rng()*5);sfx('howl');say('THE PACK IS COMING!','GET TO THE GREEN PLATFORM',C.hp)}
     }
     else if(a.ph==='pack'){a.pt-=dt;if(a.pt<=0&&!a.sent){a.sent=1;for(let l=0;l<5;l++)if(l!==a.safe){mk('pup',l,W+4+rnd(0,10));en[en.length-1].sp=240}sfx('bark')}if(a.sent&&a.pt<=-1.2)bossEnd(e)}
+  }
+}
+// ---------- THE ALLEY RACCOON (id alleyraccoon): City Plains boss, designed with Roger 2026-12-22 ----------
+// peels, falling trash and bouncing bags live on the boss itself (e.rac), so they vanish with it
+const RAC={gap:3,
+  lidWarn:.8,lidV:[170,235,300,340],lidBack:340,lidNeed:[1,2,3],lidWin:3,lidThrows:3,lidHold:.35,lidWall:.45,lidSecond:.45,lidDaze:2,
+  beamWarn:.8,beamNext:.55,beamN:4,beamV:200,beamR:19,beamTurn:.3,rainN:3,rainGap:.35,rainWarn:.7,rainW:13,
+  peels:3,peelAir:.5,runWarn:.7,runV:290,runs:3,slipSlide:90,slipDaze:1.6,slipPush:230,slipT:.5,
+  truckWarn:[.95,.85,.75],truckV:430,truckW:124,bagV:130,bagGap:.5,bagHop:24,truckDaze:3};
+const racLids=e=>en.filter(o=>o.type==='canlid'&&!o.fed&&!o.dead&&o.owner===e);
+function racEnd(e){for(const l of racLids(e))l.dead=1;if(e.rac){e.rac.peels=[];e.rac.slip=0}
+  e.face=0;e.hidden=0;e.swoop=0;e.pose=null;e.x=Math.min(e.x,e.home);bossEnd(e);e.gap=asc(AL.bossGap)?RAC.gap-.5:RAC.gap}
+function racThrow(e,lane){mk('canlid',lane,e.x-12);Object.assign(en[en.length-1],{owner:e,dir:-1,ret:e.atk.wins,hits:0,back:0,hold:0,age:0});sfx('swoop')}
+// one step of a lid: flies at you, waits a moment in the raccoon's paws or on the left wall before it comes back
+function lidUpd(e,dt){
+  const b=e.owner,a=b&&b.atk;e.age+=dt;if(e.hitCd>0)e.hitCd-=dt;
+  if(!a||b.fed||a.id!=='a1'||e.age>12){e.dead=1;return}
+  if(e.hold>0){const d=L[e.to]-e.y;e.y+=Math.sign(d)*Math.min(Math.abs(d),420*dt);e.hold-=dt;if(e.hold<=0){e.lane=e.to;e.y=L[e.to];e.swoop=0;sfx('swoop')}return}
+  e.x+=e.dir*(e.back?RAC.lidBack:RAC.lidV[Math.min(e.ret,3)])*dt;
+  if(e.dir<0&&e.x<=1){e.x=1;e.dir=1;e.swoop=1;e.hold=RAC.lidWall;e.to=P.lane;sfx('tink');shake=Math.max(shake,.08)} // missed: rings off the wall and comes back along your platform
+  else if(e.dir>0&&e.x>=b.x-10){
+    if(!e.back){e.dead=1;sfx('tink');return} // caught
+    a.wins++;b.flash=.1;burst(b.x+4,e.y-10,'#dfe6ee',10);sfx('tink');shake=Math.max(shake,.1);
+    if(a.wins>=RAC.lidWin){racEnd(b);b.daze=RAC.lidDaze;say('BONK!','THE RACCOON IS DAZED - FEED IT NOW!',C.gold);sfx('clear');return}
+    Object.assign(e,{back:0,dir:-1,ret:a.wins,hits:0,hold:RAC.lidHold,to:P.lane,swoop:1,x:b.x-12})} // batted straight back, faster
+}
+// food never fills a lid: enough bites knock it back at the raccoon (1, then 2, then 3)
+function racFed(e){
+  if(e.type!=='canlid')return true;
+  e.dot=[];e.stun=0;e.frozen=0;e.slow=0;
+  if(!e.back&&!(e.hold>0)&&!(e.hitCd>0)){e.hitCd=.08;e.hits++;burst(e.x,e.y-7,'#ffe8a8',3);sfx('tink');
+    if(e.hits>=RAC.lidNeed[Math.min(e.ret,2)]){e.back=1;e.dir=1;e.swoop=1;shake=Math.max(shake,.06)}}
+  return false;
+}
+function racFx(e,r,dt){
+  for(const p of r.peels){p.t+=dt;if(p.t<RAC.peelAir||p.dead)continue;
+    if(P.lane===p.lane&&P.jt>=1&&!P.hug&&Math.abs(P.x+4-p.x)<7){p.dead=1;r.slip=RAC.slipT;sfx('swoop');say('SLIPPED!','WATCH THE PEELS',C.hp)}}
+  r.peels=r.peels.filter(p=>!p.dead);
+  if(r.slip>0){r.slip-=dt;P.x=clampX(P.x+RAC.slipPush*dt)}
+  if(r.rain&&(r.rain.t-=dt)<=0){r.drops.push({lane:P.jt<1?P.to:P.lane,x:P.x+4,t:RAC.rainWarn});r.rain.t=RAC.rainGap;if(--r.rain.n<=0)r.rain=null}
+  for(const d of r.drops){const t0=d.t;d.t-=dt;if(t0>0&&d.t<=0){sfx('thud');burst(d.x,L[d.lane]-3,'#a0a8b0',8);if(Math.abs(P.x+4-d.x)<RAC.rainW&&Math.abs(P.y-L[d.lane])<14)hurt(e)}}
+  r.drops=r.drops.filter(d=>d.t>-.25);
+  for(const b of r.bags){b.t+=dt;if(b.t<0)continue;b.x-=RAC.bagV*dt;b.h=Math.abs(Math.sin(b.t*4.2))*RAC.bagHop;
+    if(ov(P.x+1,P.y-18,7,18,b.x-6,L[b.lane]-12-b.h,12,12))hurt(e)}
+  r.bags=r.bags.filter(b=>b.x>-14);
+}
+// flashlight: a pass starts far from you and is aimed through where you stand; the dotted line shows its path first
+function racAim(a){a.x=P.x>160?20:290;a.y=(P.lane<2?L[4]:P.lane>2?L[0]:rng()<.5?L[0]:L[4])-9;racTurn(a);a.turned=0;a.ph='aim'}
+function racTurn(a){const dx=P.x+4-a.x,dy=P.y-9-a.y,d=Math.hypot(dx,dy)||1;a.vx=dx/d;a.vy=dy/d;a.far=d;a.went=0}
+function racUpd(e,dt){
+  const r=e.rac||(e.rac={peels:[],drops:[],bags:[],slip:0,rain:null});
+  racFx(e,r,dt);
+  if(e.wreck>0)e.wreck-=dt;
+  if(e.daze>0){e.daze-=dt;return}
+  if(e.x>e.home&&!e.atk){e.x=Math.max(e.home,e.x-e.sp*dt);return}
+  if(!e.atk){if(e.x<e.home-80)e.x=Math.min(e.home-80,e.x+160*dt);else bossWander(e,dt);e.gap-=dt;if(e.gap<=0&&!e.ih)bossNext(e);return}
+  const a=e.atk;a.t+=dt;a.pt-=dt;if(a.rage==null)a.rage=e.hp<e.max/2;
+  if(a.id==='a1'){
+    // LID RALLY: hops to your platform, winds up 0.8 s and throws a trash can lid. Feed it (1, 2, then 3 bites) to knock it back;
+    // it returns faster each time. 3 returns bonk the raccoon (dazed 2 s). A missed lid rebounds off the left wall. 2 lids below half food.
+    if(!a.ph){a.ph='hop';a.lane=P.lane;a.n=0;a.wins=0}
+    if(a.ph==='hop'){if(bossHop(e,a,a.lane,.25,dt)){a.ph='wind';a.pt=RAC.lidWarn;e.pose='lid';sfx('windup')}}
+    else if(a.ph==='wind'){if(a.pt<=0){a.ph='fly';a.n++;e.pose=null;racThrow(e,e.lane);a.second=a.rage?RAC.lidSecond:0}}
+    else if(a.ph==='fly'){
+      if(a.second>0&&(a.second-=dt)<=0)racThrow(e,e.lane===0?1:e.lane===4?3:e.lane+(rng()<.5?-1:1));
+      if(!(a.second>0)&&!racLids(e).length){if(a.n<RAC.lidThrows){a.ph='hop';a.lane=P.lane}else racEnd(e)}}
+  }else if(a.id==='a2'){
+    // FLASHLIGHT: 4 passes of a spotlight, each aimed through where you stand. Caught: 3 pieces of trash fall on you, one after another.
+    // Below half food each pass turns toward you once on the way.
+    if(!a.ph){a.k=0;e.pose='light';sfx('click');racAim(a);a.pt=RAC.beamWarn}
+    if(a.ph==='aim'){if(a.pt<=0){a.ph='sweep';sfx('click')}}
+    else if(a.ph==='turn'){if(a.pt<=0){a.ph='sweep';sfx('click')}}
+    else if(a.ph==='sweep'){
+      a.x+=a.vx*RAC.beamV*dt;a.y+=a.vy*RAC.beamV*dt;a.went+=RAC.beamV*dt;
+      if(!r.rain&&!a.got&&Math.hypot(P.x+4-a.x,P.y-9-a.y)<RAC.beamR+3){a.got=1;r.rain={n:RAC.rainN,t:0};sfx('hiss');say('SPOTTED!','KEEP MOVING',C.hp)}
+      if(a.rage&&!a.turned&&!a.got&&a.went>=a.far*.55){a.turned=1;racTurn(a);a.ph='turn';a.pt=RAC.beamTurn}
+      else if(a.x<-24||a.x>W+24||a.y<L[0]-50||a.y>L[4]+40){a.k++;a.got=0;if(a.k<RAC.beamN){racAim(a);a.pt=RAC.beamNext;sfx('click')}else{a.ph='out';e.pose=null}}}
+    else if(a.ph==='out'&&!r.rain&&!r.drops.length)racEnd(e);
+  }else if(a.id==='a3'){
+    // TRASH DAY: tosses banana peels onto 3 platforms, then runs down the platform you are on (0.7 s warning), 3 times.
+    // A peel slides you toward it; one under its own feet sends it skidding and dazes it 1.6 s.
+    if(!a.ph){a.ph='toss';a.pt=RAC.peelAir+.2;a.k=0;e.pose='lid';sfx('swoop');
+      for(const lane of shuffle([0,1,2,3,4]).slice(0,RAC.peels)){let x=rnd(100,230);if(lane===P.lane&&Math.abs(x-P.x-4)<30)x=x<165?x+50:x-50;r.peels.push({lane,x,t:0,sx:e.x,sy:e.y-20})}}
+    if(a.ph==='toss'&&a.pt<=0){e.pose=null;a.ph='hop';a.lane=P.lane}
+    else if(a.ph==='hop'){if(bossHop(e,a,a.lane,.25,dt)){a.ph='warn';a.pt=RAC.runWarn;sfx('growl')}}
+    else if(a.ph==='warn'){if(a.pt<=0){a.ph='run';e.pose='run';sfx('charge')}}
+    else if(a.ph==='run'){e.x-=RAC.runV*dt;
+      const p=r.peels.find(p=>p.lane===e.lane&&p.t>=RAC.peelAir&&e.x<=p.x&&e.x+e.w>p.x);
+      if(p){p.dead=1;a.ph='slip';a.left=RAC.slipSlide;e.pose='slip';sfx('swoop')}
+      else if(e.x<-e.w-4){a.ph='in';e.pose=null;e.x=W+6}}
+    else if(a.ph==='slip'){const v=Math.min(a.left,Math.max(60,a.left*4)*dt);e.x=Math.max(2,e.x-v);a.left-=v;if(a.left<=.5){a.ph='back';e.daze=RAC.slipDaze;shake=Math.max(shake,.12);sfx('thud')}}
+    else if(a.ph==='back'){e.pose=null;e.face=1;e.swoop=1;e.x=Math.min(e.home,e.x+300*dt);if(e.x>=e.home){e.face=0;e.swoop=0;a.ph='next'}}
+    else if(a.ph==='in'){e.x=Math.max(e.home,e.x-200*dt);if(e.x<=e.home)a.ph='next'}
+    else if(a.ph==='next'){a.k++;if(a.k<RAC.runs){a.ph='hop';a.lane=P.lane}else racEnd(e)}
+  }else if(a.id==='r1'){
+    // GARBAGE TRUCK (rare): 3 drives. Headlights show the 3 platforms it fills, always with yours among them; bags bounce down the other 2.
+    // The last drive comes from the left and crashes: dazed 3 s.
+    const aim=()=>{a.ph='warn';a.pt=RAC.truckWarn[a.k];a.dir=a.k===2?1:-1;const lo=Math.max(0,P.lane-2),hi=Math.min(2,P.lane);a.s=lo+Math.floor(rng()*(hi-lo+1));a.tx=a.dir<0?W+10:-RAC.truckW-10;sfx('windup')};
+    if(!a.ph){a.k=0;e.hidden=1;say('GARBAGE TRUCK!','GET OUT OF THE HEADLIGHTS',C.hp);sfx('rev');aim()}
+    else if(a.ph==='warn'){if(a.pt<=0){a.ph='drive';sfx('charge');
+      shuffle([0,1,2,3,4].filter(l=>l<a.s||l>a.s+2)).forEach((lane,i)=>r.bags.push({lane,x:W-50,t:-.35-i*RAC.bagGap,h:0}))}}
+    else if(a.ph==='drive'){
+      a.tx+=a.dir*RAC.truckV*dt;shake=Math.max(shake,.05);
+      if(P.x+7>a.tx+4&&P.x<a.tx+RAC.truckW-4&&P.y>L[a.s]-20&&P.y<L[a.s+2]+16)hurt(e);
+      if(a.k===2&&a.tx>=W-RAC.truckW+20){e.wreck=RAC.truckDaze+.6;e.wx=a.tx;e.ws=a.s;racEnd(e);e.lane=a.s+1;e.y=L[e.lane];e.x=e.home-70;e.daze=RAC.truckDaze;shake=Math.max(shake,.35);vib(60);sfx('boom');burst(W-20,L[a.s+1]-10,'#ffb060',24);say('CRASH!','THE RACCOON IS DAZED - FEED IT NOW!',C.gold)}
+      else if(a.dir<0?a.tx<-RAC.truckW-6:a.tx>W+6){a.k++;aim()}}
   }
 }
 // ---------- THE ALLIGATOR: lurks on the bottom platform. ----------
@@ -2570,6 +2683,75 @@ function drawCoyote(e,x,y,f){
   if(a&&a.id==='a2'&&a.ph==='pause'&&Math.floor(blink*10)%2)txt('!',x+e.w/2,y-34,C.hp,16,'center');
   if(e.daze>0)for(let i=0;i<3;i++){const t=e.t*4+i*2.1;box(R(x+6+Math.cos(t)*10),R(y-30+Math.sin(t)*3),2,2,C.gold)}
 }
+// Alley Raccoon, 36x24: black mask, pale brows and muzzle, ringed tail. pose: lid (arms up), light (flashlight), run, slip (on its back)
+function drawRaccoon(e,x,y,f){
+  const D=C.dark,g=f||'#8a8a94',d=f||'#4c4c58',l=f||'#d8d8e0',m=f||'#26242e',b0=flipper(e,x,y),st=Math.floor((e.t||0)*(e.pose==='run'?14:5))%2,wob=e.daze>0?R(Math.sin(e.t*8)):0;
+  if(e.pose==='slip'||(e.daze>0&&e.atk&&e.atk.id==='a3')){
+    b0(8,-10,20,9,g);b0(10,-12,15,3,l);b0(27,-6,9,5,d);b0(30,-6,2,5,l);b0(34,-6,2,5,l);
+    b0(0,-10,10,9,g);b0(0,-6,8,3,m);b0(2,-5,1,1,'#fff');b0(-1,-2,3,3,d);b0(6,-3,3,3,d);
+    b0(11,-17+st,3,5,d);b0(16,-16-st,3,4,d);b0(21,-17+st,3,5,d);
+  }else{
+    const b=(dx,yy,w,h,col)=>b0(dx+(dx<14?wob:0),yy,w,h,col),up=e.pose==='lid',run=e.pose==='run';
+    b0(27,-15-(st?1:0),5,5,d);b0(30,-19-(st?1:0),6,6,g);b0(30,-17-(st?1:0),6,2,d);b0(32,-24,6,6,d);b0(32,-22,6,2,g);b0(33,-26,4,2,m); // ringed tail
+    b0(10,-17,19,13,g);b0(12,-18,14,2,d);b0(12,-6,14,3,l); // body, back, belly
+    b0(run?(st?8:12):11,-4,4,4,d);b0(run?(st?15:13):16,-4,3,4,d);b0(run?(st?25:21):24,-4,4,4,d);
+    b(1,-24,4,5,d);b(2,-23,2,3,l);b(11,-24,4,5,d);b(12,-23,2,3,l); // ears
+    b(0,-20,16,12,g);b(1,-19,14,2,l);b(0,-17,15,4,m);b(6,-19,3,7,g); // head, brows, mask, stripe
+    b(3,-16,2,2,'#fff');b(3,-16,1,2,D);b(10,-16,2,2,'#fff');b(10,-16,1,2,D);
+    b(-3,-13,10,5,l);b(-4,-13,3,2,D);b(-1,-9,6,1,D); // muzzle, nose, grin
+    if(up){b0(7,-29,3,12,d);b0(20,-29,3,12,d)}
+    else if(e.pose==='light'){b0(-4,-8,14,3,d);b0(-9,-9,6,5,'#3a4050');b0(-11,-10,3,7,'#ffe88a')}
+    else b0(8,-9,3,6,d);
+    if(up&&e.atk&&e.atk.id==='a1'){box(x+4,y-34,24,3,D);box(x+5,y-35,22,3,'#a0a8b0');box(x+6,y-35,20,1,'#e0e6ee');box(x+14,y-38,4,3,'#6a7280')}
+    if(up&&e.atk&&e.atk.id==='a3'){box(x+8,y-38,15,11,'#2e3440');box(x+13,y-41,5,3,'#4a5262');box(x+10,y-36,2,5,'#5a6478')}
+  }
+  if(e.daze>0)for(let i=0;i<3;i++){const t=e.t*4+i*2.1;box(R(x+10+Math.cos(t)*12),R(y-31+Math.sin(t)*3),2,2,C.gold)}
+}
+function drawLid(e,x,y){ // spins edge-on and face-on; pips show how many bites it still needs
+  const k=Math.floor(blink*14)%3,col=e.flash||e.back?'#fff':'#a0a8b0';
+  if(k===0){box(x+1,y-14,10,14,C.dark);box(x,y-12,12,10,C.dark);box(x+2,y-13,8,12,col);box(x+1,y-11,10,8,col);box(x+4,y-9,4,4,'#6a7280')}
+  else{const w=k===1?6:3;box(x+6-w/2-1,y-14,w+2,14,C.dark);box(x+6-w/2,y-13,w,12,col);box(x+6-w/2,y-12,1,10,'#e0e6ee')}
+  if(!e.back)for(let i=0;i<RAC.lidNeed[Math.min(e.ret||0,2)]-(e.hits||0);i++)box(x+i*4,y-19,3,2,C.gold);
+}
+// a garbage truck three platforms tall, drawn once facing left; dir 1 mirrors it
+function drawTruck(x,s,dir,wreck){
+  const w=RAC.truckW,top=L[s]-26,bot=L[s+2],h=bot-top,b=(dx,dy,ww,hh,col)=>box(dir<0?x+dx:x+w-dx-ww,top+dy,ww,hh,col),D=C.dark,G1='#3f8a58',G2='#2c6642',G3='#5fb27a';
+  b(34,0,90,h-14,D);b(36,2,86,h-18,G1);b(36,2,86,5,G3);for(let i=0;i<5;i++)b(46+i*15,10,3,h-32,G2);
+  b(104,14,16,h-40,G2);b(107,18,10,h-48,'#1c3a28');
+  b(0,24,36,h-38,D);b(2,26,34,h-42,'#e8e4d4');b(4,31,20,24,'#2a3a4c');b(6,33,16,9,'#7ab0d0'); // cab and window
+  b(9,40,12,10,'#8a8a94');b(9,43,12,4,'#26242e');b(11,44,2,2,'#fff');b(17,44,2,2,'#fff');b(9,37,3,4,'#4c4c58');b(18,37,3,4,'#4c4c58'); // the raccoon at the wheel
+  b(2,62,8,9,wreck?'#5a5040':'#ffe88a');b(0,h-22,34,6,'#6a7280');b(12,60,16,14,'#c8c4b4');
+  for(const wx of[12,64,94]){b(wx,h-20,20,20,D);b(wx+2,h-18,16,16,'#2a2a32');b(wx+6,h-14,8,8,'#a0a8b0')}
+  b(50,30,44,22,'#e8e4d4');b(53,33,38,16,G2);b(58,37,28,2,'#e8e4d4');b(58,42,20,2,'#e8e4d4');
+}
+function drawRacFx(){
+  const on=Math.floor(blink*8)%2;
+  for(const o of en)if(o.type==='canlid'&&!o.dead&&!o.fed&&o.hold>0){c.globalAlpha=.18+.12*on;box(0,L[o.to]-18,W,18,C.hp);c.globalAlpha=1}
+  for(const e of en){
+    if(e.type!=='alleyraccoon'||e.fed)continue;
+    const a=e.atk,r=e.rac;if(!r)continue;
+    for(const p of r.peels){const k=Math.min(1,p.t/RAC.peelAir),px=R(p.sx+(p.x-p.sx)*k),py=R(p.sy+(L[p.lane]-p.sy)*k-Math.sin(k*Math.PI)*26);
+      box(px-6,py-3,12,3,C.dark);box(px-5,py-3,3,2,'#ffd84a');box(px+3,py-3,3,2,'#ffd84a');box(px-2,py-6,4,5,'#ffe88a');box(px-1,py-8,2,2,'#8a6a2a')}
+    for(const d of r.drops){const y=L[d.lane],x=R(d.x);
+      if(d.t>0){c.globalAlpha=.25+.2*on;box(x-RAC.rainW,y-18,RAC.rainW*2,18,C.hp);c.globalAlpha=1;box(x-RAC.rainW,y-2,RAC.rainW*2,2,C.hp);
+        const fy=R(y-8-d.t/RAC.rainWarn*110);if(fy>22){box(x-5,fy-7,10,12,C.dark);box(x-4,fy-6,8,10,'#a0a8b0');box(x-4,fy-3,8,3,'#d05040')}}
+      else{box(x-9,y-4,6,4,'#a0a8b0');box(x-1,y-6,5,6,'#d05040');box(x+6,y-3,4,3,'#7ad0a0')}}
+    for(const b of r.bags)if(b.t>=0){const x=R(b.x),y=R(L[b.lane]-b.h);box(x-6,L[b.lane]-1,12,1,C.dark);box(x-7,y-12,14,12,C.dark);box(x-6,y-11,12,10,'#66708a');box(x-2,y-15,4,4,'#8a94ac');box(x-4,y-9,2,5,'#a8b2c8')}
+    if(e.wreck>0){c.globalAlpha=Math.min(1,e.wreck);drawTruck(R(e.wx),e.ws,1,1);for(let i=0;i<4;i++){const k=(blink*.7+i*.25)%1;c.globalAlpha=(1-k)*.5*Math.min(1,e.wreck);box(R(e.wx+92+i*5),R(L[e.ws]-10-k*30),6+R(k*6),6+R(k*6),'#5a5a62')}c.globalAlpha=1}
+    if(!a)continue;
+    if(a.id==='a1'&&a.ph==='wind'){c.globalAlpha=.16+.12*on;box(0,L[a.lane]-18,R(e.x),18,C.hp);c.globalAlpha=1}
+    if(a.id==='a2'&&(a.ph==='aim'||a.ph==='sweep'||a.ph==='turn')){
+      const x=R(a.x),y=R(a.y),hx=R(e.x)-9,hy=R(e.y)-7,lit=a.ph==='sweep',ang=Math.atan2(y-hy,x-hx)+Math.PI/2,ox=Math.cos(ang)*RAC.beamR,oy=Math.sin(ang)*RAC.beamR;
+      c.globalAlpha=lit?.2:.07;c.fillStyle='#fff2a0';c.beginPath();c.moveTo(hx,hy);c.lineTo(x+ox,y+oy);c.lineTo(x-ox,y-oy);c.fill();
+      c.globalAlpha=lit?.45:.16+.1*on;c.beginPath();c.arc(x,y,RAC.beamR,0,Math.PI*2);c.fill();c.globalAlpha=1;
+      if(!lit)for(let i=RAC.beamR+4;i<420;i+=12){const dx=a.x+a.vx*i,dy=a.y+a.vy*i;if(dx<0||dx>W||dy<24||dy>H)break;box(R(dx)-1,R(dy)-1,3,3,i<a.far?'#ffe88a':'#b0a060')}}
+    if(a.id==='a3'&&a.ph==='warn'){c.globalAlpha=.16+.12*on;box(0,L[a.lane]-18,R(e.x),18,C.hp);c.globalAlpha=1}
+    if(a.id==='r1'){
+      if(a.ph==='warn'){const k=a.dir<0?W:0;for(let i=0;i<3;i++){const y=L[a.s+i];c.globalAlpha=.2+.14*on;box(0,y-26,W,30,'#ffe88a');c.globalAlpha=1;box(a.dir<0?W-8:0,y-16,8,14,C.hp);txt(a.dir<0?'<':'>',a.dir<0?W-4:4,y-14,'#fff',8,'center')}
+        c.globalAlpha=.8;box(a.dir<0?W-3:0,L[a.s+1]-18,3,16,'#fff');c.globalAlpha=1}
+      else if(a.ph==='drive')drawTruck(R(a.tx),a.s,a.dir)}
+  }
+}
 function drawGator(e,x,y,f){
   const b=flipper(e,x,y),k=f||e.d.col,D2=C.dark,rl=e.roll&&Math.floor(e.t*(e.swoop?14:8))%2,body=rl?'#c8d8a0':k,sw=e.swipe>0?R(Math.sin(e.t*30)*3):0;
   b(8,-10,40,8,body);b(10,-3,36,1,rl?k:'#c8d8a0');
@@ -2631,6 +2813,10 @@ function abyssLights(){
   return o;
 }
 let dk=null;
+const LIGHT_R=48; // the one soft light every glow is stamped from, scaled to its radius (a new gradient per light per frame made the Trench drop frames)
+const lightStamp=()=>baked('light',LIGHT_R*2,LIGHT_R*2,(b,d)=>{
+  const g=d.createRadialGradient(LIGHT_R,LIGHT_R,0,LIGHT_R,LIGHT_R,LIGHT_R);g.addColorStop(0,'rgba(0,0,0,1)');g.addColorStop(.6,'rgba(0,0,0,.85)');g.addColorStop(1,'rgba(0,0,0,0)');
+  d.fillStyle=g;d.beginPath();d.arc(LIGHT_R,LIGHT_R,LIGHT_R,0,Math.PI*2);d.fill()});
 function drawAbyss(){
   if(abyss<.02)return;
   if(!dk){if(typeof document==='undefined'||!document.createElement)return;dk=document.createElement('canvas');dk.width=W;dk.height=H}
@@ -2639,9 +2825,8 @@ function drawAbyss(){
   const surge=en.some(e=>e.type==='leviathan'&&e.surge);
   d.fillStyle='rgba(2,4,12,'+((surge?.97:.88)*abyss).toFixed(3)+')';d.fillRect(0,22,W,H-22);
   d.globalCompositeOperation='destination-out';
-  for(const[x,y,r]of surge?abyssLights().filter(l=>l[2]===12||l[2]===8||l[2]===44).map(l=>l[2]===44?[l[0],l[1],22]:l):abyssLights()){if(r<=0)continue;
-    const g=d.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,'rgba(0,0,0,1)');g.addColorStop(.6,'rgba(0,0,0,.85)');g.addColorStop(1,'rgba(0,0,0,0)');
-    d.fillStyle=g;d.beginPath();d.arc(x,y,r,0,Math.PI*2);d.fill()}
+  for(const[x,y,r]of surge?abyssLights().filter(l=>l[2]===12||l[2]===8||l[2]===44).map(l=>l[2]===44?[l[0],l[1],22]:l):abyssLights()){if(r<=0||x+r<0||x-r>W)continue; // off-screen lights are skipped
+    d.drawImage(lightStamp(),x-r,y-r,r*2,r*2)}
   d.globalCompositeOperation='source-over';
   c.drawImage(dk,0,0);
 }
@@ -4217,7 +4402,8 @@ function upd(dt){
     if(has('diploma')&&P.w===P.starter)S*=2; // puppy diploma: the starter's base food is doubled
     if((P.w==='dex'&&syn('sleighteam'))||(P.w==='mrfreeze'&&syn('snowsleigh')))S*=2; // sleigh synergies
     if(has('silver')&&++G.silverN%3===0){S*=1.5;burst(P.x+12,P.y-9,'#e8eef8',4)} // silver bites: every 3rd attack
-    fireW(P.w);
+    const fed0=FED;fireW(P.w);
+    if(finite(P.w)&&!cc&&FREE_MISS.includes(real(P.w).id)&&FED===fed0)P.ammo[P.w]++; // nothing fed: the zap/tether/beam/honk is free
     // extra helping: the same attack fires again a moment later at 75% food, with all its effects (boomerang, pierce...) (Roger 2026-12-22)
     if(has('extra')&&real(P.w).grp!=='melee'&&!EXTRA_NO.includes(real(P.w).id)){const id=P.w;later(EXTRA_T,()=>{S*=EXTRA_MUL;fireW(id)})}
     // epic candy: the attack is copied onto the platforms above and below at half strength
@@ -4330,6 +4516,17 @@ function txt(s,x,y,col,size=8,align='left'){
   c.font=size+'px "Press Start 2P", monospace';c.textAlign=align;c.textBaseline='top';c.fillStyle=col;c.fillText(s,x,y);
 }
 const box=(x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(x,y,w,h)};
+// art that never changes is painted once onto its own small canvas and stamped from then on: one drawImage instead of dozens of boxes a frame.
+// paint(b) draws with b(x,y,w,h,col) from the art's own top-left. baked() is null where there is no DOM (the tests), and blit() then paints straight to the screen
+const BAKED=new Map();
+function baked(key,w,h,paint){
+  let k=BAKED.get(key);if(k)return k;
+  if(typeof document==='undefined'||!document.createElement)return null;
+  k=document.createElement('canvas');k.width=w;k.height=h;const d=k.getContext('2d');if(!d)return null;
+  paint((x,y,bw,bh,col)=>{d.fillStyle=col;d.fillRect(x,y,bw,bh)},d);
+  BAKED.set(key,k);return k;
+}
+function blit(key,w,h,x,y,paint){const k=baked(key,w,h,paint);if(k)c.drawImage(k,x,y);else paint((bx,by,bw,bh,col)=>box(x+bx,y+by,bw,bh,col))}
 // ---------- sprite art: Roger's Gemini drawings (export batches 1-13) ----------
 // held animals are 16x10 facing right (id), icons are 16x16 (id_icon). batch 14 adds the last 13 item icons. p = palette, r = rows, '.' = see-through.
 // anything without art here keeps its old block drawing.
@@ -4567,11 +4764,12 @@ const SPR={
 };
 // items with no icon of their own borrow one of the spare placeholder icons
 const SPR_ALIAS={bodyguard:'shield',locket:'amulet',dog:'treat',snackpack:'bento',irish:'potion',lullaby:'bell',lucky:'gem',pullup:'trophy'};
-// draws a sprite with its top-left at x,y, one fillRect per run of same-coloured pixels. false if there is no such sprite
+// draws a sprite with its top-left at x,y (baked: one box per run of same-coloured pixels). false if there is no such sprite
 function sprite(id,x,y){
   const s=SPR[id];if(!s)return false;
-  for(let j=0;j<s.r.length;j++){const row=s.r[j];let i=0;
-    while(i<row.length){const ch=row[i];let n=1;while(row[i+n]===ch)n++;if(ch!=='.')box(x+i,y+j,n,1,s.p[ch]);i+=n}}
+  blit('spr:'+id,s.r[0].length,s.r.length,R(x),R(y),b=>{
+    for(let j=0;j<s.r.length;j++){const row=s.r[j];let i=0;
+      while(i<row.length){const ch=row[i];let n=1;while(row[i+n]===ch)n++;if(ch!=='.')b(i,j,n,1,s.p[ch]);i+=n}}});
   return true;
 }
 const iconOf=id=>SPR[id+'_icon']?id+'_icon':SPR_ALIAS[id]?SPR_ALIAS[id]+'_icon':null;
@@ -4705,6 +4903,8 @@ function drawFoe(e){
       if(a&&a.id==='a2'&&a.t<5){const sp=Math.floor(a.t*(a.t<1?12:30))%2;box(x-26,y-60,22,7,'#6a7080');box(x-28,sp?y-60:y-57,4,2,'#ccd');box(x-28,sp?y-56:y-59,4,2,'#ccd');box(x-10,y-53,6,6,'#4a5060');if(a.t<1)txt('...',x-18,y-72,C.hp)}
       break}
     case 'coyote':if(e.hidden)break;drawCoyote(e,x,y,f);break;
+    case 'alleyraccoon':if(e.hidden)break;drawRaccoon(e,x,y,f);break;
+    case 'canlid':drawLid(e,x,y);break;
     case 'gator':if(e.hidden)break;c.globalAlpha=e.alpha==null?1:e.alpha;drawGator(e,x,y,f);break;
     case 'hornet':{const k=f||e.d.col,fl=Math.floor(e.t*16)%2;box(x+2,fl?y-10:y-9,5,2,'#e8f4ff');box(x,y-7,9,6,k);box(x+3,y-7,1,6,C.dark);box(x+6,y-7,1,6,C.dark);box(x+9,y-5,2,1,C.dark);box(x,y-6,1,1,C.dark);break}
     // ---- Redwood Burrows ----
@@ -5655,15 +5855,15 @@ function backdrop_bamboo(T, scroll, blink){
   for(let i=0;i<10;i++){
     const x=R(((i*48-farS)%480+480)%480-32);
     const w=6+(i%3)*2;
-    box(x,0,w,H,T.far);
-    for(let jy=18;jy<H;jy+=18)box(x-1,jy,w+2,2,T.plat);
-    if(i%2===0){box(x-6,28+(i%3)*18,8,3,T.far);box(x+w-2,54+(i%2)*24,8,3,T.far)}
+    blit('bamboo-far:'+i,w+12,H,x-6,0,b=>{ // a stalk with its rings and leaves
+      b(6,0,w,H,T.far);
+      for(let jy=18;jy<H;jy+=18)b(5,jy,w+2,2,T.plat);
+      if(i%2===0){b(0,28+(i%3)*18,8,3,T.far);b(w+4,54+(i%2)*24,8,3,T.far)}});
   }
   for(let i=0;i<6;i++){
     const x=R(((i*80-nearS)%480+480)%480-32);
     const w=10+(i%2)*4;
-    box(x,0,w,H,T.shadow);
-    for(let jy=18;jy<H;jy+=18)box(x-1,jy,w+2,2,'#163020');
+    blit('bamboo-near:'+i,w+2,H,x-1,0,b=>{b(1,0,w,H,T.shadow);for(let jy=18;jy<H;jy+=18)b(0,jy,w+2,2,'#163020')});
     const sway=R(Math.sin(blink*1.6+i)*2);
     box(x+w+sway,40+(i%3)*28,10,3,T.shadow);
   }
@@ -5884,7 +6084,10 @@ function drawWorld(){
   const bd=BACKDROPS[T.name];
   if(bd){bd(T,scroll,blink);c.globalAlpha=BACKDROP_VEIL;box(0,0,W,H,T.bg);c.globalAlpha=1} // a wash of sky colour keeps it behind the animals
   else{c.fillStyle=T.far;for(const t of towers){const x=((t.x-scroll*.25)%480+480)%480-40;c.fillRect(R(x),H-t.h,t.w,t.h)}}
+  // the platform strip is baked a tick wider than the screen; scrolling slides the 384 px window along it
+  const strip=baked('plat:'+T.plat+T.tick+T.shadow,W+16,6,b=>{b(0,0,W+16,4,T.plat);for(let x=0;x<W+16;x+=16)b(x,0,6,1,T.tick);b(0,4,W+16,2,T.shadow)});
   for(const y of L){
+    if(strip){c.drawImage(strip,-R(-(scroll%16)),0,W,6,0,y,W,6);continue}
     box(0,y,W,4,T.plat);
     c.fillStyle=T.tick;for(let x=-(scroll%16);x<W;x+=16)c.fillRect(R(x),y,6,1);
     box(0,y+4,W,2,T.shadow);
@@ -5924,7 +6127,7 @@ function drawWorld(){
   drawBossFx();
   for(const sl of slams){const y=L[sl.lane];if(sl.on){box(0,y-16,296,14,sl.col);box(0,y-16,296,2,'#fff')}else if(Math.floor(sl.t*10)%2){c.globalAlpha=.35;box(0,y-18,296,18,C.hp);c.globalAlpha=1}}
   for(const t of tracers){c.globalAlpha=Math.min(1,t.t*9);box(R(t.x1),R(t.y)-1,R(t.x2-t.x1),2,t.silver?'#c8ccd8':'#ffd84a');box(R(t.x1),R(t.y)-1,R(t.x2-t.x1),1,t.silver?'#ffffff':'#fff8c0');c.globalAlpha=1}
-  drawNight();drawLionFx();drawBossFx2();drawRootFx();drawShallowsBossFx();drawPolarBossFx();drawAbyss();drawTier5Fx();drawQueenFx();drawSleighs();
+  drawNight();drawLionFx();drawBossFx2();drawRacFx();drawRootFx();drawShallowsBossFx();drawPolarBossFx();drawAbyss();drawTier5Fx();drawQueenFx();drawSleighs();
   // fx
   for(const f of fx){
     c.fillStyle=f.k==='zap'?'#f6f06a':'#fff';
@@ -6526,7 +6729,13 @@ function drawButtons(kb){
   const hf=o.hf;disc(hf.x,hf.y,hf.r,holdFire?C.hp:C.panel);ring(hf.x,hf.y,hf.r,holdFire?'#fff':C.dim,1);
   if(holdFire)box(R(hf.x-3),R(hf.y-3),6,6,'#fff');else{box(R(hf.x-1),R(hf.y-1),3,3,w.col);box(R(hf.x+3),R(hf.y-1),2,3,w.col)}
   disc(ab.x,ab.y,ab.r,C.panel);
-  if(P.act){const a=AD[P.act],k=Math.min(1,P.actC/a.charge);c.fillStyle=a.col;c.beginPath();c.moveTo(ab.x,ab.y);c.arc(ab.x,ab.y,ab.r-3,-Math.PI/2,-Math.PI/2+k*Math.PI*2);c.fill();ring(ab.x,ab.y,ab.r,k>=1?C.gold:C.dim,k>=1&&Math.floor(blink*3)%2?3:2);if(!icon(P.act,R(ab.x-8),R(ab.y-8)))txt(a.name[0],ab.x,ab.y-4,'#fff',8,'center')}
+  if(P.act){const a=AD[P.act],k=actFrac();
+    // cooldown ring (Roger 2026-12-23): a dark track around the button fills clockwise from the top in the item's colour, then turns gold and pulses when ready
+    if(k<1){ring(ab.x,ab.y,ab.r,'#14111f',3);const ga=c.globalAlpha;c.globalAlpha=Math.min(1,ga+.4);c.strokeStyle=a.col;c.lineWidth=3;c.lineCap='butt';c.beginPath();c.arc(ab.x,ab.y,ab.r-1.5,-Math.PI/2,-Math.PI/2+k*Math.PI*2);c.stroke();
+      const t=-Math.PI/2+k*Math.PI*2;box(R(ab.x+Math.cos(t)*(ab.r-1.5))-1,R(ab.y+Math.sin(t)*(ab.r-1.5))-1,2,2,'#fff');c.globalAlpha=ga} // white tip shows where it's filling
+    else ring(ab.x,ab.y,ab.r,C.gold,Math.floor(blink*3)%2?3:2);
+    const ga=c.globalAlpha;if(k<1)c.globalAlpha=ga*.55; // icon greyed out while charging
+    if(!icon(P.act,R(ab.x-8),R(ab.y-8)))txt(a.name[0],ab.x,ab.y-4,'#fff',8,'center');c.globalAlpha=ga}
   else{ring(ab.x,ab.y,ab.r,C.dim,2);txt('-',ab.x,ab.y-4,C.dim,8,'center')}
   if(kb){c.globalAlpha=.8;txt('TAB',ww.x,ww.y+ww.r+1,C.dim,8,'center');txt('SPACE',ab.x,ab.y+ab.r+2,C.dim,8,'center');txt('R',hf.x-hf.r-6,hf.y-4,C.dim,8,'center')}
   c.globalAlpha=1;
@@ -7035,7 +7244,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&st==='play
 
 newSetup();reset();
 // test hook: the automated tests (tests/game.test.mjs) set __MANDA_TEST__ to drive the game without a screen
-if(globalThis.__MANDA_TEST__)globalThis.__MANDA__={get P(){return P},clearStage,MELEE_ANIM,SHOP_DELAY,ROLL_GRACE,OVEN_MUL,LLAMA_SPLASH,LLAMA_R,LLAMA_SLOW,WOLF_MARK,WOLF_RAMP,FALCON_DMG,WOLF_MAX,cdOf,RICO_VY,DUCK_KILLS,LOOP_CD,LOOP_DMG,LOOP_BONUS,LOOP_COL,ducks,devList,devPick,get dev(){return dev},set dev(v){dev=v},NEEDLE_MUL,NEEDLE_DMG,NPOP_T,needlePop,get fx(){return fx},SHOP_ENDLESS,rematchBoss,BIOMES,RED_EVERY,ASC_GROUND,AL,SLUG_PELLETS,SLUG_RANGE,FOX_GAP,TIGER_EVERY,TIGER_CRIT,ORCA_SPLIT,TRASH,CUB_REACH,cubFx,EXTRA_MUL,SCORP_FIRST,melee,SELL_CUT,ALL_BOSSES,endlessBossHp,bossHP,SPIT_V,PUFF_SPINE_CD,INK_BIG,drawShallowsFX,BADGER_HEAL,CITY_PLAINS,stripOneLine,CAT_COCOON,CAT_FLY,COCOON_HIT,CAT_WING,cocoon,BACKDROPS,BACKDROP_VEIL,drawWorld,TOP,CVH,drawFrame,quotaOf,shieldDrop,SHOP_MUL,shopMul,ammoDrop,DROP_CUT,dropMul,RELIC_POW,RELIC_TAX,beginStage,FIRST_DATE,SYNS,BOBA_SPD,vinylStep,VINYL_T,VINYL_CD,stripInfo,HAZ_TXT,shopBuy,sellList,sellPrice,sellOK,sellNav,removeItem,get shop(){return shop},get swap(){return swap},HAMMER_KNOCK,QUEEN_BEE_VX,OCT,get swells(){return swells},WALK_MIN,groundSpd,GROUND_RAMP,get spd(){return spd},chimeStep,chimeNext,CHIME_STEP,CHIME_MAX,METRO_BEAT,METRO_WIN,onBeat,SPRING_HOP,get dams(){return dams},DAM_HP,DAM_FOOD,get eb(){return eb},BEAN_BOX,get bul(){return bul},shot,keys,endlessTier,endlessSp,say,SPR,SPR_ALIAS,iconOf,sprite,drawGirl,collIcon,drawSlotTok,get c(){return c},SFX_BASE,MUS_BASE,get mines(){return mines},get overTab(){return overTab},get overSel(){return overSel},OV_LIST_Y,OV_ROWH,hurt,overTap,OV_NEXT,OV_X,OV_W,OV_TAB_Y,get nameTap(){return nameTap},get nameOpen(){return nameOpen},get menu(){return menu},MENU_ROWS,get OPT(){return OPT},get holdFire(){return holdFire},layout,get G(){return G},get st(){return st},set st(v){st=v},get en(){return en},get chest(){return chest},get slot(){return slot},get shop(){return shop},get setup(){return setup},
+if(globalThis.__MANDA_TEST__)globalThis.__MANDA__={RAC,racLids,BOSS_POOL,feed,get P(){return P},clearStage,MELEE_ANIM,SHOP_DELAY,ROLL_GRACE,OVEN_MUL,LLAMA_SPLASH,LLAMA_R,LLAMA_SLOW,WOLF_MARK,WOLF_RAMP,actFrac,drawButtons,setActive,ACTIVES,FREE_MISS,FALCON_DMG,WOLF_MAX,cdOf,RICO_VY,DUCK_KILLS,LOOP_CD,LOOP_DMG,LOOP_BONUS,LOOP_COL,ducks,devList,devPick,get dev(){return dev},set dev(v){dev=v},NEEDLE_MUL,NEEDLE_DMG,NPOP_T,needlePop,get fx(){return fx},SHOP_ENDLESS,rematchBoss,BIOMES,RED_EVERY,ASC_GROUND,AL,SLUG_PELLETS,SLUG_RANGE,FOX_GAP,TIGER_EVERY,TIGER_CRIT,ORCA_SPLIT,TRASH,CUB_REACH,cubFx,EXTRA_MUL,SCORP_FIRST,melee,SELL_CUT,ALL_BOSSES,endlessBossHp,bossHP,SPIT_V,PUFF_SPINE_CD,INK_BIG,drawShallowsFX,BADGER_HEAL,CITY_PLAINS,stripOneLine,CAT_COCOON,CAT_FLY,COCOON_HIT,CAT_WING,cocoon,BACKDROPS,BACKDROP_VEIL,drawWorld,TOP,CVH,drawFrame,quotaOf,shieldDrop,SHOP_MUL,shopMul,ammoDrop,DROP_CUT,dropMul,RELIC_POW,RELIC_TAX,beginStage,FIRST_DATE,SYNS,BOBA_SPD,vinylStep,VINYL_T,VINYL_CD,stripInfo,HAZ_TXT,shopBuy,sellList,sellPrice,sellOK,sellNav,removeItem,get shop(){return shop},get swap(){return swap},HAMMER_KNOCK,QUEEN_BEE_VX,OCT,get swells(){return swells},WALK_MIN,groundSpd,GROUND_RAMP,get spd(){return spd},chimeStep,chimeNext,CHIME_STEP,CHIME_MAX,METRO_BEAT,METRO_WIN,onBeat,SPRING_HOP,get dams(){return dams},DAM_HP,DAM_FOOD,get eb(){return eb},BEAN_BOX,get bul(){return bul},shot,keys,endlessTier,endlessSp,say,SPR,SPR_ALIAS,iconOf,sprite,drawGirl,collIcon,drawSlotTok,get c(){return c},SFX_BASE,MUS_BASE,get mines(){return mines},get overTab(){return overTab},get overSel(){return overSel},OV_LIST_Y,OV_ROWH,hurt,overTap,OV_NEXT,OV_X,OV_W,OV_TAB_Y,get nameTap(){return nameTap},get nameOpen(){return nameOpen},get menu(){return menu},MENU_ROWS,get OPT(){return OPT},get holdFire(){return holdFire},layout,get G(){return G},get st(){return st},set st(v){st=v},get en(){return en},get chest(){return chest},get slot(){return slot},get shop(){return shop},get setup(){return setup},
   MUS,SONG_IDS,WEAPONS,ITEMS,ACTIVES,addItem,addWeapon,applyRes,befriend,spawnBoss,get mroom(){return mroom},MUS_TABS,saveRun,loadRun,continueRun,setRaw:v=>localStorage.setItem('fl-run',v),get bul(){return bul},get pk(){return pk},get lbv(){return lbv},LB,lbRuns,localRuns,setName,get NAME(){return NAME},boardOf,openBoard,LB_CATS,ASC,AL,unlockAsc,ascOpen,rollItem,tapMenu,SHOP,setChest:c=>{chest=c},TIERS,RAR_POW,rollTier,rollWeapon,openShop,get cn(){return cn},get scents(){return scents},get lionW(){return lionW},get night(){return night},get coll(){return COLL},BOSS_ORDER,get dropped(){return dropped},hurt,equip,takePickup,finite,mk,feed,bearRage,BEAR_SPD,get snacks(){return snacks},CLOV,clovCard,openChest,chamTarget,finite,crownPals,shieldMax,ammoMax,clipEmpty,serpentBonus,dmgMul,goEndless,endBtns,get endSel(){return endSel},get SHIELD_MAX(){return shieldMax()},HEART_ROW,bossChest,get chestS(){return chest},beginStage,priceOf,devStage,neckOf,neckLane,NECK_MAX,spawn,FOES,BIOMES,octoUpd,polarUpd,BEAR,get pwaves(){return pwaves},get floes(){return floes},get bearRush(){return bearRush},get whiteout(){return whiteout},get inks(){return inks},get swells(){return swells},get surge(){return surge},get jetWarn(){return jetWarn},groundSpd,tierOf,foeSpdMul,foeHpAdd,spawnGap,hbox,HIT_H,straightShot,biomeOf,bioTier,rollBiomes,BIOME_BOSSES,devBiome,TH,lob,get lobs(){return lobs},get rwaves(){return rwaves},get caveIn(){return caveIn},get dev(){return dev},shopMul,setChestRaw:c=>{chest=c},get slotS(){return slot},migClassic,setLS:(k,v)=>localStorage.setItem(k,v),copyTarget,get bfx(){return bfx},T4,RAM,T2,PANDA,T3,WOLF,CEN,get moon(){return moon},bioTier,get squall(){return squall},get twister(){return twister},get abyss(){return abyss},updTier5,pushLane,abyssLights,T5,PHX,LEV,CHI,setBfx:v=>{bfx=v}};
 document.fonts?.load('8px "Press Start 2P"');
 const hot=window.claude?.hot;

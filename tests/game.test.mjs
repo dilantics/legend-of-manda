@@ -8,9 +8,9 @@ import { readFileSync } from 'node:fs';
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const code = html.slice(html.lastIndexOf('<script>') + 8, html.lastIndexOf('</script>'));
 
-function boot() {
+function boot(opt = {}) { // opt.ctx: a screen context to record drawing with; opt.createElement: a fake DOM, so baked art is used
   const grad = { addColorStop() {} };
-  const ctx = new Proxy({ createRadialGradient: () => grad }, { get: (t, k) => (k in t ? t[k] : () => {}), set: (t, k, v) => ((t[k] = v), true) });
+  const ctx = opt.ctx || new Proxy({ createRadialGradient: () => grad }, { get: (t, k) => (k in t ? t[k] : () => {}), set: (t, k, v) => ((t[k] = v), true) });
   const canvasL = {}, winL = {};
   const canvas = { getContext: () => ctx, addEventListener: (t, f) => (canvasL[t] = f), focus() {}, getBoundingClientRect: () => ({ top: 0, left: 0, width: 768, height: 480 }), setPointerCapture() {} };
   const param = () => ({ value: 0, setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {} });
@@ -19,7 +19,7 @@ function boot() {
   const frames = [];
   const store = {};
   const g = {
-    document: { getElementById: () => canvas, addEventListener() {}, fonts: null, hidden: false },
+    document: { ...(opt.createElement ? { createElement: opt.createElement } : {}), getElementById: () => canvas, addEventListener() {}, fonts: null, hidden: false },
     localStorage: { getItem: k => store[k] ?? null, setItem: (k, v) => (store[k] = v) },
     matchMedia: () => ({ matches: false, addEventListener() {} }),
     addEventListener: (t, f) => (winL[t] = f),
@@ -166,7 +166,7 @@ test('boss rush: gear card first, random unlimited animal and item, five bosses,
       key('Enter'); assert.equal(T.st, 'play');
     }
   }
-  assert.deepEqual(fought.sort(), ['coyote', 'eagle', 'gator', 'lion', 'queenbee']);
+  assert.deepEqual(fought.sort(), ['alleyraccoon', 'eagle', 'gator', 'lion', 'queenbee']);
   for (let i = 0; i < 300 && T.st === 'play'; i++) step(1);
   assert.equal(T.st, 'ending');
 });
@@ -327,19 +327,90 @@ function bossCycle(T, step, id, extra) {
   return { b, seen };
 }
 
-test('the Coyote Pack Leader howls up pups, fakes out, circles and runs the lure', () => {
+// ---- Alley Raccoon (Roger 2026-12-22): City Plains boss in place of the Coyote Pack Leader ----
+function raccoon(atk, food = 1) { // the raccoon at home, about to start one attack, with Manda holding fire
   const { T, key, step } = boot();
-  step(2); key('a'); key('a'); for (const k of ['s', 's', 's', 's', 's', 's', 'Enter']) key(k);
-  assert.equal(T.P.w, 'frog'); // short reach, so the lure goes unfed and the pack charges
-  let pups = 0, lure = 0, safe = 0, hidden = 0, offHome = false;
-  const { b, seen } = bossCycle(T, step, 'coyote', b => {
-    pups = Math.max(pups, T.en.filter(e => e.type === 'pup' && !e.fed).length);
-    if (T.en.some(e => e.lure)) lure++;
-    if (b.atk && b.atk.id === 'r1' && b.atk.safe != null) safe++;
-    if (b.hidden) hidden++;
+  step(2); for (const k of ['s', 's', 's', 's', 's', 's', 'Enter']) key(k);
+  T.G.phase = 'boss'; T.en.length = 0; T.spawnBoss('alleyraccoon');
+  const b = T.en.find(e => e.type === 'alleyraccoon');
+  b.x = b.home; b.hp = b.max * food; b.drops = 3; b.atk = { id: atk, t: 0 }; b.queue = ['a1'];
+  const at = (l, x = 40) => { T.P.lane = T.P.from = T.P.to = l; T.P.jt = 1; T.P.y = LANES[l]; T.P.x = x };
+  const tick = (n = 1, safe = true) => { for (let i = 0; i < n; i++) { T.P.fire = 9; T.P.hp = T.P.max; if (safe) T.P.inv = 5; step(1) } };
+  const until = (f, max = 900, safe = true) => { for (let i = 0; i < max; i++) { if (f()) return true; tick(1, safe) } return false };
+  return { T, key, step, b, at, tick, until };
+}
+
+test('the Alley Raccoon replaces the coyote in the boss pool and runs all four attacks', () => {
+  const { T, key, step } = boot();
+  step(2); for (const k of ['s', 's', 's', 's', 's', 's', 'Enter']) key(k);
+  assert.ok(T.BOSS_POOL.includes('alleyraccoon') && !T.BOSS_POOL.includes('coyote') && !T.ALL_BOSSES.includes('coyote'));
+  let lids = 0, peels = 0, drops = 0, bags = 0, truck = 0;
+  const { seen } = bossCycle(T, step, 'alleyraccoon', b => {
+    lids = Math.max(lids, T.racLids(b).length);
+    if (b.rac) { peels = Math.max(peels, b.rac.peels.length); drops = Math.max(drops, b.rac.drops.length); bags = Math.max(bags, b.rac.bags.length) }
+    if (b.atk && b.atk.id === 'r1' && b.atk.ph === 'drive') truck++;
   });
   assert.deepEqual([...seen].sort(), ['a1', 'a2', 'a3', 'r1']);
-  assert.ok(pups >= 3 && lure > 0 && safe > 0 && hidden > 0, JSON.stringify({ pups, lure, safe, hidden }));
+  assert.ok(lids >= 1 && peels === 3 && drops > 0 && bags >= 2 && truck > 0, JSON.stringify({ lids, peels, drops, bags, truck }));
+});
+
+test('Lid Rally: 1, 2, then 3 bites knock the lid back, faster each time, and the third return dazes the raccoon', () => {
+  const { T, b, at, until } = raccoon('a1');
+  at(2);
+  const speeds = [];
+  for (const need of [1, 2, 3]) {
+    assert.ok(until(() => T.racLids(b).some(l => !l.back && !(l.hold > 0) && l.x < 260)), 'a lid is coming');
+    const l = T.racLids(b)[0], x0 = l.x; step1(); speeds.push(x0 - l.x);
+    for (let i = 1; i <= need; i++) { assert.equal(l.back, 0, need + ' bites needed'); l.hitCd = 0; assert.equal(T.feed(l, 50, { k: 'shot' }), false) }
+    assert.equal(l.back, 1); assert.ok(l.hp > 0 && !l.fed, 'food never fills a lid');
+    until(() => !l.back || l.dead);
+  }
+  function step1() { until((() => { let n = 0; return () => n++ > 0 })()) }
+  assert.ok(speeds[0] < speeds[1] && speeds[1] < speeds[2], JSON.stringify(speeds));
+  assert.ok(b.daze > 1.5, 'dazed'); assert.equal(b.atk, null); assert.equal(T.racLids(b).length, 0);
+});
+
+test('Lid Rally: a missed lid waits on the left wall, then comes back along your platform; below half food there are 2', () => {
+  const { T, b, at, until } = raccoon('a1', .4);
+  at(2, 150); assert.ok(until(() => T.racLids(b).length === 2), 'two lids'); at(0, 150);
+  assert.ok(until(() => T.racLids(b).some(l => l.dir > 0 && l.hold > 0)));
+  const l = T.racLids(b).find(l => l.dir > 0); assert.ok(l.hold > .4, 'a pause to react'); assert.equal(l.to, 0);
+  assert.ok(until(() => l.dead), 'the raccoon catches it'); assert.equal(l.lane, 0);
+});
+
+test('Flashlight: standing still gets you spotted and rained on; the rain misses you once you move; it turns mid-sweep below half food', () => {
+  const s = raccoon('a2'); s.at(2);
+  assert.ok(s.until(() => s.b.rac && s.b.rac.drops.length > 0), 'spotted');
+  const d = s.b.rac.drops[0]; assert.equal(d.lane, 2); assert.ok(d.t > .5);
+  s.at(4); s.T.P.shield = 0; s.T.P.inv = 0; const hits = s.T.G.hits; s.until(() => d.t <= 0); assert.equal(s.T.G.hits, hits, 'moved away');
+  const h = raccoon('a2', .4); h.at(0, 40); h.tick(30); assert.equal(h.b.atk.ph, 'aim');
+  assert.ok(h.until(() => { if (h.b.atk && h.b.atk.ph === 'sweep') h.at(4, 200); return h.b.atk && h.b.atk.ph === 'turn' }), 'turned');
+  const n = raccoon('a2'); n.at(0, 40); let turned = false;
+  n.until(() => { const a = n.b.atk; if (a && a.ph === 'turn') turned = true; if (a && a.ph === 'sweep') n.at(4, 200); return !a }, 1500); assert.equal(turned, false, 'not above half food');
+});
+
+test('Trash Day: a peel slides Manda toward the raccoon, and a peel under the raccoon dazes it', () => {
+  const s = raccoon('a3'); s.at(2); s.until(() => s.b.atk.ph === 'warn');
+  s.b.rac.peels.length = 0; s.b.rac.peels.push({ lane: 2, x: 44, t: 1, sx: 0, sy: 0 }); s.tick(20);
+  assert.ok(s.T.P.x > 80, 'slid right: ' + s.T.P.x); assert.equal(s.b.rac.peels.length, 0, 'used up');
+  const r = raccoon('a3'); r.at(2); r.until(() => r.b.atk.ph === 'warn');
+  r.b.rac.peels.length = 0; r.b.rac.peels.push({ lane: 2, x: 200, t: 1, sx: 0, sy: 0 });
+  assert.ok(r.until(() => r.b.daze > 0), 'slipped'); assert.ok(r.b.x > 60, 'stops before reaching you: ' + r.b.x);
+  assert.ok(r.until(() => !r.b.atk, 1500)); assert.equal(r.b.rac.peels.length, 0, 'peels are cleared');
+});
+
+test('Garbage Truck: your platform is always in the headlights, the other two are clear of the truck, and it ends in a daze', () => {
+  for (const lane of [0, 1, 2, 3, 4]) {
+    const s = raccoon('r1'); s.at(lane); s.tick(2);
+    const a = s.b.atk; assert.ok(lane >= a.s && lane <= a.s + 2, 'lane ' + lane + ' in ' + a.s); assert.ok(a.pt > .8);
+    const free = [0, 1, 2, 3, 4].filter(l => l < a.s || l > a.s + 2); assert.equal(free.length, 2);
+    for (const l of [...free, lane]) {
+      const q = raccoon('r1'); q.at(lane); q.tick(2); q.b.atk.s = a.s; q.at(l); q.until(() => q.b.atk.ph === 'drive');
+      q.b.rac.bags.length = 0; q.T.P.shield = 0; q.T.P.inv = 0; const h = q.T.G.hits; q.until(() => q.b.atk.ph !== 'drive', 900, false);
+      assert.equal(q.T.G.hits > h, l === lane, 'platform ' + l + ' with truck on ' + a.s);
+    }
+  }
+  const s = raccoon('r1'); s.at(2); assert.ok(s.until(() => s.b.daze > 0, 1200)); assert.equal(s.b.hidden, 0); assert.ok(s.b.daze > 2.5); assert.equal(s.b.atk, null);
 });
 
 test('the Alligator: eyes, death roll, tail swipes on 3 random platforms, and the pond floods all but the middle', () => {
@@ -549,7 +620,7 @@ test('rhino beetle knocks animals back instead of pushing Manda into them', () =
 });
 
 test('bosses roam and stalk the player between attacks, and every attack still plays out cleanly', () => {
-  for (const id of ['eagle', 'lion', 'coyote', 'gator', 'queenbee']) {
+  for (const id of ['eagle', 'lion', 'alleyraccoon', 'gator', 'queenbee']) {
     const { T, key, step } = boot();
     step(2); for (const k of ['s', 's', 's', 's', 's', 's', 'Enter']) key(k);
     T.G.phase = 'fight'; T.en.length = 0; T.spawnBoss(id);
@@ -937,7 +1008,7 @@ test('stage 5 is the boss fight itself; beating it heals, half-refills ammo and 
   assert.equal(T.G.stage, 5); assert.equal(T.G.phase, 'reward'); assert.ok(T.G.bossT > 0);
   for (let i = 0; i < 200 && T.G.phase !== 'boss'; i++) { heal(); step(1); }
   assert.equal(T.G.phase, 'boss');
-  assert.ok(T.en.every(e => e.d.boss || e.type === 'pup' || e.type === 'hornet'), 'no regular animal wave first');
+  assert.ok(T.en.every(e => e.d.boss || e.type === 'canlid' || e.type === 'hornet'), 'no regular animal wave first');
   const boss = T.en.find(e => e.d.boss);
   T.P.max = 6; T.P.hp = 2; T.P.ammo.owl = 0; T.G.bossHit = 1;
   T.befriend(boss, true);
@@ -1636,7 +1707,7 @@ test('time for bed: arrows move down the list and the bar says what the picked o
 });
 
 test('boss fights drop a powerup at 70% food left, a brown ammo box at 50% and another powerup at 30%', () => {
-  for (const id of ['eagle', 'lion', 'coyote', 'gator', 'queenbee']) {
+  for (const id of ['eagle', 'lion', 'alleyraccoon', 'gator', 'queenbee']) {
     const { T, step } = startRun();
     T.G.phase = 'fight'; T.spawnBoss(id); const b = T.en.find(e => e.d.boss); T.pk.length = 0;
     step(5); assert.equal(T.pk.length, 0, id + ': nothing at full');
@@ -3765,4 +3836,66 @@ test('wolf pack hunt: shots mark prey for 2 s, marked hits ramp fire rate, unmar
   let n = 0; while (!(g.wolfT > 0) && n++ < 120) { g.x = 150; step(1) }
   assert.ok(g.wolfT > 0, 'new prey got marked');
   assert.ok(T.P.wolfN <= 3, `ramp reset (now ${T.P.wolfN})`);
+});
+
+test('active item button: a cooldown ring fills clockwise around it in the item colour, gold when ready', () => {
+  const { T } = startRun();
+  T.setActive('snackbag'); const a = T.ACTIVES.find(x => x.id === 'snackbag');
+  T.P.actC = a.charge / 4; assert.equal(T.actFrac(), .25);
+  const arcs = []; const c = T.c, orig = c.arc;
+  c.arc = (x, y, r, s, e) => arcs.push({ r, sweep: e - s });
+  c.strokeStyle = ''; T.drawButtons(1);
+  const ring = arcs.find(x => Math.abs(x.sweep - Math.PI / 2) < 1e-6);
+  assert.ok(ring, 'a quarter arc for 25% elapsed');
+  assert.equal(c.strokeStyle, a.col, 'drawn in the item colour');
+  T.P.actC = a.charge; assert.equal(T.actFrac(), 1); arcs.length = 0; T.drawButtons(1);
+  assert.ok(!arcs.some(x => Math.abs(x.sweep - 2 * Math.PI) < 1e-6 && x.r < 20 && c.strokeStyle === a.col), 'no colour arc once ready');
+  c.arc = orig; T.P.act = null; assert.equal(T.actFrac(), 0); T.drawButtons(1);
+});
+
+test('electric eel, jellyfish, anglerfish and goose spend no ammo when the attack feeds nobody', () => {
+  for (const id of ['eel', 'jellyfish', 'anglerfish', 'goose']) {
+    assert.ok(T0().FREE_MISS.includes(id));
+    // nothing in reach: an animal far away keeps the gun "firing" but untouched
+    let r = gunRange(id, 60, [370]); const far = r.grubs[0];
+    assert.equal(far.hp, 500, id + ' out of reach'); assert.equal(r.T.P.ammo[id], r.T.ammoMax(id), id + ': no ammo spent on misses');
+    // something in reach: ammo goes down
+    r = gunRange(id, 60, [r.T.P.x + 30]);
+    assert.ok(r.grubs[0].hp < 500, id + ' feeds');
+    assert.ok(r.T.P.ammo[id] < r.T.ammoMax(id), id + ': ammo spent on hits');
+  }
+});
+function T0() { return startRun().T }
+
+// counts what a frame costs to draw, with a DOM so the baked-art path runs (the other tests run without one)
+function paintCounter() {
+  const n = { screenRects: 0, stamps: 0, gradients: 0, canvases: 0 };
+  const mkCtx = screen => new Proxy({
+    createRadialGradient: () => { n.gradients++; return { addColorStop() {} } },
+    fillRect: () => { if (screen) n.screenRects++ }, drawImage: () => { n.stamps++ }
+  }, { get: (t, k) => (k in t ? t[k] : () => {}), set: (t, k, v) => ((t[k] = v), true) });
+  return { n, ctx: mkCtx(true), createElement: () => { n.canvases++; const x = mkCtx(false); return { getContext: () => x } } };
+}
+
+test('frame cost: sprites, platforms and bamboo are baked once, then stamped', () => {
+  const pc = paintCounter(), { T, key, step, heal } = boot(pc);
+  step(2); for (const k of ['s', 's', 's', 's', 's', 's', 'Enter']) key(k);
+  T.G.stage = 8; T.G.bio[6] = 'BAMBOO GROVE'; T.G.quota = 1e9; T.P.act = 'picnic';
+  for (let i = 0; i < 30; i++) { heal(); step(1) }
+  const made = pc.n.canvases;
+  assert.ok(made > 0, 'art was baked');
+  T.en.length = 0; pc.n.screenRects = 0; pc.n.stamps = 0;
+  step(1);
+  assert.ok(pc.n.screenRects < 160, 'an empty bamboo stage draws few boxes, got ' + pc.n.screenRects); // was over 500 before baking
+  assert.ok(pc.n.stamps >= 5 + 16, 'platforms and stalks are stamped');
+  for (let i = 0; i < 60; i++) { heal(); step(1) }
+  assert.equal(pc.n.canvases, made, 'nothing is baked again on later frames');
+});
+
+test('frame cost: the Abyssal Trench reuses one light instead of making gradients every frame', () => {
+  const pc = paintCounter(), { T, key, step, heal } = boot(pc);
+  step(2); for (const k of ['s', 's', 's', 's', 's', 's', 'Enter']) key(k);
+  T.G.stage = 22; T.G.bio[21] = 'ABYSSAL TRENCH'; T.G.quota = 1e9;
+  for (let i = 0; i < 300; i++) { heal(); T.P.inv = 1; step(1) }
+  assert.equal(pc.n.gradients, 1);
 });
