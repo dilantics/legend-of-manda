@@ -225,7 +225,7 @@ const FOES={
   deepurchin:{name:'DEEP URCHIN',tip:'SPIKES SITTING ON A PLATFORM',w:9,h:9,hp:8,sp:[0,0],pts:50,col:'#2c183c',from:99,wt:1},
   vampiresquid:{name:'VAMPIRE SQUID',tip:'CLOAKS, THEN DARTS',w:13,h:11,hp:5,sp:[36,44],pts:60,col:'#581828',from:99,wt:1.1},
   viperfish:{name:'VIPERFISH',tip:'FAST NEEDLE SHOTS',w:16,h:7,hp:4,sp:[40,48],pts:55,col:'#4aa8ff',from:99,wt:1,ranged:1},
-  leviathan:{name:'LEVIATHAN',tip:'PULL, BEAM, COILS, DARKNESS',w:40,h:24,hp:160,sp:[40,40],pts:3800,col:'#1e3a5a',from:99,wt:0,boss:1,big:1,hl:2,song:'undertow'},
+  leviathan:{name:'LEVIATHAN',tip:'YOU ARE SINKING: HOP DOWN',w:40,h:24,hp:160,sp:[40,40],pts:3800,col:'#1e3a5a',from:99,wt:0,boss:1,big:1,hl:2,song:'undertow'},
   // Skyward Citadel (boss: the Chimera). Gusts push you up and down.
   cloudfinch:{name:'CLOUD FINCH',tip:'COMES IN THREES',w:9,h:7,hp:2,sp:[45,55],pts:25,col:'#94a6be',from:99,wt:2},
   flyingsquirrel:{name:'FLYING SQUIRREL',tip:'GLIDES DOWN PLATFORMS',w:13,h:8,hp:3,sp:[40,50],pts:40,col:'#8c5a3c',from:99,wt:1.6},
@@ -3131,7 +3131,14 @@ const T5={emberT:1,lavaT:3,ventWarn:1,ventOn:2,ventGap:8,gustWarn:1,gustGap:8,gu
   boarSnort:.5,boarV:2.5,crabCool:4,ballV:220,flameV:200,toadPuff:.5,pantherLeap:.5,
   curlT:2,lungeD:40,cloakT:1.5,needleV:300,pulseV:110,
   goatButt:.5,falconHover:.7,falconStoop:.5,cloudHp:4,cloudBack:3,gustV:180,fishCd:2.5,condorCd:2.8,featherV:150};
-const LEV={pull:3,pullRage:4,pullGap:1,beamWarn:.8,beamOn:.6,coilWarn:.6,coilOn:4,flash:.2,dark:3,rushWarn:1.2,rushV:360};
+const LEV={x:344,w:40,h:166, // the whole right wall is its body, so any platform can feed it
+  sink:3,sinkWarn:.9,slide:.3,slow:.1, // every 3 s all slides up one platform; each platform further down makes her animals 10% slower
+  dim:[.5,.62,.74,.82], // how dark each depth is
+  coilWarn:.95,coilOn:9,coilGap:30, slamR:32,slamT:.85,slamLock:[.68,.62,.58], pull:52,pullT:5,junkGap:.6,junkV:185, // the tail
+  ribWarn:[1.05,.96,.9],ribGap:26, beats:6,beatGap:.85,waveV:230, rain:10,rainGap:.38,rainWarn:.7,rainR:11, // the ribs
+  climb:6,climbWarn:[.8,.76,.72,.68,.64,.62], rakes:[.62,.56,.5,.47],rakeR:15,rakeGap:84, handV:82,handT:5.5,handR:13, // the claws
+  suck:76,suckT:2.6,teeth:4,teethGap:.85,teethV:300, gazeV:86,gazeA:170,gazeR:22,gazeT:6,gazeBite:.45, bites:[.74,.68,.62],biteV:620, // the face
+  fallT:6.4,rowGap:1,rowV:150,rowHole:34,mouthWarn:1.05}; // Free Fall
 const CHI={moonT:12,weak:.1,none:.25,ransom:.1, // the moons; the share of its health to deal to get a stolen animal back
   track:.3,lock:[.36,.31,.27],air:.26,pounceR:28, // Pounce Chain
   stormT:4,boltWarn:.6,forkWarn:1.15,forkV:760, // Thunderstorm, Forked Path
@@ -3148,12 +3155,11 @@ function abyssLights(){
     else if(e.type==='combjelly')o.push([cx,cy,30]);
     else if(e.type==='abyssangler')o.push([e.x-3,e.y-e.hop-11,30]);
     else if(e.type==='viperfish'&&(e.aim||e.lit>0))o.push([cx,cy,30]);
-    else if(e.type==='leviathan'&&!e.surge)o.push([e.x+12,e.y-e.hop-14,e.charge||e.rage?46:34]);
-    else if(e.type==='leviathan')o.push([e.x+12,e.y-e.hop-17,12])}
+}
   for(const p of pk)if(!p.dead)o.push([p.x+3,L[p.lane]-6,12]);
   for(const k of cn)if(!k.dead)o.push([k.x+2,k.y+3,8]);
   for(const b of eb)if(!b.dead&&b.t5)o.push([b.x+2,b.y+1,12]);
-  for(const f of bfx)if(f.k==='cloud')o.push([f.x,f.y,26]);else if((f.k==='beam'&&f.t>=f.warn)||(f.k==='coil'&&f.t>=f.warn))o.push([W/2,L[f.lane]-10,0]);
+  for(const f of bfx)if(f.k==='cloud')o.push([f.x,f.y,26]);
   return o;
 }
 let dk=null;
@@ -3166,12 +3172,13 @@ function drawAbyss(){
   if(!dk){if(typeof document==='undefined'||!document.createElement)return;dk=document.createElement('canvas');dk.width=W;dk.height=H}
   const d=dk.getContext&&dk.getContext('2d');if(!d)return;
   d.globalCompositeOperation='source-over';d.clearRect(0,0,W,H);
-  const surge=en.some(e=>e.type==='leviathan'&&e.surge);
-  d.fillStyle='rgba(2,4,12,'+((surge?.97:.88)*abyss).toFixed(3)+')';d.fillRect(0,22,W,H-22);
+  const lv=levi();
+  d.fillStyle='rgba(2,4,12,'+((lv?LEV.dim[lv.depth]:.88)*abyss).toFixed(3)+')';d.fillRect(0,22,W,H-22);
   d.globalCompositeOperation='destination-out';
-  for(const[x,y,r]of surge?abyssLights().filter(l=>l[2]===12||l[2]===8||l[2]===44).map(l=>l[2]===44?[l[0],l[1],22]:l):abyssLights()){if(r<=0||x+r<0||x-r>W)continue; // off-screen lights are skipped
+  for(const[x,y,r]of abyssLights()){if(r<=0||x+r<0||x-r>W)continue; // off-screen lights are skipped
     d.drawImage(lightStamp(),x-r,y-r,r*2,r*2)}
   d.globalCompositeOperation='source-over';
+  if(lv&&lv.off>0)c.drawImage(dk,0,-lv.off);
   c.drawImage(dk,0,0);
 }
 function updTier5(dt){
@@ -3212,24 +3219,20 @@ function updTier5(dt){
     else if(f.k==='trail'){if(onLane(f.lane,f.x,10))hurt('PHOENIX')}
     else if(f.k==='venom'){if(onLane(f.lane,f.x,10)){P.inkT=INK_SLOW;hurt(f.by||'CHIMERA')}}
     else if(f.k==='burn'){if(f.t>=f.warn&&P.lane===f.lane&&P.jt>=1)hurt(f.vent?'LAVA VENT':'PHOENIX')}
-    else if(f.k==='coil'){if(f.t>=f.warn&&onLane(f.lane,f.x+12,14))hurt('LEVIATHAN')}
-    else if(f.k==='beam'){if(f.t>=f.warn&&f.lanes.includes(P.lane)&&P.jt>=1&&P.x<f.x)hurt('LEVIATHAN')}
-    else if(f.k==='rush'){if(f.t>=0){f.x-=LEV.rushV*dt;if(onLane(f.lane,f.x+10,16))hurt('LEVIATHAN')}}
     else if(f.k==='bolt'){if(!f.hit&&f.t>=f.warn){f.hit=1;shake=Math.max(shake,.1);sfx('thud');if(onLane(f.lane,f.x,10))hurt('CHIMERA')}}
     else if(f.k==='gust'){if(!f.done&&f.t>=f.warn){f.done=1;pushLane(f.dir);sfx('swoop');
       // STORM GUST: lightning chases Manda onto the platform the wind threw her to - move again or get hit
       if(f.bolt)bfx.push({k:'bolt',lane:P.jt<1?P.to:P.lane,x:clamp(P.x+4,10,W-10),t:0,warn:T5.gustBolt,storm:1})}}
   }
   const life={ember:T5.emberT,lava:T5.lavaT,trail:PHX.trailT,venom:3,cloud:1.5};
-  bfx=bfx.filter(f=>life[f.k]?f.t<life[f.k]:f.k==='burn'?f.t<f.warn+f.on:f.k==='coil'?f.t<f.warn+f.on:f.k==='beam'?f.t<f.warn+f.on:f.k==='rush'?f.x>-40:f.k==='bolt'?f.t<f.warn+.25:f.k==='gust'?f.t<f.warn+.4:f.k==='icespike'?f.t<f.warn+f.on+.3:f.k==='rock'?f.t<f.warn+.5:f.k==='alert'?f.t<f.warn:f.k==='bone'?f.t<T4.boneT:f.k==='dust'?f.t<T4.dustT:f.k==='frost'?f.t<T4.frostT:f.k==='seed'?f.t<f.warn+.3:f.k==='sweep'?f.x>-12:f.k==='wshadow'?f.x>-50:f.k==='wpuff'?(f.t<WOLF.puffT&&f.x>-10&&f.x<W+10):f.k==='safe'?f.t<f.dur:f.k==='owlshadow'?f.t<f.warn+.1:f.k==='cdust'?f.t<f.warn+.2:f.k==='spark'?f.t<.25:false);
-  // shots on a platform with a Leviathan coil or a manta's cloud in the way hit that instead
+  bfx=bfx.filter(f=>life[f.k]?f.t<life[f.k]:f.k==='burn'?f.t<f.warn+f.on:f.k==='bolt'?f.t<f.warn+.25:f.k==='gust'?f.t<f.warn+.4:f.k==='icespike'?f.t<f.warn+f.on+.3:f.k==='rock'?f.t<f.warn+.5:f.k==='alert'?f.t<f.warn:f.k==='bone'?f.t<T4.boneT:f.k==='dust'?f.t<T4.dustT:f.k==='frost'?f.t<T4.frostT:f.k==='seed'?f.t<f.warn+.3:f.k==='sweep'?f.x>-12:f.k==='wshadow'?f.x>-50:f.k==='wpuff'?(f.t<WOLF.puffT&&f.x>-10&&f.x<W+10):f.k==='safe'?f.t<f.dur:f.k==='owlshadow'?f.t<f.warn+.1:f.k==='cdust'?f.t<f.warn+.2:f.k==='spark'?f.t<.25:false);
+  // shots on a platform with a manta's cloud in the way hit that instead
   for(const b of bul){if(b.dead||b.k==='lob')continue;const ln=laneShot(b.y);
-    for(const f of bfx)if(f.k==='coil'&&f.t>=f.warn&&f.lane===ln&&b.x>f.x&&b.x<f.x+24){b.dead=1;burst(b.x,b.y,'#3affd0',3)}
-      else if((f.k==='bone'||f.k==='dust')&&!b.dead&&f.lane===ln&&Math.abs(b.x-f.x)<(f.k==='dust'?9:6)){b.dead=1;burst(b.x,b.y,f.k==='dust'?'#c8b0a2':'#ebe4d8',3)}
+    for(const f of bfx)if((f.k==='bone'||f.k==='dust')&&!b.dead&&f.lane===ln&&Math.abs(b.x-f.x)<(f.k==='dust'?9:6)){b.dead=1;burst(b.x,b.y,f.k==='dust'?'#c8b0a2':'#ebe4d8',3)}
     if(!b.dead&&!b.vy)for(const e of en)if(e.type==='cloudmanta'&&!e.fed&&e.cloud>0&&e.lane===ln&&b.x>e.x-26&&b.x<e.x-2){b.dead=1;burst(b.x,b.y,'#ffffff',3);
       if((e.cloud-=b.dmg||1)<=0){e.cloud=0;e.cloudT=T5.cloudBack;burst(e.x-14,e.y-8,'#ffffff',10);sfx('pop')}break}
     if(!b.dead&&!(b.pierce>=99)&&cenWall(b.x+b.w/2,b.y+b.h/2,5)){b.dead=1;burst(b.x,b.y,'#ffd84a',3);sfx('tink')}} // the centipede's body stops shots (not the ones that pierce everything)
-  if(!en.some(e=>e.d.boss&&!e.fed))bfx=bfx.filter(f=>f.k!=='coil'&&f.k!=='beam'&&f.k!=='rush'&&!(f.k==='bolt'&&!f.storm)&&!(f.k==='burn'&&!f.vent)&&f.k!=='wshadow'&&f.k!=='safe');
+  if(!en.some(e=>e.d.boss&&!e.fed))bfx=bfx.filter(f=>!(f.k==='bolt'&&!f.storm)&&!(f.k==='burn'&&!f.vent)&&f.k!=='wshadow'&&f.k!=='safe');
 }
 // lobs that land and leave something behind
 function t5Land(b){
@@ -4279,38 +4282,211 @@ function drawPhxFx(){
   if(e.expo>.02&&!e.fall){const x=R(P.x)-4,y=R(P.y)-28,k=e.expo;box(x-1,y-1,18,5,C.dark);box(x,y,R(16*k),3,k>.6&&on?'#fff':D?'#ff6a24':'#7ac8ff');if(!e.safe)txt(D?'HOT':'COLD',R(P.x)+4,y-9,D?C.hp:'#7ac8ff',8,'center')}
 }
 // ---------- LEVIATHAN: Abyssal Trench boss. Only its head takes food; its coils are hazards that block shots ----------
-function levEnd(e){e.gape=0;e.charge=0;e.surge=0;bossEnd(e)}
+// ---------- LEVIATHAN: "Dragged Down", Abyssal Trench boss (Roger 2026-12-23) ----------
+// The fight is one long sink into the trench. Every 3 s everything slides up one platform, Manda too; on the top one she is scraped along its body.
+// The further down she stands, the slower her animals attack (0, 10, 20, 30, 40%). Its body lines the right wall: each quarter of its health is a
+// new depth with a new part of it and 3 attacks of its own: tail, ribs, claws, and at the bottom its face. The ultimate is always Free Fall.
+const levi=()=>en.find(e=>e.type==='leviathan'&&!e.fed&&e.dz);
+const LEV_DEPTHS=[['THE TAIL','SOMETHING HUGE IS DOWN HERE'],['THE RIBS','YOU CAN HEAR ITS HEART'],['THE CLAWS','IT KNOWS YOU ARE HERE'],['THE FACE','THERE IS NOWHERE LEFT TO SINK']];
+const levAt=()=>P.jt<1?P.to:P.lane;
+const levSlow=()=>levi()?1-LEV.slow*levAt():1; // her attack speed
+function levEnd(e){e.atk=null;bossEnd(e)}
+// a hazard: a stretch x0..x1 of platform l (or of all of them), shown for warn seconds, then it hurts for on seconds
+const levPut=(e,k,l,x0,x1,warn,on,o)=>{const h={k,l,x0,x1,t:0,warn,on,...o};e.dz.push(h);return h};
+// a thing that flies along platform l; it waits at the edge for `wait` seconds first
+const levFly=(e,k,l,x,v,r,wait,o)=>{if(l>=0&&l<5)e.fly.push({k,l,x,v,r,wait:wait||0,...o})};
+// everything slides up one platform. The picture catches up in .3 s (e.off), so what she sees is one smooth slide
+function levSink(e){
+  e.off=36;e.drops=(e.drops||0)+1;shake=Math.max(shake,.12);sfx('thud');
+  if(levAt()===0){P.lane=P.from=P.to=0;P.jt=1;P.y=L[0];hurt('LEVIATHAN');burst(P.x+4,L[0]+18,'#3affd0',12)}
+  else if(P.jt<1&&P.from>0){P.from--;P.to--;P.lane=Math.max(0,P.lane-1);P.y-=36}
+  else{P.lane=P.from=P.to=levAt()-1;P.jt=1;P.y=L[P.lane]}
+  for(const o of[bul,eb,cn,pt,hz])for(const q of o)q.y-=36;
+  for(const b of bul){if(b.ricoY!=null)b.ricoY-=36;if(b.y<TOP-6)b.dead=1}
+  for(const o of[pk,snacks,puddles,dams,mines,allies,e.dz,e.fly])for(const q of o){if(q.lane!=null)q.lane--;if(q.l!=null)q.l--}
+  pk=pk.filter(q=>q.lane>=0);snacks=snacks.filter(q=>q.lane>=0);puddles=puddles.filter(q=>q.lane>=0);dams=dams.filter(q=>q.lane>=0);mines=mines.filter(q=>q.lane>=0);allies=allies.filter(q=>q.lane>=0);
+  e.dz=e.dz.filter(q=>q.l==null||q.l>=0);e.fly=e.fly.filter(q=>q.l>=0);
+  const a=e.atk;if(a){if(a.oy!=null)a.oy-=36;if(a.hy!=null)a.hy=Math.max(TOP+10,a.hy-36)}
+}
+function levHaz(e,dt){
+  const px=P.x+4;
+  for(const h of e.dz){const was=h.t<h.warn;h.t+=dt;if(was&&h.t>=h.warn&&!h.quiet){shake=Math.max(shake,.16);sfx(h.snd||'thud')}
+    if(h.t>=h.warn&&h.t<h.warn+h.on&&px>h.x0-3&&px<h.x1+3&&(h.l==null||(P.lane===h.l&&P.jt>=1)))hurt('LEVIATHAN')}
+  e.dz=e.dz.filter(h=>h.t<h.warn+h.on);
+  for(const f of e.fly){if(f.wait>0){f.wait-=dt;continue}f.x+=f.v*dt;if(onLane(f.l,f.x,f.r+3))hurt('LEVIATHAN')}
+  e.fly=e.fly.filter(f=>f.x>-40&&f.x<W+40);
+}
+const levPull=(v,dt)=>{if(!P.sink&&!P.hug)P.x=clampX(P.x+v*dt)};
+const levNear=(x,lo,hi)=>{const d=rnd(lo,hi),s=rng()<.5?-1:1,o=x+s*d;return o<34||o>290?x-s*d:o}; // a spot lo..hi px to one side of x
 function levUpd(e,dt){
-  e.rage=!!e.surged&&e.hp<e.max/2;
-  if(e.daze>0){e.daze-=dt;return}
-  if(e.x>e.home&&!e.atk){e.x=Math.max(e.home,e.x-e.sp*dt);return}
-  if(!e.ih)e.hop=2+Math.sin(e.t*2)*2;
-  if(!e.atk){bossWander(e,dt);e.gap-=dt;if(e.gap<=0&&!e.ih)bossNext(e);return}
-  const a=e.atk;a.t+=dt;
-  if(a.id==='a1'){
-    // VORTEX PULL: jaws open; for 3 s (4 s enraged) a whirlpool drags Manda one platform toward it every second.
-    // The whirlpool right in front of its mouth bites.
-    const dur=e.rage?LEV.pullRage:LEV.pull;
-    if(!a.ph){a.ph='pull';e.gape=1;a.next=.5;sfx('growl')}
-    if((a.next-=dt)<=0&&a.t<dur){a.next=LEV.pullGap;if(P.lane!==e.lane){pushLane(Math.sign(e.lane-P.lane));sfx('swoop')}}
-    if(onLane(e.lane,e.x-24,24))hurt('LEVIATHAN');
-    if(a.t>=dur)levEnd(e);
-  }else if(a.id==='a2'){
-    // PRESSURE SWEEP: glows 0.8 s, then a beam covers three platforms next to each other (around you); two stay safe
-    if(!a.ph){a.ph='glow';e.charge=1;const s=clamp(P.lane-1,0,2);bfx.push({k:'beam',lanes:[s,s+1,s+2],x:e.x,t:0,warn:LEV.beamWarn,on:LEV.beamOn});sfx('windup')}
-    if(a.ph==='glow'&&a.t>=LEV.beamWarn){a.ph='fire';shake=Math.max(shake,.15);sfx('zap')}
-    if(a.t>=LEV.beamWarn+LEV.beamOn+.5)levEnd(e);
-  }else if(a.id==='a3'){
-    // COIL WALL: a coil of its body rises through your platform (two when enraged) for 4 s; it hurts and stops shots
-    if(!a.ph){a.ph='rise';const put=l=>bfx.push({k:'coil',lane:l,x:clamp(P.x+50,40,e.x-40),t:0,warn:LEV.coilWarn,on:LEV.coilOn});put(P.lane);if(e.rage)put(clamp(P.lane+(rng()<.5?-1:1),0,4));sfx('thud')}
-    if(a.t>=LEV.coilWarn+1.2)levEnd(e);
-  }else if(a.id==='r1'){
-    // BIOLUM SURGE: a flash, then pitch dark for 3 s but its eyes; it charges once down a platform that flashes first.
-    // After the surge, once under half food, its stripes stay lit and pulls last longer.
-    if(!a.ph){a.ph='flash';a.flash=LEV.flash;sfx('zap');say('BIOLUM SURGE!','WATCH FOR ITS EYES',C.hp)}
-    if(a.ph==='flash'&&a.t>=LEV.flash){a.ph='dark';e.surge=1;bfx.push({k:'rush',lane:P.lane,x:W+20,t:-LEV.rushWarn})}
-    if(a.t>=LEV.flash+LEV.dark){e.surge=0;e.surged=1;levEnd(e)}
+  if(!e.dz){e.dz=[];e.fly=[];e.depth=0;e.sinkT=LEV.sink+2;e.off=0;e.w=LEV.w;e.h=LEV.h;e.x=W+6}
+  e.swoop=1;e.y=L[4];e.lane=levAt();e.off=Math.max(0,(e.off||0)-dt*36/LEV.slide); // it is on every platform at once
+  if(e.x>LEV.x){e.x=Math.max(LEV.x,e.x-60*dt);return}
+  const a=e.atk,falling=a&&a.id==='r1';
+  if(!falling&&(e.sinkT-=dt)<=0){e.sinkT=LEV.sink;levSink(e)}
+  levHaz(e,dt);
+  if(!a){
+    const d=Math.min(3,Math.floor((1-e.hp/e.max)*4));
+    if(d>e.depth){e.depth=d;e.seen=0;e.gap=Math.max(e.gap,2);e.sinkT=Math.min(e.sinkT,.9);say(...LEV_DEPTHS[d],C.hp);shake=Math.max(shake,.4);sfx('growl')}
+    if(e.gap>0)e.gap-=dt;if(e.gap<=0)bossNext(e);return}
+  a.t+=dt;a.pt=(a.pt||0)-dt;if(a.d==null)a.d=e.depth;
+  const px=P.x+4,at=levAt(),k=falling?'r1':a.d+a.id;
+  if(k==='r1'){
+    // R, FREE FALL: the sinking stops being slow. Rows of bones rush up from below, each with one hole; its mouth is waiting at the end
+    if(!a.ph){a.ph='fall';a.rows=[];a.next=.3;a.gx=px;e.dz=[];e.fly=[];say('FREE FALL!','STEER THROUGH THE HOLES',C.hp);sfx('swoop')}
+    if(a.ph==='fall'){
+      if((a.next-=dt)<=0&&a.t<LEV.fallT-1.4){a.next=LEV.rowGap;a.gx=levNear(a.gx,22,60);a.rows.push({y:H+LEV.rowV*.9,x:a.gx})}
+      const v=LEV.rowV*(1+.06*a.d);
+      for(const r of a.rows){const y0=r.y;r.y-=v*dt;const py=P.y-9;if(y0>=py-5&&r.y<=py+5&&Math.abs(px-r.x)>LEV.rowHole-3)hurt('LEVIATHAN')}
+      a.rows=a.rows.filter(r=>r.y>0);
+      if(a.t>=LEV.fallT&&!a.rows.length){a.ph='mouth';a.pt=LEV.mouthWarn+.75;const g=levNear(px,20,55);a.gx=g;levPut(e,'jaw',null,0,g-24,LEV.mouthWarn,.4,{snd:'chomp'});levPut(e,'jaw',null,g+24,W,LEV.mouthWarn,.4,{quiet:1});say('IT IS WAITING','GET BETWEEN THE TEETH',C.hp);sfx('growl')}}
+    else if(a.pt<=0){e.sinkT=LEV.sink;levEnd(e)}
+  // ---- depth 1: the tail ----
+  }else if(k==='0a1'){
+    // Q, SQUEEZE: the tail winds round her platform and the one below, all but one opening. It stays there until it has slid off the top. Twice
+    if(!a.ph){a.ph=1;a.k=0;a.pt=0;say('SQUEEZE!','GET TO THE OPENING, OR AWAY',C.hp)}
+    if(a.pt<=0){if(a.k++<2){a.pt=2.6;const g=levNear(px,32,78);for(const l of at<4?[at,at+1]:[4]){levPut(e,'coil',l,0,g-LEV.coilGap,LEV.coilWarn,LEV.coilOn,{snd:'snap'});levPut(e,'coil',l,g+LEV.coilGap,W,LEV.coilWarn,LEV.coilOn,{quiet:1})}sfx('windup')}else levEnd(e)}
+  }else if(k==='0a2'){
+    // W, TAIL SLAM: a wide shadow follows her, stops, and the tail comes down through every platform. 3 times
+    if(!a.ph){a.ph='track';a.k=0;a.pt=LEV.slamT;say('TAIL SLAM!','WALK OUT OF THE SHADOW',C.hp)}
+    if(a.ph==='track'){a.x=px;if(a.pt<=0){const w=LEV.slamLock[a.k];a.ph='lock';a.pt=w+.35;levPut(e,'slam',null,a.x-LEV.slamR,a.x+LEV.slamR,w,.25,{snd:'boom'});sfx('windup')}}
+    else if(a.pt<=0){if(++a.k<3){a.ph='track';a.pt=LEV.slamT*.6}else levEnd(e)}
+  }else if(k==='0a3'){
+    // E, UNDERTOW: the water drags her towards its spines, and wreckage is dragged along with her, two platforms at a time
+    if(!a.ph){a.ph=1;a.next=.5;levPut(e,'spines',null,306,W,.8,LEV.pullT,{quiet:1});say('UNDERTOW!','SWIM LEFT, MIND THE WRECKAGE',C.hp);sfx('swoop')}
+    if(a.t>.5&&a.t<LEV.pullT+.6)levPull(LEV.pull,dt);
+    if((a.next-=dt)<=0&&a.t<LEV.pullT-.6){a.next=LEV.junkGap*1.4;const o=at===0?1:at===4?3:at+(rng()<.5?-1:1),ls=rng()<.7?[at,at===0?3:at===4?1:2*at-o]:[at];for(const l of ls)levFly(e,'junk',l,-10,LEV.junkV,8,.5)}
+    if(a.t>=LEV.pullT+.9)levEnd(e);
+  // ---- depth 2: the ribs ----
+  }else if(k==='1a1'){
+    // Q, RIB CAGE: the ribs close from both sides over every platform and leave one narrow gap. 3 times, the gap elsewhere each time
+    if(!a.ph){a.ph=1;a.k=0;a.pt=0;say('RIB CAGE!','RUN TO THE GAP',C.hp)}
+    if(a.pt<=0){if(a.k<3){const w=LEV.ribWarn[a.k++],g=levNear(px,30,82);a.pt=w+.75;levPut(e,'rib',null,0,g-LEV.ribGap,w,.35,{snd:'snap'});levPut(e,'rib',null,g+LEV.ribGap,W,w,.35,{quiet:1});sfx('windup')}else levEnd(e)}
+  }else if(k==='1a2'){
+    // W, HEARTBEAT: every beat sends waves down every other platform; the next beat takes the ones between. 6 beats
+    if(!a.ph){a.ph=1;a.k=0;a.pt=.5;a.par=at%2;say('HEARTBEAT!','HOP BETWEEN THE BEATS',C.hp)}
+    if(a.pt<=0){if(a.k<LEV.beats){a.pt=LEV.beatGap;for(let l=0;l<5;l++)if(l%2===a.par)levFly(e,'wave',l,LEV.x-6,-LEV.waveV,5,.35);a.par=1-a.par;a.k++;e.beat=1;shake=Math.max(shake,.1);sfx('thud')}else if(!e.fly.length)levEnd(e)}
+  }else if(k==='1a3'){
+    // E, BONE RAIN: broken ribs drop through every platform, one after the other, on her or just ahead of her
+    if(!a.ph){a.ph=1;a.k=0;a.pt=.3;say('BONE RAIN!','KEEP MOVING',C.hp)}
+    if(a.pt<=0){if(a.k<LEV.rain){a.pt=LEV.rainGap;const x=clamp(px+(a.k%3===2?(P.vdir||(rng()<.5?-1:1))*62:0),12,322);levPut(e,'bone',null,x-LEV.rainR,x+LEV.rainR,LEV.rainWarn,.18,{snd:'tink'});a.k++}else if(!e.dz.some(h=>h.k==='bone'))levEnd(e)}
+  // ---- depth 3: the claws ----
+  }else if(k==='2a1'){
+    // Q, THE CLIMB: two giant hands come down after her, left, right, left. Each one covers half of her platform and the one above. 6 times
+    if(!a.ph){a.ph=1;a.k=0;a.pt=0;a.side=px<165?0:1;say('THE CLIMB!','GO DOWN, OR TO THE OTHER HALF',C.hp)}
+    if(a.pt<=0){if(a.k<LEV.climb){const w=LEV.climbWarn[a.k++];a.pt=w+.4;const x0=a.side?165:0,x1=a.side?W:165;levPut(e,'hand',at,x0,x1,w,.32,{snd:'boom',side:a.side,big:1});if(at>0&&at<4)levPut(e,'hand',at-1,x0,x1,w,.32,{quiet:1,side:a.side});a.side=1-a.side;if((px<165)!==!a.side&&a.k%2===0)a.side=px<165?0:1;sfx('windup')}else levEnd(e)}
+  }else if(k==='2a2'){
+    // W, RAKE: claw marks glow across the whole screen, then tear open. Stand between them. 4 times, leaning the other way each time
+    if(!a.ph){a.ph='mark';a.k=0;a.pt=0;a.lean=rng()<.5?-1:1;a.on=0;say('RAKE!','STAND BETWEEN THE MARKS',C.hp)}
+    if(a.on>0){a.on-=dt;if(levRaked(a,px,P.y-9))hurt('LEVIATHAN');if(a.on<=0){a.k++;a.pt=.22;a.oy=null}}
+    else if(a.pt<=0){if(a.oy==null){if(a.k>=LEV.rakes.length){levEnd(e);return}a.lean=-a.lean;a.oy=P.y-9;a.cx=px+rnd(-8,8);a.pt=LEV.rakes[a.k];sfx('windup')}else{a.on=.2;shake=Math.max(shake,.2);sfx('snap')}}
+  }else if(k==='2a3'){
+    // E, THE HAND: one hand lets go of the wall and crawls after her through the dark, slower than she runs. It lets go after 5.5 s
+    if(!a.ph){a.ph='hunt';a.hx=px<165?330:-6;a.hy=P.y-9;a.wait=.7;say('THE HAND','DO NOT LET IT TOUCH YOU',C.hp);sfx('growl')}
+    if(a.ph==='hunt'){if((a.wait-=dt)<=0){const dx=px-a.hx,dy=P.y-9-a.hy,d=Math.hypot(dx,dy)||1,v=LEV.handV*dt;a.hx+=dx/d*Math.min(v,d);a.hy+=dy/d*Math.min(v,d);a.dir=dx<0?-1:1;
+        if(d<LEV.handR&&!invuln()){hurt('LEVIATHAN');a.wait=1.1}}
+      if(a.t>LEV.handT+.7){a.ph='go';a.pt=.6}}
+    else{a.hx+=(a.hx<165?-1:1)*260*dt;if(a.pt<=0)levEnd(e)}
+  // ---- depth 4: the face ----
+  }else if(k==='3a1'){
+    // Q, INHALE: it sucks her towards its mouth, then spits 4 rows of teeth, each with one platform left open
+    if(!a.ph){a.ph='in';levPut(e,'maw',null,304,W,.7,LEV.suckT-.1,{quiet:1});say('INHALE!','SWIM FOR YOUR LIFE',C.hp);sfx('growl')}
+    if(a.ph==='in'){if(a.t>.4)levPull(LEV.suck,dt);if(a.t>=LEV.suckT+.6){a.ph='out';a.k=0;a.pt=.15;a.open=at}}
+    else if(a.pt<=0){if(a.k<LEV.teeth){a.pt=LEV.teethGap;a.k++;const o=clamp(at+(at===0?1:at===4?-1:rng()<.5?-1:1),0,4);a.open=o;for(let l=0;l<5;l++)if(l!==o)levFly(e,'tooth',l,326,-LEV.teethV,7,.5);sfx('windup')}else if(!e.fly.length)levEnd(e)}
+  }else if(k==='3a2'){
+    // W, THE EYE: its gaze follows her, slower than she runs. Held in it for half a second, the jaws come through the wall at her
+    if(!a.ph){a.ph='look';a.gx=px<165?300:20;a.held=0;say('IT SEES YOU','SLIP PAST ITS GAZE',C.hp);sfx('growl')}
+    if(a.ph==='look'){if(a.t>.7){a.gv=clamp((a.gv||0)+Math.sign(px-a.gx)*LEV.gazeA*dt,-LEV.gazeV,LEV.gazeV);a.gx=clamp(a.gx+a.gv*dt,0,330); // it is slow to turn, so she can slip past it
+        a.held=Math.abs(px-a.gx)<LEV.gazeR?a.held+dt:Math.max(0,a.held-dt*2)}
+      if(a.held>=LEV.gazeBite&&!invuln()){a.held=-.5;a.snap={x:px,y:P.y,t:.35};hurt('LEVIATHAN');sfx('chomp')}
+      if(a.snap&&(a.snap.t-=dt)<=0)a.snap=null;
+      if(a.t>LEV.gazeT+.7)levEnd(e)}
+  }else{
+    // E, BITE THROUGH: the face is gone. Eyes light up at one side, then the whole head goes through her platform and one beside it. 3 times
+    if(!a.ph){a.ph='gone';a.k=0;a.pt=.5;a.side=px<165?1:0;e.away=1;say('WHERE DID IT GO?','WATCH FOR THE EYES',C.hp)}
+    if(a.pt<=0){if(a.k<3){const w=LEV.bites[a.k++];a.pt=w+.85;const o=at+(at===0?-1:at===4?1:rng()<.5?-1:1);for(const l of[at,o])levFly(e,'head',l,a.side?W+8:-8,(a.side?-1:1)*LEV.biteV,24,w,{dy:l===at?(o-at)*18:null});a.side=1-a.side;sfx('growl')}else{e.away=0;levEnd(e)}}
   }
+}
+// is (x,y) on one of the claw marks?
+function levRaked(a,x,y){const q=x-a.cx-a.lean*(y-a.oy)*.9,g=LEV.rakeGap,m=((q+g/2)%g+g)%g-g/2;return Math.abs(m)<LEV.rakeR+3}
+// a filled oval of pixel rows
+function oval(x,y,rx,ry,col){for(let j=-ry;j<=ry;j+=2){const w=R(rx*Math.sqrt(Math.max(0,1-(j/(ry+1))**2)));if(w>0)box(x-w,y+j,w*2,2,col)}}
+// an eye that opens (o 0..1) and looks at (tx,ty)
+function levEye(x,y,rx,ry,o,tx,ty,al){c.globalAlpha=al;oval(x,y,rx+4,ry+4,'#050a16');const h=Math.max(1,R(ry*o));
+  if(o<.08)box(x-rx,y,rx*2,2,'#1d3a5c');else{oval(x,y,rx,h,'#d8e85a');oval(x,y,R(rx*.75),R(h*.8),'#8fb82a');const d=Math.hypot(tx-x,ty-y)||1,ix=R(x+(tx-x)/d*rx*.35),iy=R(y+(ty-y)/d*h*.3);oval(ix,iy,Math.max(2,R(rx*.16)),R(h*.72),'#050308');box(ix-R(rx*.4),iy-R(h*.45),3,3,'#ffffff')}
+  c.globalAlpha=1}
+// behind the platforms: what she only catches a glimpse of on the way down
+function drawLevBack(e){
+  const d=e.depth,n=Math.floor(e.t/8),q=e.t%8,cx=70+(n*97)%170,cy=74+(n*53)%90;
+  if(d<3&&n>0&&q<2.2){const o=Math.min(1,q/.5,(2.2-q)/.3)*(q>1&&q<1.12?.1:1);levEye(cx,cy,34+d*6,20+d*4,o,P.x,P.y,.24+.07*d)}
+  if(d===3&&!e.away){c.globalAlpha=.5;oval(W+6,118,120,100,'#0b1a30');c.globalAlpha=1}
+}
+// its body along the right wall: one part for each depth. The pattern repeats every platform, so it slides with the world
+function drawLevBody(e){
+  const d=e.depth,x=R(e.x),k0=e.drops||0,hot=e.flash>0?'#ffffff':null;if(e.fed)return;
+  const beat=Math.max(0,Math.sin(e.t*(d===1?5.5:4)))**4;
+  if(d<3)for(let i=-1;i<7;i++){const y=20+i*36,id=i+k0;
+    if(d===0){oval(x+26,y+18,34,20,hot||'#081c30');oval(x+28,y+17,31,16,hot||'#1a4f6e');oval(x+30,y+13,26,9,hot||'#2a7391');oval(x+30,y+9,20,3,'#5ab8d0');
+      for(let j=0;j<4;j++)box(x+8+j*9,y+22+(j%2)*3,6,3,'#103a56');box(x-12,y+13,8,3,'#2a7391');box(x-16,y+11,6,2,'#3affd0');if(id%2)box(x-9,y+20,5,2,'#2a7391')}
+    else if(d===1){box(x+14,y,W-x,36,hot||'#1a1026');box(x+10,y+2,34,8,hot||'#d8d0b8');box(x+2,y+6,14,8,hot||'#c8bea2');box(x-6,y+12,12,7,hot||'#b0a588');box(x-10,y+18,8,5,'#988d72');box(x+12,y+2,30,2,'#fff8e0')}
+    else{box(x+10,y,W-x,36,hot||'#16202e');for(let j=0;j<3;j++)box(x+12+j*9,y+4+((id*7+j*5)%18),6,10,'#22324a');
+      if(id%2===0){box(x-2,y+8,26,16,hot||'#2c3e58');for(let j=0;j<3;j++){box(x-18,y+7+j*6,18,4,hot||'#3a5070');box(x-24,y+8+j*6,7,2,'#e8e4d0')}}}}
+  if(d===1){const r=13+R(beat*4);c.globalAlpha=.35+.3*beat;oval(x+28,118,r+8,r+8,'#ff2a4a');c.globalAlpha=1;oval(x+28,118,r,r,'#c81f3c');oval(x+25,114,5,5,'#ff7a8a')}
+  if(d===3&&!e.away){ // the face: it never slides, it is as tall as the trench
+    const a=e.atk,open=a&&a.id==='a1'&&a.d===3?1:.35+.15*Math.sin(e.t*1.6),lk=a&&a.id==='a2'&&a.d===3;
+    c.save();c.translate(0,-R(e.off||0));
+    oval(W+14,112,78,96,hot||'#12263e');oval(W+20,100,72,80,hot||'#1a3654');for(let i=0;i<9;i++)box(W-46+((i*17)%40),36+i*15,6,3,'#274c70');
+    const my=160,g=R(20*open);oval(W+2,my,56,g+8,'#0a0510');box(W-50,my-g,50,g*2,'#1c0614');
+    for(let i=0;i<6;i++){const tx=W-50+i*9;for(let j=0;j<4;j++){box(tx+j,my-g-4+j*3,7-j*2,3,'#f0ead0');box(tx+j+3,my+g+1-j*3,7-j*2,3,'#d8d0b0')}}
+    levEye(W-24,88,20,lk?30:24,lk?1:.8,P.x,P.y,1);c.restore()}
+}
+// everything that can hurt her, on top of the dark
+function drawLevFx(){
+  const e=levi();if(!e)return;const on=Math.floor(blink*9)%2,a=e.atk,g=(x,y,w,h,col,al)=>{if(w<=0||h<=0)return;c.globalAlpha=al;box(R(x),R(y),R(w),R(h),col);c.globalAlpha=1};
+  const yb=TOP-36,hh=H-yb+36;c.save();c.beginPath();c.rect(0,-R(e.off||0),W,H);c.clip(); // nothing spills over the message strip
+  drawLevAll(e,on,a,g,yb,hh);c.restore()}
+function drawLevAll(e,on,a,g,yb,hh){
+  for(let l=-1;l<5;l++){const y=56+36*l;if(l<0&&!(e.off>0))continue;g(0,y,W,1,'#5f8fc0',.75);g(0,y+1,W,3,'#2a3a5c',.6)} // the platforms stay readable in the dark
+  drawLevBody(e);
+  if(e.x<=LEV.x)for(let l=0;l<5;l++)if(l)txt('-'+l*10+'%',4,L[l]+5,levAt()===l?'#ffd84a':'#44618c',8); // how much slower she attacks down here
+  // the drop: the top platform turns red, and arrows run up the walls
+  if(!(a&&a.id==='r1')&&e.sinkT<LEV.sinkWarn&&e.x<=LEV.x){const q=1-e.sinkT/LEV.sinkWarn;g(0,L[0]-18,LEV.x,18,C.hp,.14+.2*q*on);for(let i=0;i<4;i++){const x=40+i*82,y=L[0]-4-((blink*40+i*5)%12);g(x,y,8,2,'#ff8a7a',.9);g(x+2,y-2,4,2,'#ff8a7a',.9)}}
+  for(const h of e.dz){const lv=h.t>=h.warn,q=Math.min(1,h.t/h.warn),x0=Math.max(0,h.x0),x1=Math.min(W,h.x1),w=x1-x0,col=h.l==null;if(w<=0)continue;
+    const y=col?yb:L[h.l]-17,ht=col?hh:17;
+    if(!lv&&h.k!=='spines'&&h.k!=='maw')g(x0,y,w,ht,C.hp,.1+.14*q*on+.06);
+    if(h.k==='coil'){const m=lv?1:q*.5;const r=Math.max(2,R(8*m)),yy=L[h.l]-r;for(let x=x0+(x0>0?r:0);x<x1-(x1<W?r-1:0);x+=6)oval(R(x),yy+R(Math.sin(x*.09-h.t*2)*1.5),r+1,r,'#1a4f6e');
+      for(let x=x0+(x0>0?r:0);x<x1-(x1<W?r-1:0);x+=12){const u=yy+R(Math.sin(x*.09-h.t*2)*1.5);box(R(x)-3,u-R(r*.6),7,2,'#5ab8d0');box(R(x)-2,u+R(r*.4),6,2,'#103a56')}}
+    else if(h.k==='slam'){const cx=(x0+x1)/2,tail=(top,bot)=>{for(let yy=top;yy<bot;yy+=9){const r=Math.max(6,R(w/2*Math.min(1,(bot-yy)/46+.25)));oval(R(cx),R(yy),r,8,'#1a4f6e');box(R(cx-r*.6),R(yy)-4,R(r*1.2),2,'#5ab8d0');box(R(cx-r*.7),R(yy)+3,R(r*1.4),2,'#103a56')}};
+      if(lv)tail(yb,H+10);else{g(x0,yb,w,hh,'#000814',.25+.3*q);tail(yb,TOP+34*q)}}
+    else if(h.k==='rib'){const left=h.x0<=0,r=lv?1:q*.45;for(let l=-1;l<5;l++)for(const o of[6,22]){const yy=56+36*l-o-4,len=R(w*r);const xx=left?0:x1-len;g(xx,yy,len,7,'#c8bea2',lv?1:.55);g(xx,yy,len,2,'#fff8e0',lv?1:.55);if(lv)box(left?R(x1)-3:R(x0),yy+1,3,4,'#ffffff')}}
+    else if(h.k==='bone'){if(lv){g(x0+3,yb,w-6,hh,'#d8d0b8',1);g(x0+5,yb,2,hh,'#fff8e0',1);g(x0,yb+hh-40,w,6,'#d8d0b8',1)}else{const t=R(18*q);g(x0+4,TOP,w-8,t,'#d8d0b8',.95)}}
+    else if(h.k==='hand'&&h.big){const dir=h.side?-1:1,rx=lv?1:.25+.35*q,len=R(w*rx),x=h.side?x1-len:0,yy=L[h.l]-34;g(x,yy,len,h.l>0?30:16,'#2c3e58',lv?1:.6);for(let j=0;j<4;j++){const fy=yy+2+j*8,tip=h.side?x-10:x+len;g(tip,fy,12,5,'#3a5070',lv?1:.6);g(h.side?tip-6:tip+11,fy+1,7,3,'#e8e4d0',lv?1:.7)}}
+    else if(h.k==='spines'||h.k==='maw'){for(let i=0;i<13;i++){const yy=30+i*14,l=lv?18:R(18*q);g(LEV.x-l-(h.k==='maw'?12:20),yy,l+20,4,h.k==='maw'?'#f0ead0':'#3affd0',.9);}if(!lv)g(x0,yb,w,hh,C.hp,.12+.1*on)}
+    else if(h.k==='jaw'){const r=lv?1:.2+.25*q;for(let x=x0;x<x1;x+=16){const u=R(98*r);for(let j=0;j<4;j++){const ww=14-j*4,yy=R(u*j/4);if(ww>0){g(x+j*2,H-u+R(u*(3-j)/4),Math.min(ww,x1-x),R(u/4)+1,'#f0ead0',lv?1:.8);g(x+j*2,TOP+yy,Math.min(ww,x1-x),R(u/4)+1,'#d8d0b0',lv?1:.8)}}}}
+  }
+  for(const f of e.fly){const y=L[f.l];if(f.wait>0){const s=f.v>0?0:1;if(f.k!=='wave')g(0,y-16,LEV.x,16,C.hp,.1+.16*on);
+      if(f.k==='head'){const x=s?LEV.x-6:16;if(f.dy!=null)levEye(x,y-9+f.dy,16,13,Math.min(1,.3+on*.7),P.x,P.y,1)}else{const x=s?LEV.x-14:8;g(x,y-12,5,7,f.k==='wave'?'#ff2a4a':'#ffd84a',on?1:.5)}continue}
+    const x=R(f.x);
+    if(f.k==='junk'){const r=Math.floor(f.x/9)%2;box(x-8,y-13,16,11,'#6a4a2a');box(x-8,y-13+r*5,16,2,'#a87a48');box(x-5+r*4,y-15,3,15,'#3a2a1a')}
+    else if(f.k==='wave'){for(let i=0;i<4;i++)g(x+i*4-4,y-17+i*2,3,17-i*4,i?'#c81f3c':'#ffb0c0',1-i*.2)}
+    else if(f.k==='tooth'){box(x-8,y-9,6,3,'#fff8e0');box(x-4,y-11,10,7,'#f0ead0');box(x+4,y-13,5,11,'#c8bea2')}
+    else if(f.k==='head'&&f.dy!=null){const s=f.v<0?1:-1,yy=y-9+f.dy,b=(dx,dy,w,h,col)=>box(s>0?x+dx:x-dx-w,yy+dy,w,h,col); // one head, as tall as both platforms
+      for(let i=5;i>0;i--)oval(x+s*(20+i*18),yy,20,26-i*2,i%2?'#0f2036':'#12263e');oval(x+s*14,yy-6,34,24,'#1a3654');oval(x+s*10,yy+16,30,11,'#12263e');b(-26,3,42,10,'#1c0614');
+      for(let i=0;i<6;i++){b(-26+i*7,1,5,4,'#f0ead0');b(-25+i*7,5,3,3,'#f0ead0');b(-23+i*7,10,4,4,'#d8d0b0')}levEye(x+s*14,yy-12,9,7,1,P.x,P.y,1)}}
+  if(!a)return;
+  if(a.id==='r1'){for(let i=0;i<16;i++){const x=(i*47+13)%W,y=H-((blink*420+i*61)%(H-TOP+40));g(x,y,1,26,'#5f8fc0',.5)}
+    for(const r of a.rows||[]){const y=R(r.y),h0=r.x-LEV.rowHole,h1=r.x+LEV.rowHole;
+      if(r.y>H-4){for(let i=0;i<3;i++)g(r.x-6,H-10-i*7-R((blink*24)%6),12,3,'#3affd0',.9-i*.25);continue} // the next hole, before its row is here
+      for(const[p,q]of[[0,h0],[h1,W]]){g(p,y-3,q-p,7,'#c8bea2',1);g(p,y-3,q-p,2,'#fff8e0',1);for(let x=p+4;x<q-4;x+=14)g(x,y-8,4,16,'#d8d0b8',1)}}
+    if(a.ph==='mouth'){levEye(R(a.gx-70),H-24,26,12,Math.min(1,a.t%9),P.x,P.y,.95);levEye(R(a.gx+70),H-24,26,12,1,P.x,P.y,.95)}}
+  const k=a.d+a.id;
+  if(k==='0a2'&&a.ph==='track')g(a.x-LEV.slamR,yb,LEV.slamR*2,hh,'#000814',.4);
+  if((k==='0a3'&&a.t<LEV.pullT+.6)||(k==='3a1'&&a.ph==='in'))for(let i=0;i<22;i++){const x=(blink*260+i*53)%LEV.x,y=30+(i*37)%178;g(x,y,14,1,'#8fd8ff',.45)}
+  if(k==='2a2'&&a.oy!=null){const lv=a.on>0;for(let y=TOP+2;y<H;y+=4)for(let i=-6;i<7;i++){const x=a.cx+i*LEV.rakeGap+a.lean*(y-a.oy)*.9;if(x<-20||x>LEV.x+10)continue;if(lv){g(x-LEV.rakeR,y,LEV.rakeR*2,4,'#ff3a4a',.9);g(x-5,y,10,4,'#ffffff',1)}else g(x-LEV.rakeR,y,LEV.rakeR*2,4,C.hp,.22+.22*on)}}
+  if(k==='2a3'){const x=R(a.hx),y=R(a.hy),s=a.dir||1,w=Math.floor(blink*7)%2,b=(dx,dy,ww,h,col)=>box(s>0?x+dx:x-dx-ww,y+dy,ww,h,col);c.globalAlpha=a.wait>0&&a.t<.8?.6:1;for(let i=1;i<9;i++)b(-14-i*12,-4+(i%2),13,8,'#22324a');b(-14,-9,18,18,'#2c3e58');for(let j=0;j<4;j++){b(3,-10+j*5,9+((j+w)%2)*3,4,'#3a5070');b(12+((j+w)%2)*3,-9+j*5,5,2,'#e8e4d0')}b(-8,7,6,8,'#3a5070');c.globalAlpha=1}
+  if(k==='3a2'){const al=a.t<.7?.12+.1*on:.2+.35*clamp(a.held/LEV.gazeBite,0,1);g(a.gx-LEV.gazeR,yb,LEV.gazeR*2,hh,'#d8e85a',al);g(a.gx-LEV.gazeR,yb,1,hh,'#f4ffb0',.8);g(a.gx+LEV.gazeR-1,yb,1,hh,'#f4ffb0',.8);
+    if(a.held>.05){box(R(P.x)-4,R(P.y)-30,16,3,'#14111f');box(R(P.x)-3,R(P.y)-29,R(14*clamp(a.held/LEV.gazeBite,0,1)),1,on?C.hp:'#ffd84a')}
+    if(a.snap){const x=R(a.snap.x),y=R(a.snap.y);for(let i=0;i<4;i++){box(x-22+i*12,y-26,8,12,'#f0ead0');box(x-22+i*12,y-6,8,10,'#d8d0b0')}}}
 }
 // ---------- CHIMERA: Skyward Citadel boss (Roger 2026-12-23) ----------
 // THREE MOONS hang at the top and take turns. Lion: only melee does full damage. Goat: only ranged does. Snake: only damage dealt on the move does.
@@ -4452,9 +4628,6 @@ function drawTier5Fx(){
     else if(f.k==='spark')drawT3FX({kind:'spark',t:f.t},R(f.x),R(f.y));
     else if(f.k==='burn'){if(f.t<f.warn){if(f.vent)drawCalderaFX({kind:'ventcrack',t},W/2,L[f.lane]);c.globalAlpha=.3*on;box(0,L[f.lane]-16,W,14,'#ff6a24');c.globalAlpha=1;if(f.vent)for(let x=40;x<W;x+=80)drawCalderaFX({kind:'ventcrack',t},x,L[f.lane])}
       else for(let x=15;x<W;x+=30)drawCalderaFX({kind:'platfire',t:t+x},x,L[f.lane])}
-    else if(f.k==='coil'){if(f.t<f.warn){if(on)for(let i=0;i<3;i++)box(R(f.x)+4+i*7,L[f.lane]-4-((i*5+R(f.t*40))%12),2,2,'#3affd0')}else drawCoil({t:f.t},R(f.x),L[f.lane],null)}
-    else if(f.k==='beam'){for(const l of f.lanes){if(f.t<f.warn)drawTrenchFX({kind:'beamwarn',t},0,L[l]-8),drawTrenchFX({kind:'beamwarn',t},0,L[l]);if(f.t<f.warn){c.globalAlpha=.25*on;box(0,L[l]-16,R(f.x),14,'#3affd0');c.globalAlpha=1}else for(let x=20;x<f.x;x+=40)drawTrenchFX({kind:'beam',t},x,L[l]-3)}}
-    else if(f.k==='rush'){if(f.t<0){if(on){c.globalAlpha=.4;box(0,L[f.lane]-2,W,2,C.hp);c.globalAlpha=1}}else{const x=R(f.x),y=L[f.lane];box(x,y-18,3,3,'#3affd0');box(x+7,y-18,3,3,'#3affd0');box(x+12,y-14,14,2,'#3affd0')}}
     else if(f.k==='bolt'){if(f.t<f.warn){if(on)drawSkyFX({kind:'boltwarn',t},R(f.x),L[f.lane]);c.globalAlpha=.3*on;box(R(f.x)-6,22,12,L[f.lane]-22,'#ffd84a');c.globalAlpha=1}else drawSkyFX({kind:'bolt',t},R(f.x),L[f.lane])}
     else if(f.k==='gust'){if(f.t<f.warn+.4)for(let i=0;i<5;i++)drawSkyFX({kind:'gustarrow',t,dir:f.dir},40+i*70+R((f.t*120)%30),R(P.y-9+(f.dir<0?-6:6)))}
     else if(f.k==='icespike'){const x=R(f.x),y=L[f.lane];
@@ -4481,9 +4654,7 @@ const k=(f.t-(f.warn-.35))/.35;if(k>0)drawPeakFX({kind:'rock',t:f.t},x,R(24+(y-2
     if(e.type==='giantpanda'&&e.atk)drawPandaFx(e,e.atk,on);
     if(e.type==='goldeneagle'&&e.ph===1&&on){c.globalAlpha=.3;box(0,L[e.mlane]-16,W,14,'#ffd84a');c.globalAlpha=1}
     if(e.type==='warthog'&&e.ph===1&&on){c.globalAlpha=.3;box(0,L[e.lane]-16,W,14,C.hp);c.globalAlpha=1}
-    if(e.type==='leviathan'&&e.gape&&!e.daze)drawTrenchFX({kind:'vortex',t},R(e.x)-18,R(e.y-e.hop)+4);
   }
-  if(en.some(e=>e.type==='leviathan'&&e.atk&&e.atk.id==='r1'&&e.atk.ph==='flash')){c.globalAlpha=.8;box(0,22,W,H-22,'#e8fff8');c.globalAlpha=1}
   if(en.some(e=>e.type==='chimera'&&e.storm)){c.globalAlpha=.18;box(0,22,W,H-22,'#2a3450');c.globalAlpha=1}
 }
 // enemy shots of tier 5
@@ -5365,7 +5536,7 @@ function upd(dt){
     for(let i=1;i<o.length;i++){const id=o[(k+i)%o.length];if(hasShots(id)){equip(id);say(WD[P.w]&&WD[o[k]]&&WD[o[k]].coinAmmo?'OUT OF COINS':'OUT OF AMMO','SWITCHED TO '+WD[id].name,C.hp);break}}}
   }
   else if(P.fire<=0&&!P.hug){
-    P.fire=cdOf(P.w)*(P.rapid?.45:P.vinylT>0?VINYL_CD:1)/(has('blanket')&&G.still>=3?1.3:1)/(has('boba')?BOBA_SPD:1);
+    P.fire=cdOf(P.w)*(P.rapid?.45:P.vinylT>0?VINYL_CD:1)/(has('blanket')&&G.still>=3?1.3:1)/(has('boba')?BOBA_SPD:1)/levSlow(); // the deeper she stands in the Leviathan fight, the slower
     const cc=cocoon(); // the cocoon is a melee bump: no ammo used and no ammo power
     if(finite(P.w)&&!cc)P.ammo[P.w]--;
     const sw=stats(P.w),payCoin=sw.coinAmmo;
@@ -6165,7 +6336,7 @@ function drawFoe(e){
       const gl=e.aim?w:bl;
       box(x+1,y-6,14,4,k);box(x,y-5,3,e.aim?3:2,k);box(x+1,y-3,1,2,w);box(x+4,y-3,1,2,w);
       box(x+2,y-6,1,1,gl);for(let i=4;i<14;i+=3)box(x+i,y-2-((i+fl)%2),1,1,gl);break}
-    case 'leviathan':drawLeviathan(e,x,y,f);break;
+    case 'leviathan':if(!e.dz||e.fed)drawLeviathan(e,x,y,f);break; // in its own fight drawLevFx draws it
     // ---- Tier 5: Skyward Citadel ----
     case 'cloudfinch':{const fl=Math.floor(e.t*8)%2,g=f||'#94a6be',w=f||'#f4f8fc',o=f||'#ff9a3a';
       const wy=fl?-1:0;
@@ -7109,6 +7280,7 @@ function drawWorld(){
   else{c.fillStyle=T.far;for(const t of towers){const x=((t.x-scroll*.25)%480+480)%480-40;c.fillRect(R(x),H-t.h,t.w,t.h)}}
   // the platform strip is baked a tick wider than the screen; scrolling slides the 384 px window along it
   const strip=baked('plat:'+T.plat+T.tick+T.shadow,W+16,6,b=>{b(0,0,W+16,4,T.plat);for(let x=0;x<W+16;x+=16)b(x,0,6,1,T.tick);b(0,4,W+16,2,T.shadow)});
+  const lev=levi();if(lev){drawLevBack(lev);if(lev.off>0)c.translate(0,R(lev.off))} // everything from here on slides with the trench
   const ice=iceBear();if(ice)drawIce(ice);
   drawMoons();
   const sun=phx();if(sun)phxSky(sun);
@@ -7153,7 +7325,7 @@ function drawWorld(){
   drawBossFx();
   for(const sl of slams){const y=L[sl.lane];if(sl.on){box(0,y-16,296,14,sl.col);box(0,y-16,296,2,'#fff');if(sl.tail!=null)for(let i=0;i<18;i++){box(i*17+4,y-13,9,3,'#3a5a2a');box(i*17+2,y-5,13,2,'#c8d8a0')}}else if(Math.floor(sl.t*10)%2){c.globalAlpha=.35;box(0,y-18,296,18,C.hp);c.globalAlpha=1}}
   for(const t of tracers)spun(t,()=>{c.globalAlpha=Math.min(1,t.t*9);box(R(t.x1),R(t.y)-1,R(t.x2-t.x1),2,t.silver?'#c8ccd8':'#ffd84a');box(R(t.x1),R(t.y)-1,R(t.x2-t.x1),1,t.silver?'#ffffff':'#fff8c0');c.globalAlpha=1});
-  drawLionFx();drawBossFx2();drawRacFx();drawRedFx();drawRootFx();drawShallowsBossFx();drawWolfFx();drawCenFx();drawPolarBossFx();drawRamFx();drawPhxFx();drawChiFx();drawAbyss();drawTier5Fx();drawQueenFx();drawSleighs();
+  drawLionFx();drawBossFx2();drawRacFx();drawRedFx();drawRootFx();drawShallowsBossFx();drawWolfFx();drawCenFx();drawPolarBossFx();drawRamFx();drawPhxFx();drawChiFx();drawAbyss();drawLevFx();drawTier5Fx();drawQueenFx();drawSleighs();
   // fx
   for(const f of fx)spun(f,()=>{
     c.fillStyle=f.k==='zap'?'#f6f06a':'#fff';
@@ -8305,7 +8477,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&st==='play
 
 newSetup();reset();
 // test hook: the automated tests (tests/game.test.mjs) set __MANDA_TEST__ to drive the game without a screen
-if(globalThis.__MANDA_TEST__)globalThis.__MANDA__={PHX_ART,PHX_PAL,drawFirebird,WOLF_ART,iceLook,CHI,MOONS,chiMul,chiParts,PHX,phxSafe,RAM,LION,lionSeen,biteAt,ICE,BEAR,iceBear,iceBreak,iceCrack,iceX,iceCol,aimed,aimHead,freeAim,cenWall,cenBody,cenInit,cenHunt,WOLF,armHit,wheelC,grabbed,trailAt,PANDA,pandaRoom,EYE,WAX,waxWalls,GATOR,get slams(){return slams},RED,redParts,redDams,trunkOn,RAC,racLids,BOSS_POOL,feed,get P(){return P},clearStage,MELEE_ANIM,SHOP_DELAY,ROLL_GRACE,OVEN_MUL,LLAMA_SPLASH,LLAMA_R,LLAMA_SLOW,WOLF_MARK,WOLF_RAMP,actFrac,drawButtons,setActive,ACTIVES,FREE_MISS,get collUI(){return coll},BOSS_TIER_ODDS,bossChest,bestList,BEST_SKIP,foeBiomes,BEST_RETIRED,drawColl,COLL_TABS,bestSprite,FALCON_DMG,WOLF_MAX,cdOf,RICO_VY,DUCK_KILLS,LOOP_CD,LOOP_DMG,LOOP_BONUS,LOOP_COL,ducks,devList,devPick,get dev(){return dev},set dev(v){dev=v},NEEDLE_MUL,NEEDLE_DMG,NPOP_T,NEEDLE_FUSE,NEEDLE_MAX,NEEDLE_BURST,needleStick,get fx(){return fx},SHOP_ENDLESS,rematchBoss,BIOMES,RED_EVERY,ASC_GROUND,AL,SLUG_PELLETS,SLUG_RANGE,FOX_GAP,TIGER_EVERY,TIGER_CRIT,ORCA_SPLIT,TRASH,CUB_REACH,cubFx,EXTRA_MUL,SCORP_FIRST,melee,SELL_CUT,ALL_BOSSES,endlessBossHp,bossHP,SPIT_V,PUFF_SPINE_CD,INK_BIG,drawShallowsFX,BADGER_HEAL,CITY_PLAINS,stripOneLine,CAT_COCOON,CAT_FLY,COCOON_HIT,CAT_WING,cocoon,BACKDROPS,BACKDROP_VEIL,drawWorld,TOP,CVH,drawFrame,quotaOf,shieldDrop,SHOP_MUL,shopMul,ammoDrop,DROP_CUT,dropMul,RELIC_POW,RELIC_TAX,beginStage,FIRST_DATE,SYNS,BOBA_SPD,vinylStep,VINYL_T,VINYL_CD,stripInfo,HAZ_TXT,shopBuy,sellList,sellPrice,sellOK,sellNav,removeItem,get shop(){return shop},get swap(){return swap},HAMMER_KNOCK,QUEEN_BEE_VX,OCT,WALK_MIN,groundSpd,GROUND_RAMP,get spd(){return spd},chimeStep,chimeNext,CHIME_STEP,CHIME_MAX,METRO_BEAT,METRO_WIN,onBeat,SPRING_HOP,get dams(){return dams},DAM_HP,DAM_FOOD,get eb(){return eb},BEAN_BOX,get bul(){return bul},shot,keys,endlessTier,endlessSp,say,SPR,SPR_ALIAS,iconOf,sprite,drawGirl,collIcon,drawSlotTok,get c(){return c},SFX_BASE,MUS_BASE,get mines(){return mines},get overTab(){return overTab},get overSel(){return overSel},OV_LIST_Y,OV_ROWH,hurt,overTap,OV_NEXT,OV_X,OV_W,OV_TAB_Y,get nameTap(){return nameTap},get nameOpen(){return nameOpen},get menu(){return menu},MENU_ROWS,get OPT(){return OPT},get holdFire(){return holdFire},layout,get G(){return G},get st(){return st},set st(v){st=v},get en(){return en},get chest(){return chest},get slot(){return slot},get shop(){return shop},get setup(){return setup},
+if(globalThis.__MANDA_TEST__)globalThis.__MANDA__={levi,levSink,levAt,levSlow,levRaked,LEV_DEPTHS,PHX_ART,PHX_PAL,drawFirebird,WOLF_ART,iceLook,CHI,MOONS,chiMul,chiParts,PHX,phxSafe,RAM,LION,lionSeen,biteAt,ICE,BEAR,iceBear,iceBreak,iceCrack,iceX,iceCol,aimed,aimHead,freeAim,cenWall,cenBody,cenInit,cenHunt,WOLF,armHit,wheelC,grabbed,trailAt,PANDA,pandaRoom,EYE,WAX,waxWalls,GATOR,get slams(){return slams},RED,redParts,redDams,trunkOn,RAC,racLids,BOSS_POOL,feed,get P(){return P},clearStage,MELEE_ANIM,SHOP_DELAY,ROLL_GRACE,OVEN_MUL,LLAMA_SPLASH,LLAMA_R,LLAMA_SLOW,WOLF_MARK,WOLF_RAMP,actFrac,drawButtons,setActive,ACTIVES,FREE_MISS,get collUI(){return coll},BOSS_TIER_ODDS,bossChest,bestList,BEST_SKIP,foeBiomes,BEST_RETIRED,drawColl,COLL_TABS,bestSprite,FALCON_DMG,WOLF_MAX,cdOf,RICO_VY,DUCK_KILLS,LOOP_CD,LOOP_DMG,LOOP_BONUS,LOOP_COL,ducks,devList,devPick,get dev(){return dev},set dev(v){dev=v},NEEDLE_MUL,NEEDLE_DMG,NPOP_T,NEEDLE_FUSE,NEEDLE_MAX,NEEDLE_BURST,needleStick,get fx(){return fx},SHOP_ENDLESS,rematchBoss,BIOMES,RED_EVERY,ASC_GROUND,AL,SLUG_PELLETS,SLUG_RANGE,FOX_GAP,TIGER_EVERY,TIGER_CRIT,ORCA_SPLIT,TRASH,CUB_REACH,cubFx,EXTRA_MUL,SCORP_FIRST,melee,SELL_CUT,ALL_BOSSES,endlessBossHp,bossHP,SPIT_V,PUFF_SPINE_CD,INK_BIG,drawShallowsFX,BADGER_HEAL,CITY_PLAINS,stripOneLine,CAT_COCOON,CAT_FLY,COCOON_HIT,CAT_WING,cocoon,BACKDROPS,BACKDROP_VEIL,drawWorld,TOP,CVH,drawFrame,quotaOf,shieldDrop,SHOP_MUL,shopMul,ammoDrop,DROP_CUT,dropMul,RELIC_POW,RELIC_TAX,beginStage,FIRST_DATE,SYNS,BOBA_SPD,vinylStep,VINYL_T,VINYL_CD,stripInfo,HAZ_TXT,shopBuy,sellList,sellPrice,sellOK,sellNav,removeItem,get shop(){return shop},get swap(){return swap},HAMMER_KNOCK,QUEEN_BEE_VX,OCT,WALK_MIN,groundSpd,GROUND_RAMP,get spd(){return spd},chimeStep,chimeNext,CHIME_STEP,CHIME_MAX,METRO_BEAT,METRO_WIN,onBeat,SPRING_HOP,get dams(){return dams},DAM_HP,DAM_FOOD,get eb(){return eb},BEAN_BOX,get bul(){return bul},shot,keys,endlessTier,endlessSp,say,SPR,SPR_ALIAS,iconOf,sprite,drawGirl,collIcon,drawSlotTok,get c(){return c},SFX_BASE,MUS_BASE,get mines(){return mines},get overTab(){return overTab},get overSel(){return overSel},OV_LIST_Y,OV_ROWH,hurt,overTap,OV_NEXT,OV_X,OV_W,OV_TAB_Y,get nameTap(){return nameTap},get nameOpen(){return nameOpen},get menu(){return menu},MENU_ROWS,get OPT(){return OPT},get holdFire(){return holdFire},layout,get G(){return G},get st(){return st},set st(v){st=v},get en(){return en},get chest(){return chest},get slot(){return slot},get shop(){return shop},get setup(){return setup},
   MUS,SONG_IDS,WEAPONS,ITEMS,ACTIVES,addItem,addWeapon,applyRes,befriend,spawnBoss,bossNext,get mroom(){return mroom},MUS_TABS,saveRun,loadRun,continueRun,setRaw:v=>localStorage.setItem('fl-run',v),get bul(){return bul},get pk(){return pk},get lbv(){return lbv},LB,lbRuns,localRuns,setName,get NAME(){return NAME},boardOf,openBoard,LB_CATS,ASC,AL,unlockAsc,ascOpen,rollItem,tapMenu,SHOP,setChest:c=>{chest=c},TIERS,RAR_POW,rollTier,rollWeapon,openShop,get cn(){return cn},get coll(){return COLL},BOSS_ORDER,get dropped(){return dropped},hurt,equip,takePickup,finite,mk,feed,bearRage,BEAR_SPD,get snacks(){return snacks},CLOV,clovCard,openChest,chamTarget,finite,crownPals,shieldMax,ammoMax,clipEmpty,serpentBonus,dmgMul,goEndless,endBtns,get endSel(){return endSel},get SHIELD_MAX(){return shieldMax()},HEART_ROW,bossChest,get chestS(){return chest},beginStage,priceOf,devStage,neckOf,neckLane,NECK_MAX,spawn,FOES,BIOMES,octoUpd,polarUpd,BEAR,get inks(){return inks},groundSpd,tierOf,foeSpdMul,foeHpAdd,spawnGap,hbox,HIT_H,straightShot,biomeOf,bioTier,rollBiomes,BIOME_BOSSES,devBiome,TH,lob,get lobs(){return lobs},get rwaves(){return rwaves},get caveIn(){return caveIn},get dev(){return dev},shopMul,setChestRaw:c=>{chest=c},get slotS(){return slot},migClassic,setLS:(k,v)=>localStorage.setItem(k,v),copyTarget,get bfx(){return bfx},T4,RAM,T2,PANDA,T3,WOLF,CEN,get moon(){return moon},bioTier,get twister(){return twister},get abyss(){return abyss},updTier5,pushLane,abyssLights,T5,PHX,LEV,CHI,setBfx:v=>{bfx=v}};
 document.fonts?.load('8px "Press Start 2P"');
 const hot=window.claude?.hot;

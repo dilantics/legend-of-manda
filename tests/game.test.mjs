@@ -3064,10 +3064,6 @@ test('citadel and trench: gusts and albatross shots push Manda a platform, goat 
   put(2); T.P.inv = 99; T.en.length = 0; T.mk('cloudmanta', 2, 250); const m = T.en[0]; m.hp = m.max = 99; m.sp = 0; step(1);
   T.bul.push({ x: 200, y: LANES[2] - 9, vx: 300, vy: 0, dmg: 1, col: '#fff', w: 4, h: 2, pierce: 0, life: 1, trav: 0, hit: new Set(), k: 'shot' });
   const b1 = T.bul[T.bul.length - 1]; step(6); assert.ok(b1.dead && m.hp === 99, 'the cloud stopped the shot');
-  // a Leviathan coil stops shots too
-  T.en.length = 0; T.spawnBoss('leviathan'); const lv = T.en.find(e => e.d.boss); lv.gap = 99; lv.x = lv.home; T.setBfx([{ k: 'coil', lane: 2, x: 200, t: 1, warn: .6, on: 4 }]);
-  T.bul.push({ x: 180, y: LANES[2] - 9, vx: 300, vy: 0, dmg: 1, col: '#fff', w: 4, h: 2, pierce: 9, life: 1, trav: 0, hit: new Set(), k: 'shot' });
-  const b2 = T.bul[T.bul.length - 1]; step(6); assert.ok(b2.dead, 'the coil stopped the shot');
   // the trench is dark; glowing animals light it
   T.G.bio[21] = 'ABYSSAL TRENCH'; T.G.stage = 21; for (let i = 0; i < 120; i++) step(1); assert.ok(T.abyss > .9, 'dark in the trench');
   T.en.length = 0; T.mk('barreleye', 1, 200); assert.ok(T.abyssLights().length >= 2, 'barreleye lights the dark');
@@ -4592,4 +4588,57 @@ test('phoenix art: every pose is a clean grid in the night and the day colors, a
   for (const reborn of [0, 1]) for (const face of [-1, 1]) for (const f of [null, '#fff']) for (const pose of [{}, { t: .2 }, { t: .3 }, { dive: 1 }, { wings: 1 }, { daze: 1 }, { mirage: 1 }, { atk: { id: 'a3' }, dive: 1 }]) {
     drawn.length = 0; T.drawFirebird({ t: 0, w: 40, face, reborn, ...pose }, 100, 100, f); assert.ok(drawn.length > 200, JSON.stringify(pose)); assert.ok(drawn.every(b => b.every(Number.isFinite)));
   }
+});
+
+// ---------- the Leviathan: "Dragged Down" (Roger 2026-12-23) ----------
+// plans the next move from what she can see (a hazard is noticed .2 s after it shows); 4 steps of .3 s ahead
+function levPlan(T,b){const P=T.P,V=T.LEV,a=b.atk,hop=.28,v=P.spd||110,hz=b.dz.filter(h=>h.t>.2),fly=b.fly,at0=P.jt<1?P.to:P.lane;
+  const danger=(x,l,jt,t,o)=>{const px=x+4;let m=60;const col=d=>{m=Math.min(m,d)};
+    for(const h of hz){const s=h.t+t;if(s<h.warn-.07||s>h.warn+h.on)continue;if(h.l!=null&&(h.l!==l||jt<1))continue;const d=Math.max(h.x0-3-px,px-h.x1-3);col(d)}
+    if(jt>=1)for(const f of fly){if(f.l!==l)continue;const s=t-(f.wait||0);if(s<0)continue;col(Math.abs(f.x+f.v*s-px)-f.r-3)}
+    if(a&&a.id==='r1')for(const r of a.rows||[]){const y=r.y-V.rowV*(1+.06*a.d)*t,p0=LANES[Math.min(4,l)]-9,p1=jt<1?LANES[Math.min(4,o)]-9:p0;if(y>Math.min(p0,p1)-14&&y<Math.max(p0,p1)+14)col(V.rowHole-3-Math.abs(px-r.x))}
+    const k=a?a.d+a.id:'';if(k==='2a2'&&a.oy!=null){const s=a.on>0?0:a.pt;if(t>=s-.07&&t<s+.22){const y=LANES[l]-9;const q=px-a.cx-a.lean*(y-a.oy)*.9,g=V.rakeGap,mm=((q+g/2)%g+g)%g-g/2;col(Math.abs(mm)-V.rakeR-3)}}
+    if(k==='2a3'&&a.ph==='hunt'){const dx=px-a.hx,dy=LANES[l]-9-a.hy,d=Math.hypot(dx,dy);col(d-V.handR-V.handV*Math.max(0,t-Math.max(0,a.wait))*.9)}
+    if(k==='3a2'&&a.ph==='look'){const g=a.gx+(a.gv||0)*t;col(Math.max(.2,Math.abs(px-g)-V.gazeR))};
+    return m};
+  const pull=a&&((a.d+a.id==='0a3'&&a.t>.4&&a.t<V.pullT+.6)?V.pull:(a.d+a.id==='3a1'&&a.ph==='in'&&a.t>.3)?V.suck:0)||0;
+  const sinks=a&&a.id==='r1'?99:b.sinkT;let best=-1e9,act=[0,0];
+  const go=(x,l,jt,to,t,sc,first,dep)=>{if(dep===4){if(a&&a.d+a.id==='3a2'&&a.gx!=null){const g=a.gx+(a.gv||0)*t,room=x+4>g?322-x:x;sc-=Math.max(0,110-room)*.25}sc-=Math.abs(x-150)*.012;const eff=l-(t>sinks?1:0);sc-=Math.abs(eff-1.6)*1.6;if(sc>best){best=sc;act=first}return}
+    for(const [d,vv] of [[0,0],[-1,0],[1,0],[0,-1],[0,1],[-1,1],[1,1],[-1,-1],[1,-1]]){let X=x,L=l,J=jt,O=to,S=sc,tt=t;const mn=t>=sinks?1:0;if(vv){if(J<1)continue;const n=L+vv;if(n<mn||n>4+mn)continue;O=n;J=0;S-=.6}if(d)S-=.05;
+      for(let i=0;i<6;i++){const t1=tt+.05;X=Math.max(4,Math.min(320,X+(d*v+pull)*.05));if(J<1){J+=.05/hop;if(J>=1){J=1;L=O}}if(tt<sinks&&t1>=sinks&&(J<1?O:L)===0)S-=150;tt=t1;const m=danger(X,L,J,tt,O);if(m<0)S-=200-tt*20;else if(m<9)S-=(9-m)*.5}
+      if(S<best-5&&dep>1)continue;go(X,L,J,O,tt,S,first||[d,vv],dep+1)}};
+  go(P.x,P.lane,P.jt,P.to,0,0,null,0);return act}
+
+const levFight = (lane = 2, x = 150, d = 0, id) => { // the body in place, Manda holding fire
+  const s = beaver(), { T } = s; T.en.length = 0; T.G.stage = 25; T.G.lap = 5; T.G.bio[21] = 'ABYSSAL TRENCH'; T.spawnBoss('leviathan'); const b = T.en.find(e => e.d.boss);
+  for (let i = 0; i < 200 && !(b.dz && b.x <= T.LEV.x); i++) { T.P.inv = 9; T.P.fire = 9; b.gap = 1e9; s.step(1) } T.P.shield = 0; b.gap = 1e9; b.sinkT = 2.5; b.depth = d; b.off = 0; b.hp = b.max * (1 - d / 4 - .01); s.at(lane, x); b.atk = id ? { id, t: 0 } : null; return { ...s, b };
+};
+test('leviathan: every 3 s everything slides up one platform; on the top one she is scraped, a hop down in time is enough; hazards slide with her', () => {
+  const s = levFight(3, 150), { T, b } = s; assert.equal(T.LEV.sink, 3); T.setBfx([]); b.sinkT = .05; b.dz.push({ k: 'coil', l: 4, x0: 0, x1: 100, t: 1, warn: .5, on: 9 }); T.pk.push({ lane: 3, x: 200, kind: 'ammo' }, { lane: 0, x: 200, kind: 'ammo' }); const n = T.pk.length; let h = 0; for (let i = 0; i < 5; i++) h += frame(s);
+  assert.equal(T.P.lane, 2); assert.equal(T.P.y, LANES[2]); assert.equal(b.dz[0].l, 3); assert.equal(h, 0); assert.equal(T.pk.length, n - 1); assert.ok(b.sinkT > 2.8);
+  h = 0; for (let i = 0; i < 60 * 6.2; i++) h += frame(s); assert.equal(T.P.lane, 0); assert.equal(h, 0, 'not hurt on the way up'); for (let i = 0; i < 60 * 3; i++) h += frame(s); assert.ok(h >= 1, 'scraped on the top platform'); assert.equal(T.P.lane, 0);
+  const q = levFight(0, 150); q.b.sinkT = .6; h = 0; for (let i = 0; i < 12; i++) h += frame(q); q.key('s'); for (let i = 0; i < 60; i++) h += frame(q); assert.equal(h, 0, 'one hop down is enough'); assert.equal(q.T.P.lane, 0);
+  // caught half way through a hop, both ways
+  for (const [l, k, to] of [[1, 's', 1], [2, 'w', 0], [0, 's', 0]]) { const m = levFight(l, 150); m.b.sinkT = .1; m.key(k); for (let i = 0; i < 40; i++) { frame(m); assert.ok(Number.isFinite(m.T.P.y)) } assert.equal(m.T.P.lane, to); assert.equal(m.T.P.y, LANES[to]) }
+});
+
+test('leviathan: her animals attack 0, 10, 20, 30, 40% slower from the top platform down, and any platform can feed it', () => {
+  const s = levFight(0, 150), { T, b } = s; for (let l = 0; l < 5; l++) { s.at(l, 150); assert.ok(Math.abs(T.levSlow() - (1 - l * .1)) < 1e-9); b.sinkT = 9; T.P.w = 'piper'; T.P.fire = 0; const h = b.hp; s.step(1); const cd = T.P.fire; if (l) assert.ok(Math.abs(cd / s.cd0 - 1 / (1 - l * .1)) < .06, `lane ${l}: ${cd / s.cd0}`); else s.cd0 = cd; for (let i = 0; i < 90; i++) { b.sinkT = 9; s.step(1) } assert.ok(b.hp < h, 'fed from platform ' + l) }
+  T.en.length = 0; assert.equal(T.levSlow(), 1, 'only in this fight');
+});
+
+test('leviathan: each quarter of its health is a new depth with 3 attacks of its own; the 4th is always Free Fall', () => {
+  const s = levFight(2, 150), { T, b } = s; b.depth = 0; b.hp = b.max; for (const [f, d] of [[.9, 0], [.74, 1], [.49, 2], [.24, 3]]) { b.hp = b.max * f; b.atk = null; b.gap = 9; s.step(2); assert.equal(b.depth, d) } b.hp = b.max; s.step(2); assert.equal(b.depth, 3, 'never back up');
+  b.queue = []; const ids = []; for (let i = 0; i < 8; i++) { T.bossNext(b); ids.push(b.atk.id) } assert.equal(ids[3], 'r1'); assert.equal(ids[7], 'r1'); assert.equal(new Set(ids.slice(0, 3)).size, 3);
+});
+
+for (const d of [0, 1, 2, 3]) test('leviathan depth ' + (d + 1) + ': all its attacks can be dodged while it keeps sinking, and standing still never works', () => {
+  for (const id of ['a1', 'a2', 'a3', 'r1']) { let hits = 0, lazy = 0;
+    for (let r = 0; r < 2; r++) for (const smart of [1, 0]) { const s = levFight((r * 2 + d + 1) % 5, 60 + r * 150, d, id), { T, b, key } = s; let held = null; const hold = k => { if (held === k) return; if (held) key(held, 1); held = k; if (k) key(k) };
+      let i = 0; for (; i < 1200 && b.atk; i++) { if (smart && i % 5 === 0) { const [dx, v] = levPlan(T, b); hold(dx < 0 ? 'a' : dx > 0 ? 'd' : null); if (v && T.P.jt >= 1) key(v < 0 ? 'w' : 's') } const h = frame(s); if (smart) hits += h; else lazy += h; assert.ok(Number.isFinite(T.P.x) && Number.isFinite(T.P.y)) } hold(null); assert.ok(!b.atk, id + ' ends') }
+    assert.ok(hits <= 1, `${id}: hit ${hits} times in 2 runs`); assert.ok(lazy >= 2, `${id}: standing still was hit ${lazy} times`) }
+});
+
+test('leviathan: the whole fight runs to the end and it can be befriended at any depth', () => {
+  for (const d of [0, 3]) { const s = levFight(2, 150, d), { T, b } = s; b.gap = .1; const seen = new Set(); for (let i = 0; i < 60 * 45 && seen.size < 4; i++) { if (b.gap > .3 && !b.atk) b.gap = .3; if (i % 40 === 0) s.at(1 + Math.floor(i / 40) % 4, 20 + (i * 7) % 290); T.P.hp = T.P.max; T.P.inv = 9; T.P.fire = 9; s.step(1); if (b.atk) seen.add(b.atk.id) } assert.equal(seen.size, 4); T.feed(b, 1e6, { k: 'misc' }); assert.ok(b.fed); s.tick(90); assert.ok(!T.levi()); assert.ok(!T.en.includes(b)) }
 });
