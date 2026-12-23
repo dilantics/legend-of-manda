@@ -723,7 +723,7 @@ test('appetite: 10 stacking levels picked on the title screen, each rule kicks i
   ({ T } = run(3)); assert.equal(T.P.hp, 3, 'level 3 starts at 1.5 hearts');
   T.P.inv = 0; T.hurt(); assert.equal(T.P.hp, 2, 'hits cost half a heart below level 9');
   assert.deepEqual([T.AL.arrive, T.AL.hurt, T.AL.bossGap], [1, 3, 5]);
-  ({ T } = run(9)); T.P.inv = 0; T.hurt(); assert.equal(T.P.hp, 1, 'A9 hits cost a full heart');
+  ({ T } = run(9)); T.P.inv = 0; T.hurt(); assert.equal(T.P.hp, 2, 'A9: hazards and normal animals still cost half a heart (only red ones cost a full heart)');
   // A4 prices, A7 boss gap
   const p0 = (() => { const { T } = run(3); T.openShop(); return T.shop.rows.map(r => r.t === 'shield').indexOf(true) })();
   ({ T } = run(4)); T.P.coins = 0; T.openShop(); assert.ok(T.shop.rows.some(r => r.t === 'shield'));
@@ -3521,7 +3521,7 @@ function gunRange(id, frames, xs = [120, 150, 180]) {
   for (const x of xs) { T.mk('grub', ln, x); const e = T.en[T.en.length - 1]; e.sp = 0; e.hp = e.max = 500 }
   const grubs = T.en.slice(); T.bul.length = 0; T.P.fire = 0;
   for (let i = 0; i < frames; i++) { grubs.forEach((e, j) => { e.x = xs[j] }); for (const b of T.bul) if (!made.includes(b)) made.push(b); step(1) }
-  return { T, grubs, made };
+  return { T, grubs, made, step };
 }
 
 test('the new animals are in the game at their rarities, with sprites and short tooltips', () => {
@@ -3567,13 +3567,24 @@ test('blue rework: otter stone ricochets onto the next platform toward an animal
   assert.ok(b.hp < 500, 'the ricochet skimmed along platform 3 and hit it');
 });
 
-test('blue rework: hedgehog needles home a little, stick, and the 5th pops for bonus food', () => {
-  const { T, grubs, made } = gunRange('hedgehog', 60 * 2, [150]);
+test('hedgehog needles stick and only pop, all at once, when you swap away or run out of ammo', () => {
+  const r = gunRange('hedgehog', 60 * 2, [150]); const { T, grubs, made } = r; const e = grubs[0];
   assert.ok(made.length >= 10, 'fast stream');
   assert.ok(made.every(b => b.home && b.homeV < 180), 'light homing');
-  const e = grubs[0];
-  assert.ok(500 - e.hp > made.filter(b => b.hit.size).length * made[0].dmg + 1, 'pops added bonus food');
-  assert.ok(e.needles < T.NEEDLE_POP);
+  const hits = made.filter(b => b.hit.size).length;
+  assert.ok(e.needles >= 5 && e.needles === hits, 'every needle is still stuck (no pops yet)');
+  const before = e.hp, stored = e.needleF;
+  assert.ok(Math.abs(stored - hits * made[0].dmg * T.NEEDLE_MUL) < 1e-6);
+  T.addWeapon('archerfish', 'shop'); T.equip('archerfish');
+  assert.ok(Math.abs((before - e.hp) - stored) < 1e-6, 'swapping popped them all');
+  assert.equal(e.needles, 0);
+  // running dry pops them too
+  const r2 = gunRange('hedgehog', 30, [150]); const T2 = r2.T, e2 = r2.grubs[0];
+  T2.P.ammo.hedgehog = 1; const n0 = e2.needles;
+  assert.ok(n0 > 0);
+  for (let i = 0; i < 60; i++) { e2.x = 150; r2.step(1) }
+  assert.equal(e2.needles, 0, 'running dry popped them');
+  assert.ok(500 - e2.hp > (n0 + 1) * r2.made[0].dmg * 2, 'pop paid out the stored food');
 });
 
 test('slug is a shotgun: 6 pellets, short range, far stronger up close', () => {
@@ -3602,4 +3613,24 @@ test('new guns: toucan fruit is slow and heavy, raccoon throws all three kinds o
   const kids = made.filter(b => b.seed); assert.ok(kids.length >= 2, 'two split shots');
   assert.ok(kids.some(b => b.vy < 0) && kids.some(b => b.vy > 0), 'one up, one down');
   assert.ok(Math.abs(kids[0].dmg - made[0].dmg * T.ORCA_SPLIT) < 1e-9);
+});
+
+test('appetite 9+: every 4th animal is red, and only red animals (and their shots) hit for a full heart', () => {
+  const { T } = startRun();
+  T.st = 'play'; T.G.asc = 9; T.G.quota = 1e9; T.G.phase = 'fight'; T.en.length = 0; T.G.redN = 0;
+  for (let i = 0; i < 8; i++) T.mk('grub', 2, 300);
+  assert.deepEqual(T.en.map(e => !!e.red), [false, false, false, true, false, false, false, true]);
+  const plain = T.en[0], red = T.en[3];
+  T.P.hp = 6; T.P.inv = 0; T.hurt(plain); assert.equal(T.P.hp, 5, 'a normal animal costs half a heart');
+  T.P.inv = 0; T.hurt(red); assert.equal(T.P.hp, 3, 'a red animal costs a full heart');
+  T.P.inv = 0; T.hurt({ by: null }); assert.equal(T.P.hp, 2, 'hazards cost half a heart');
+  // below appetite 9 nobody is red
+  T.G.asc = 8; T.en.length = 0; T.G.redN = 0; for (let i = 0; i < 8; i++) T.mk('grub', 2, 300);
+  assert.ok(T.en.every(e => !e.red));
+});
+
+test('appetite 6+: stages move 15% faster', () => {
+  const sp = lvl => { const { T, step } = startRun(); T.G.asc = lvl; T.st = 'play'; T.G.phase = 'fight'; T.G.quota = 1e9; step(5); return T.spd };
+  const a5 = sp(5), a6 = sp(6);
+  assert.ok(Math.abs(a6 / a5 - 1.15) < .02, a5 + ' -> ' + a6);
 });
