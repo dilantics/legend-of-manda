@@ -329,14 +329,16 @@ function audioOn(){
   if(AC.state==='suspended')AC.resume().catch(()=>{});
 }
 function toggleMute(){muted=!muted;try{localStorage.setItem('fl-mute',muted?'1':'0')}catch(e){}if(!muted)sfx('ui')}
-function tone(f,dur,{type='square',vol=.2,to=null,at=0}={}){
+// regular enemies are quieter than Manda and the bosses, recorded sounds and old notes alike (Roger 2026-12-24)
+const FOE_VOL=.5;let foeVol=1;
+function tone(f,dur,{type='square',vol=.2,to=null,at=0}={}){vol*=foeVol;
   if(!AC||muted)return;
   const t=AC.currentTime+at,o=AC.createOscillator(),g=AC.createGain();
   o.type=type;o.frequency.setValueAtTime(f,t);if(to)o.frequency.exponentialRampToValueAtTime(to,t+dur);
   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.005);g.gain.exponentialRampToValueAtTime(.0001,t+dur);
   o.connect(g).connect(master);o.start(t);o.stop(t+dur+.02);
 }
-function noise(dur,{vol=.2,f=1200,q=1,type='bandpass',to=null,at=0}={}){
+function noise(dur,{vol=.2,f=1200,q=1,type='bandpass',to=null,at=0}={}){vol*=foeVol;
   if(!AC||muted)return;
   if(!noiseBuf){noiseBuf=AC.createBuffer(1,AC.sampleRate,AC.sampleRate);const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}
   const t=AC.currentTime+at,src=AC.createBufferSource(),fl=AC.createBiquadFilter(),g=AC.createGain();
@@ -411,6 +413,7 @@ const SFX={
   jingle:()=>arp([784,988,1175,1568],.08,.2,'triangle',.12),
   over:()=>arp([392,330,262,196],.18,.3,'triangle',.14),
   swap:()=>tone(900,.04,{type:'square',vol:.05}),
+  hold:()=>{tone(1500,.018,{type:'square',vol:.07});noise(.02,{vol:.09,f:2600,q:1})}, // a small click: the HOLD button
   ui:()=>tone(660,.06,{type:'square',vol:.06}),
   active:()=>arp([440,660,880,1320],.04,.12,'triangle',.12),
   synergy:()=>arp([523,784,1046,1568,2093],.06,.18,'triangle',.1),
@@ -427,10 +430,11 @@ const SFX={
   swoop:()=>noise(.5,{vol:.12,f:600,to:3000,q:1})
 };
 const lastPlay={};
-function sfx(n,...a){if(!AC||muted||!SFX[n])return;if(NOTE_CLIP[n]&&clip(NOTE_CLIP[n]))return;const now=performance.now();if(n!=='land'&&now-(lastPlay[n]||0)<45)return;lastPlay[n]=now;SFX[n](...a)}
+let hush=0; // 1 while something is handed over that already had its sound (a chest is ONE sound, Roger 2026-12-24)
+function sfx(n,...a){if(!AC||muted||hush||!SFX[n])return;if(NOTE_CLIP[n]&&clip(NOTE_CLIP[n]))return;const now=performance.now();if(n!=='land'&&now-(lastPlay[n]||0)<45)return;lastPlay[n]=now;SFX[n](...a)}
 // ---------- recorded boss sounds (Roger's ElevenLabs picks, 2026-12-24) ----------
 // mp3 files in audio/sfx, fetched once a run is going. The number is the loudness. clip() is false while a file isn't there, so the notes above can play instead
-const CLIPS={incoming:.5,ping:.3,ultimate:.5,hit:.28,resist:.3,hurt:.5,knock:.5,dazed:.18,feednow:.45,angry:.5,befriended:.6,reward:.5,taken:.6,back:.5,safe:.4,danger:.35};
+const CLIPS={incoming:.22,ping:.3,ultimate:.5,hit:.28,resist:.3,hurt:.5,knock:.5,dazed:.18,feednow:.45,angry:.5,befriended:.6,reward:.5,taken:.6,back:.5,safe:.4,danger:.35};
 // one boss's own sounds (his picks), by boss type; fetched only while that boss can turn up
 const BOSS_CLIPS={
   eagle:{'eagle-cry':.5,'eagle-wings-loop':.13,'eagle-lock-on':.3,'eagle-sniper':.5,'eagle-bounce':.35,'eagle-spin-up':.4,'eagle-gun-loop':.3,'eagle-bomb-fall':.3,'eagle-explosion':.5,'eagle-screech':.5,'eagle-dive':.45},
@@ -450,10 +454,11 @@ const BOSS_CLIPS={
   chimera:{'chimera-roar':.5,'chimera-lion-moon':.4,'chimera-goat-moon':.4,'chimera-snake-moon':.4,'chimera-leap':.4,'chimera-land':.4,'chimera-lightning':.3,'chimera-storm-loop':.25,'chimera-snakes':.45,'chimera-steal':.5,'chimera-tails':.4,'chimera-goat-blast':.45,'chimera-splits':.6,'chimera-snake-rush':.4,'chimera-victory':.6}};
 // everything that isn't a boss or an animal's own attack (his picks too); fetched as soon as a run is going
 const GAME_CLIPS={'foe-hit':.16,'kin-small-hit':.16,'kin-heavy-hit':.18,'kin-bird-hit':.16,'kin-bug-hit':.16,'kin-sea-hit':.16,'foe-block':.16,'foe-windup':.25,'foe-charge':.25,'foe-shoot':.2,'foe-popup':.2,'foe-gas':.18,
-  'sp-giraffe':.25,'sp-bullfrog':.25,'sp-heron':.3,'sp-shrimp':.3,'sp-moray':.3,'sp-lynx':.25,'sp-wolverine':.3,'sp-crystal':.2,'sp-seal':.3,'sp-narwhal':.3,'sp-walrus':.25,'sp-yak':.25,'sp-eagle':.3,'sp-leopard':.3,'sp-badger':.3,'sp-komodo':.3,'sp-toad':.25,'sp-panther':.3,'sp-angler':.2,'sp-fangtooth':.3,'sp-squid':.25,'sp-albatross':.3,'sp-goat':.3,
-  'run-start':.35,'run-clear':.4,'run-over':.45,'run-revive':.45,'run-dash':.18,'run-shield-on':.3,'run-shield-break':.4,'run-heal':.35,
-  'get-ammo':.3,'get-chest':.35,'get-reel-tick':.1,'get-prize':.35,'get-synergy':.35,'get-item-use':.35,'get-denied':.25,'get-swap':.15,'get-buy':.35,'get-menu-move':.12,
+  'sp-giraffe':.25,'sp-bullfrog':.16,'sp-heron':.3,'sp-shrimp':.3,'sp-moray':.3,'sp-lynx':.25,'sp-wolverine':.3,'sp-crystal':.2,'sp-seal':.3,'sp-narwhal':.3,'sp-walrus':.25,'sp-yak':.25,'sp-eagle':.3,'sp-leopard':.3,'sp-badger':.3,'sp-komodo':.3,'sp-toad':.25,'sp-panther':.3,'sp-angler':.2,'sp-fangtooth':.3,'sp-squid':.25,'sp-albatross':.3,'sp-goat':.3,
+  'run-start':.35,'run-clear':.2,'run-over':.45,'run-revive':.45,'run-dash':.18,'run-shield-on':.3,'run-shield-break':.4,'run-heal':.35,
+  'get-ammo':.17,'get-reel-tick':.1,'get-prize':.35,'get-synergy':.35,'get-item-use':.35,'get-denied':.25,'get-swap':.15,'get-buy':.35,'get-menu-move':.12,
   'big-heart-loop':.25,'big-ammo-low':.25,'big-ammo-empty':.25,'big-new-animal':.4,'big-legendary':.45,'big-best':.45,'big-biome':.4,'big-evolve':.4,'big-hatch':.3};
+for(const id in GAME_CLIPS)if(/^(foe|kin|sp)-/.test(id))GAME_CLIPS[id]*=FOE_VOL;
 // some of the old notes always mean the same thing: this sound takes their place everywhere
 const NOTE_CLIP={deny:'get-denied',swap:'get-swap',active:'get-item-use',synergy:'get-synergy',dash:'run-dash',over:'run-over',ammo:'get-ammo',rtick:'get-menu-move'};
 // each animal's own attack, kept quiet (Roger: never loud or annoying); the very fast ones quieter still. No entry = he picked none, so the old notes stay
@@ -464,7 +469,7 @@ const ATK={goldeagle:'own-goldeagle',goldfish:'own-goldfish',luckycat:'own-lucky
 const ATK_FORMS={caterpillar:['own-caterpillar','own-cocoon','own-butterfly'],glassfrog:['own-glassfrog-whole','own-glassfrog-broken','own-glassfrog'],owl:['own-owl'],chicken:['atk-egg-boom']}; // more than one sound: the forms, the charged shot, the egg going off
 const atkClip=id=>id==='caterpillar'?ATK_FORMS[id][G.catN>=CAT_FLY?2:G.catN>=CAT_COCOON?1:0]:id==='glassfrog'?ATK_FORMS[id][G.glass.broken?1:0]:ATK[id];
 const ATK_CLIPS={};for(const id of new Set([...Object.values(ATK),...Object.values(ATK_FORMS).flat()]))ATK_CLIPS[id]=.16;
-Object.assign(ATK_CLIPS,{'com-noodle':.1,'com-hummingbird':.1,'com-squirrel':.12,'com-hedgehog':.12,'rar-toucan':.1,'atk-bees':.12,'atk-zip':.12,'atk-zap':.12,'rar-octopus':.12,'rar-jellyfish':.12,'atk-beam-loop':.1,'own-glassfrog':.4,'atk-egg-boom':.22,'own-owl':.22});
+Object.assign(ATK_CLIPS,{'com-llama':.07,'atk-venom':.1,'com-noodle':.1,'com-hummingbird':.1,'com-squirrel':.12,'com-hedgehog':.12,'rar-toucan':.1,'atk-bees':.12,'atk-zip':.12,'atk-zap':.12,'rar-octopus':.12,'rar-jellyfish':.12,'atk-beam-loop':.1,'own-glassfrog':.4,'atk-egg-boom':.22,'own-owl':.22});
 // the quiet background of a biome, only for the ones he picked; it makes way for the boss
 const BIO_LOOP={'VOLCANIC CALDERA':'bio-caldera-loop','ABYSSAL TRENCH':'bio-trench-loop','SKYWARD CITADEL':'bio-citadel-loop'},BIO_CLIPS={'bio-caldera-loop':.1,'bio-trench-loop':.1,'bio-citadel-loop':.1};
 // what a hit sounds like, by the kind of animal; anything else (machines, crystals, walls) gets the plain hit
@@ -486,7 +491,7 @@ function clipLoad(id){
   clips.busy[id]=1;fetch('audio/sfx/'+id+'.mp3').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(b=>AC.decodeAudioData(b)).then(b=>{clips.buf[id]=b;clips.busy[id]=0}).catch(()=>{clips.busy[id]=0;clips.retry[id]=AC.currentTime+15});
 }
 function clip(id,loop,wait=0,rate=1){
-  if(!AC||muted||!clips.buf[id])return false;
+  if(hush)return true;if(!AC||muted||!clips.buf[id])return false;
   const t=AC.currentTime;if(t-(clips.last[id]??-9)<(CLIP_GAP[id]||.05))return true;clips.last[id]=t;
   const n=AC.createBufferSource(),g=AC.createGain();n.buffer=clips.buf[id];n.loop=!!loop;if(rate!==1&&n.playbackRate)n.playbackRate.value=rate;g.gain.value=CLIPS[id];n.connect(g).connect(master);n.start(t+wait);
   if(loop)clips.loops[id]=n;return true;
@@ -518,7 +523,7 @@ function bossLoops(b){
 }
 // the ones that have nothing to do with a boss: her heart when she is down to her last one, the Anglerfish's beam, the biome
 function gameLoops(b){
-  const l=[],bio=!b&&biomeOf(G.stage);if(P.hp>0&&P.hp<=2&&P.max>2)l.push('big-heart-loop');
+  const l=[],bio=!b&&!(G.bossT>0)&&biomeOf(G.stage);if(P.hp>0&&P.hp<=2&&P.max>2)l.push('big-heart-loop');
   if(AC&&beamT>AC.currentTime)l.push('atk-beam-loop');if(bio&&BIO_LOOP[bio.name])l.push(BIO_LOOP[bio.name]);return l;
 }
 let gw={};
@@ -803,7 +808,7 @@ const TRACKS={
   boss:{file:'audio/music/boss-incoming.mp3',a:0,loop:[3.07692, 27.69229]},
   rush:{file:'audio/music/boss-rush.mp3',a:0,loop:[2.82354, 36.7059]},
   endless:{file:'audio/music/endless.mp3',a:0,loop:[3.0, 51.0]},
-  hills:{file:'audio/music/hill-country.mp3',a:0,loop:[3.46154, 45.0]},
+  hills:{file:'audio/music/hill-country.mp3',a:0,loop:[10.38463, 51.92308]},
   redwood:{file:'audio/music/redwood-burrows.mp3',a:0,loop:[2.4, 60.0]},
   bamboo:{file:'audio/music/bamboo-grove.mp3',a:0,loop:[4.0, 52.0]},
   marsh:{file:'audio/music/whispering-marsh.mp3',a:0,loop:[4.28571, 55.71429]},
@@ -910,11 +915,12 @@ function wantSong(){
   if(st==='over')return'gameover';
   if(st==='ending')return'ending';
   if(st==='shop')return'shop';
-  // each boss has its own theme; 'boss' plays over the BOSS INCOMING warning, 'rush' between Boss Rush fights
+  // each boss has its own theme; nothing plays over the BOSS INCOMING warning, 'rush' between Boss Rush fights
   if(G&&G.phase==='boss'){const b=en.find(e=>e.d.boss&&!e.fed);if(b&&b.type==='firebird')return b.day?'phxday':b.fall?'hush':'phxnight';
     if(b&&b.type==='leviathan')return LEV_SONGS[b.depth||0];if(b&&b.type==='chimera'&&(b.split||b.tear))return b.split||b.tear>CHI_HUSH?'comeapart':'hush';if(b&&b.d.song)return b.d.song}
+  if(G&&(G.bossT>0||G.phase!=='boss'&&G.forceBoss))return'hush'; // silent from the horn until the boss's own song (Roger 2026-12-24)
   if(G&&G.rush)return'rush';
-  if(G&&(G.phase==='boss'||G.bossT>0||G.forceBoss))return'boss';
+  if(G&&G.phase==='boss')return'boss';
   if(G&&G.endless)return'endless';
   return G?TH().song:'manda';
 }
@@ -922,7 +928,6 @@ function wantSong(){
 function trackSoon(){
   if(!G||st==='title')return[];
   const soon=[G.rush?'rush':G.endless?'endless':TH().song],bio=!G.endless&&biomeOf(G.rush?G.lap*5:G.stage),near=G.bossT>0||G.forceBoss||G.phase==='boss';
-  if(G.stage%5===0||near)soon.push('boss');
   if(G.forceBoss)soon.push(FOES[G.forceBoss].song);
   else if(bio){if(G.stage%5===0||near)soon.push(FOES[bio.boss].song)}
   else if(!G.endless&&!G.classic&&G.stage===5&&G.phase!=='boss')for(const b of BOSS_POOL)if(!BIOME_BOSSES.has(b))soon.push(FOES[b].song);
@@ -940,7 +945,7 @@ function trackTick(w){
   const k=TRACKS[w];if(k){trackLoad(w);k.used=AC.currentTime}
   for(const id of trackSoon())if(TRACKS[id]){trackLoad(id);keep.add(id)}
   trackDrop(keep);
-  if(w==='hush'){if(MUS.cur!==w){trackStop(1.2);MUS.cur=w;MUS.want=null}return true}
+  if(w==='hush'){if(MUS.cur!==w){trackStop(G&&G.bossT>0?.25:1.2);MUS.cur=w;MUS.want=null}return true}
   if(k&&k.buf){
     if(!MUS.src||MUS.src.id!==w){const b=phx(),late=st!=='music'&&k.body&&(b?!b.fall:!MUS.cur||MUS.cur===w&&MUS.wait!==w); // music switched back on (or loaded late) in the middle of a phase: skip its opening
       trackStop(.25);startSong(w);trackStart(w,late?k.body:k.a);MUS.wait=null}
@@ -1557,6 +1562,8 @@ const curses=[null,'junk','midnight','wild']; // old curses: no longer offered (
 const ASC=['OFF','ANIMALS ARRIVE 25% FASTER','ANIMALS NEED 25% MORE FOOD','START WITH 1.5 HEARTS','BOSSES NEED 20% MORE FOOD','BOSSES WAIT 3 S, NOT 4',
   'STAGES MOVE 15% FASTER','SHOP PRICES +25%','ANIMALS MOVE 20% FASTER','1 IN 4 ANIMALS IS RED: 2X HITS','FINAL BOSS FROM A SKIPPED BIOME'];
 // which level turns on each rule
+// appetite 9+: true for a red animal, whose bite and shots cost a full heart. hurt() and the drawing of shots both ask this, so what looks red is what hits hard
+const hitsRed=src=>asc(AL.heavy)&&!!(src&&src.red);
 const RED_EVERY=4,ASC_GROUND=1.15;
 const AL={arrive:1,food:2,hurt:3,bossFood:4,bossGap:5,ground:6,prices:7,speed:8,heavy:9,rematch:10};
 const ASC_ALL=true; // testing: every level is open. set false to make each win unlock the next level
@@ -2102,7 +2109,10 @@ function befriend(e,credit){
   if(e.type==='firebird'&&e.fall&&credit)return;
   if(e.type==='chimera'){chiGive(e,1);for(const o of chiParts(e)){o.fed=.001;burst(o.x+o.w/2,o.y-o.h,C.love,8)}} // all three make friends
   if(e.d.part){partBreak(e);return} // the beaver's dams and machines break, they never make friends
-  e.fed=.001;burst(e.x+e.w/2,e.y-e.h,C.love,8);if(!clip(e.d.boss?e.type==='chimera'&&clips.buf['chimera-victory']?'chimera-victory':'befriended':e.type==='hornet'?'hornet-fed':''))sfx('friend');
+  e.fed=.001;burst(e.x+e.w/2,e.y-e.h,C.love,8);
+  // clearing a stage is ONE short sound (Roger 2026-12-24): no chime for its last animal, nor for the ones that leave with it
+  const ends=!e.d.boss&&(credit?G.phase==='fight'&&!['ironspike','rockwall','crystal'].includes(e.type)&&G.kills+(has('wild')?2:1)>=G.quota:G.phase==='reward');
+  if(!ends&&!clip(e.d.boss?e.type==='chimera'&&clips.buf['chimera-victory']?'chimera-victory':'befriended':e.type==='hornet'?'hornet-fed':''))sfx('friend');
   if(e.d.boss){if(credit){countFed();G.bossN=(G.bossN||0)+1}bossDone(e);return}
   if(e.type==='ironspike'||e.type==='rockwall')return; // a broken spike or rock wall gives nothing
   if(e.type==='crystal'){burst(e.x+5,e.y-8,'#68f0e8',10);return} // a shattered crystal gives nothing
@@ -2250,7 +2260,8 @@ function updFoe(e,dt){
       {const k=e.t%FROG_CYC;e.submerged=k>=FROG_CYC-FROG_DUCK;if(!e.submerged){const h=(k*2)%1;e.x-=e.sp*dt*(h<.5?1.8:.2);e.hop=h<.5?Math.sin(h/.5*Math.PI)*4:0}else e.hop=0}
       break;
     case 'bullfrog': // crouches 0.7 s, then one long fast leap
-      {const k=e.t%(BULL_CROUCH+BULL_LEAP);const sat=e.crouch;e.crouch=k<BULL_CROUCH;if(e.crouch&&!sat&&e.x<W)clip('sp-bullfrog');
+      {const k=e.t%(BULL_CROUCH+BULL_LEAP);const sat=e.crouch;e.crouch=k<BULL_CROUCH;if(e.crouch&&!sat&&e.x<W&&!e.said){e.said=1;clip('sp-bullfrog')} // one quiet croak as it comes in, not one a hop (Roger 2026-12-24)
+        
         if(e.crouch)e.hop=0;else{const u=(k-BULL_CROUCH)/BULL_LEAP;e.x-=e.sp*4*dt;e.hop=Math.sin(u*Math.PI)*12}}
       break;
     case 'heron': // walks in, flies to your platform, glints its beak for 0.7 s, then spears down the platform
@@ -2446,7 +2457,7 @@ function hurt(src){
   if(has('sack')&&P.coins>0){const k=Math.min(3,P.coins);P.coins-=k;for(let i=0;i<k;i++)cn.push({x:P.x+mr(10,40),y:P.y-10,t:0,v:1,vy:mr(-60,-20),re:1})}
   if(has('vest'))for(let i=0;i<8;i++){const a=i*Math.PI/4;bul.push({x:P.x+4,y:P.y-9,vx:Math.cos(a)*220,vy:Math.sin(a)*220,dmg:.8,col:'#c9a27a',w:2,h:2,pierce:0,life:.5,trav:0,hit:new Set(),k:'shot',special:1,nomod:1})}
   G.streak=0;G.hitStage=1;
-  P.hp-=(asc(AL.heavy)&&src&&src.red)||has('peppercorn')?2:1;G.hits++;G.score=Math.max(0,G.score-30);P.inv=1.2;shake=.25;vib(60);burst(P.x+4,P.y-9,C.me,12);if(!clip('hurt'))sfx('hurt');P.hug=null; // appetite 9+: only red animals (and their shots) hit for a full heart
+  P.hp-=hitsRed(src)||has('peppercorn')?2:1;G.hits++;G.score=Math.max(0,G.score-30);P.inv=1.2;shake=.25;vib(60);burst(P.x+4,P.y-9,C.me,12);if(!clip('hurt'))sfx('hurt');P.hug=null; // appetite 9+: only red animals (and their shots) hit for a full heart
   if(P.hp<=0){
     if(has('feather')){P.items.delete('feather');P.list=P.list.filter(i=>i!=='feather');P.hp=2;P.inv=2.5;snd('run-revive','revive');say('PHOENIX FEATHER','BACK ON YOUR FEET!',C.gold);burst(P.x+4,P.y-9,'#ff8a3a',30);return}
     st='over';endOpen();clearRun();runEnd();sfx('over');burst(P.x+4,P.y-9,C.me,30);if(G.score>best){clip('big-best',0,2.6);best=G.score;saveBest()}
@@ -3231,8 +3242,9 @@ function drawRedFx(){
 }
 // ---------- THE ALLIGATOR: lurks on the bottom platform. ----------
 // GATOR: roll warnings and speeds (slow, slow, very fast, very fast), whip warning, pond snap warning (was 1 s)
+// jaws (Roger 2026-12-24: impossible to dodge): a 60 px gap (was 44) and .35 s more warning per bite
 const GATOR={rollWarn:[.65,.6,.5,.5],rollSlow:200,rollFast:520,whipWarn:.7,snapWarn:.7,
-  jawGap:44,jawMid:.7,rage:1.25,jawWarn:[1.05,.9,.8],jawReact:.3,jawFar:95,jawShut:.35,jawOpen:.25};
+  jawGap:60,jawMid:.7,rage:1.25,jawWarn:[1.4,1.25,1.15],jawReact:.5,jawFar:95,jawShut:.35,jawOpen:.25};
 function gatorUpd(e,dt){
   if(!e.rage&&e.hp<=e.max/2){e.rage=1;shake=Math.max(shake,.25);say('RED EYES!','THE ALLIGATOR SPEEDS UP',C.hp);snd('gator-angry','growl')}
   if(e.x>e.home&&!e.atk){e.x=Math.max(e.home,e.x-e.sp*dt);return}
@@ -5231,6 +5243,7 @@ const k=(f.t-(f.warn-.35))/.35;if(k>0)drawPeakFX({kind:'rock',t:f.t},x,R(24+(y-2
   if(en.some(e=>e.type==='chimera'&&e.storm)){c.globalAlpha=.18;box(0,22,W,H-22,'#2a3450');c.globalAlpha=1}
 }
 // enemy shots of tier 5
+function drawFoeShot(b){if(b.t5){drawT5Shot(b);return}if(b.shell){const x=R(b.x),y=R(b.y),g=Math.floor(blink*12)%2;box(x-1,y-2,9,8,'#7a3a2a');box(x,y-1,7,6,'#ffb878');box(x+1+g*2,y-1,1,6,'#c8683a');box(x+4+g,y-1,1,6,'#c8683a');box(x,y-1,7,1,'#fff0d8');return}if(b.snap){drawShallowsFX({kind:'snapbubble',t:blink},R(b.x)+3,R(b.y)+3);return}if(b.pel){drawPolarFX({kind:'pellet'},R(b.x)+2,R(b.y)+3);return}box(R(b.x),R(b.y),b.w||(b.col?5:4),b.col?4:3,b.col||C.spit);if(b.bee){box(R(b.x)+2,R(b.y),1,4,C.dark);box(R(b.x)+1,R(b.y)-2-(Math.floor(blink*16)%2),3,2,'#e8f4ff')}}
 function drawT5Shot(b){
   const x=R(b.x),y=R(b.y),t=blink;
   if(b.t5==='magmaball')drawCalderaFX({kind:'magmaball',t},x+4,y+6);
@@ -5615,18 +5628,21 @@ function drawRootmaw(e,x,y,f){
   if(e.daze>0)for(let i=0;i<3;i++){const a=e.t*4+i*2.1;box(R(x+22+Math.cos(a)*12),R(y-30+Math.sin(a)*3),2,2,C.gold)}
 }
 // lobbed pinecones and seeds (with their landing marks), root waves, and the Rootmaw's telegraphs
+function drawLob(b,bx,by){
+  if(b.kind==='seed'){box(bx-2,by-2,5,4,'#6f8a4a');box(bx-1,by-1,2,2,'#c8e088')}
+  else if(b.kind==='inkblob')drawShallowsFX({kind:'inkblob',t:b.t,big:b.big},bx,by);
+  else if(b.kind==='magmablob')drawCalderaFX({kind:'magmablob',t:b.t},bx,by+3);
+  else if(b.kind==='venom'){if(b.by&&b.by.type==='centipede')drawT3FX({kind:'glob'},bx,by+2);else{box(bx-2,by-2,4,4,'#48b858');box(bx-1,by-1,2,1,'#98ff78')}}
+  else if(b.kind==='pebble')drawPeakFX({kind:'pebble',t:b.t},bx,by+2);
+  else if(b.kind==='bone')drawBadlandsFX({kind:'bone',t:b.t},bx,by+2);
+  else if(b.kind==='fish')drawSkyFX({kind:'fish',t:b.t},bx,by+2);
+  else if(b.kind==='bubble'){box(bx-2,by-3,5,1,'#c4ecff');box(bx-2,by+1,5,1,'#c4ecff');box(bx-3,by-2,1,3,'#c4ecff');box(bx+3,by-2,1,3,'#c4ecff');box(bx-1,by-2,1,1,'#fff')}else{box(bx-3,by-3,6,5,'#5c3b24');box(bx-2,by-4,4,2,'#a87448')}
+}
 function drawRootFx(){
   const on=Math.floor(blink*8)%2;
   for(const b of lobs){const k=Math.min(1,b.t/LOB_T),y1=L[b.lane]-4,bx=R(b.x0+(b.x-b.x0)*k),by=R(b.y0+(y1-b.y0)*k-Math.sin(Math.PI*k)*40);
     c.globalAlpha=.35+.3*on;box(R(b.x)-7,L[b.lane]-2,14,2,C.hp);c.globalAlpha=1;
-    if(b.kind==='seed'){box(bx-2,by-2,5,4,'#6f8a4a');box(bx-1,by-1,2,2,'#c8e088')}
-    else if(b.kind==='inkblob')drawShallowsFX({kind:'inkblob',t:b.t,big:b.big},bx,by);
-    else if(b.kind==='magmablob')drawCalderaFX({kind:'magmablob',t:b.t},bx,by+3);
-    else if(b.kind==='venom'){if(b.by&&b.by.type==='centipede')drawT3FX({kind:'glob'},bx,by+2);else{box(bx-2,by-2,4,4,'#48b858');box(bx-1,by-1,2,1,'#98ff78')}}
-    else if(b.kind==='pebble')drawPeakFX({kind:'pebble',t:b.t},bx,by+2);
-    else if(b.kind==='bone')drawBadlandsFX({kind:'bone',t:b.t},bx,by+2);
-    else if(b.kind==='fish')drawSkyFX({kind:'fish',t:b.t},bx,by+2);
-    else if(b.kind==='bubble'){box(bx-2,by-3,5,1,'#c4ecff');box(bx-2,by+1,5,1,'#c4ecff');box(bx-3,by-2,1,3,'#c4ecff');box(bx+3,by-2,1,3,'#c4ecff');box(bx-1,by-2,1,1,'#fff')}else{box(bx-3,by-3,6,5,'#5c3b24');box(bx-2,by-4,4,2,'#a87448')}}
+    inkShot(b,()=>drawLob(b,bx,by))}
   for(const w of rwaves){const y=L[w.lane];box(R(w.x)-4,y-7,8,7,'#6e4b32');box(R(w.x)-2,y-11,3,4,'#4a3220');box(R(w.x)+1,y-9,2,2,'#8a5a36')}
   for(const e of en){
     const a=e.atk;if(e.type!=='rootmaw'||!a||e.fed)continue;
@@ -5838,7 +5854,7 @@ function rushOffer(){
 function rushChest(keep){if(!keep||!(G.rushOffer||[]).length)G.rushOffer=rushOffer();rainQ=[];rain=null;chest={x:W+8,lane:P.lane,kind:'gun',tier:4,rainbow:1};saveRun('rush')}
 function openRainbow(){
   const res=G.rushOffer;rain={res,n:res.filter(r=>r.type==='weapon').length,sel:[],cur:0,t:0};
-  chest=null;st='rainbow';P.mfx=[];keys.l=keys.r=0;resetTouch();if(!clip('reward'))snd('get-chest','chest');
+  chest=null;st='rainbow';P.mfx=[];keys.l=keys.r=0;resetTouch();
 }
 const rainMax=()=>Math.min(RB_PICK,rain.res.length);
 function rainPick(i){ // pick or put back; a third pick takes the place of the oldest one
@@ -5848,7 +5864,7 @@ function rainPick(i){ // pick or put back; a third pick takes the place of the o
 }
 function rainTake(){
   if(rain.t<.35)return;if(rain.sel.length<rainMax()){sfx('deny');return}
-  rainQ=rain.sel.map(i=>rain.res[i]);rain=null;snd('get-prize','jingle');rushNext();
+  rainQ=rain.sel.map(i=>rain.res[i]);rain=null;snd('reward','jingle');hush=1;try{rushNext()}finally{hush=0}
 }
 // hands over the picks one by one (each may open the swap screen), then moves on to the next boss's biome
 function rushNext(){
@@ -5890,29 +5906,29 @@ function gain(n){if(G.rush)return;P.coins+=n;G.coinsTotal+=n} // no coins at all
 function openChest(){
   if(chest.rainbow){openRainbow();return}
   // lucky charm: a quarter of animal and item chests jump up one colour as they open
-  if(has('lucky')&&chest.kind!=='supply'&&chest.tier<4&&rng()<.25){chest.tier++;say('LUCKY CHARM','UPGRADED TO '+TIERS[chest.tier].name,RCOL[chest.tier]);burst(P.x+10,P.y-14,RCOL[chest.tier],16);sfx('jingle')}
+  if(has('lucky')&&chest.kind!=='supply'&&chest.tier<4&&rng()<.25){chest.tier++;say('LUCKY CHARM','UPGRADED TO '+TIERS[chest.tier].name,RCOL[chest.tier]);burst(P.x+10,P.y-14,RCOL[chest.tier],16)}
   const t=TIERS[chest.tier],r1=chest.boss&&chest.kind==='supply'?{type:'supply',id:P.hp<P.max?'restore':'shield'}:rollFor(chest.kind,t.odds,[]);
   const res=[r1];
   if(has('clover')&&!(chest.boss&&chest.kind==='supply')){const r2=rollFor(chest.kind,t.odds,[r1.id]);if(r2.id!==r1.id||r2.type!==r1.type)res.push(r2)}
-  if(cn.length){for(const k of cn){P.coins+=k.v;if(!k.re)G.coinsTotal+=k.v}cn=[];sfx('coin')}
+  if(cn.length){for(const k of cn){P.coins+=k.v;if(!k.re)G.coinsTotal+=k.v}cn=[]}
   slot={t:0,res,kind:chest.kind,tier:chest.tier,boss:chest.boss,sel:0,reel:[0,1,2],shown:0,ret:'next',syms:chest.kind==='supply'?Object.values(SUP):WEAPONS.concat(ITEMS)};
-  chest=null;st='slot';P.mfx=[];keys.l=keys.r=0;if(!slot.boss||!clip('reward'))snd('get-chest','chest');
+  chest=null;st='slot';P.mfx=[];keys.l=keys.r=0; // opens without a sound: the one sound comes with the prize
 }
 function updSlot(dt){
   slot.t+=dt;
   const was=slot.reel.join();
   for(let i=0;i<3;i++){
     const spin=slot.t<.9+i*.45;
-    if(!spin&&!slot['s'+i]){slot['s'+i]=1;sfx('stop')}
+    if(!spin&&!slot['s'+i])slot['s'+i]=1;
     if(spin)slot.reel[i]=Math.floor(slot.t*16+i*7)%slot.syms.length;
   }
   if(slot.reel.join()!==was&&slot.t<1.8)snd('get-reel-tick','rtick');
-  if(slot.t>=1.8&&!slot.shown){slot.shown=1;burst(W/2,100,resCol(slot.res[0]),24);snd(slot.res.some(r=>(({weapon:WD,item:ID,active:AD}[r.type]||{})[r.id]||{}).rar===4)?'big-legendary':'get-prize','jingle')}
+  if(slot.t>=1.8&&!slot.shown){slot.shown=1;burst(W/2,100,resCol(slot.res[0]),24);snd(slot.res.some(r=>(({weapon:WD,item:ID,active:AD}[r.type]||{})[r.id]||{}).rar===4)?'big-legendary':slot.boss?'reward':'get-prize','jingle')}
 }
 function slotOK(i){
   // first press during the spin skips straight to the result
-  if(slot.t<2.1){if(slot.t<1.8){for(let k=0;k<3;k++){slot['s'+k]=1}sfx('stop')}slot.t=2.1;updSlot(0);return}
-  const r=slot.res[i??slot.sel],ret=slot.ret;slot=null;sfx('ui');applyRes(r,ret);
+  if(slot.t<2.1){if(slot.t<1.8)for(let k=0;k<3;k++)slot['s'+k]=1;slot.t=2.1;updSlot(0);return}
+  const r=slot.res[i??slot.sel],ret=slot.ret;slot=null;hush=1;try{applyRes(r,ret)}finally{hush=0}
 }
 // each set's shop costs more than the last: x1, x1.5, x3, x5, x8 (Roger 2026-12-23: steeper late game; was x2.75, x4.25, x6.25),
 // then +x2 for every set past the fifth in endless
@@ -6006,7 +6022,7 @@ function shopBuy(i){
   else if(row.t==='weapon')addWeapon(row.id,'shop');
 }
 function beginStage(){
-  G.stage++;{const n=biomeOf(G.stage);clip(n&&n.first===G.stage?'big-biome':'run-start')}G.kills=0;G.quota=quotaOf(G.stage);G.phase='fight';G.st=0;G.banner=2.5;G.bossT=0;G.nextT=0;G.rapidAt=Math.floor(G.quota*rnd(.3,.7));
+  G.stage++;{const n=biomeOf(G.stage);const h=hush;if(n&&n.first===G.stage){hush=0;clip('big-biome');hush=h}else if(G.rush||G.stage%5)clip('run-start')}G.kills=0;G.quota=quotaOf(G.stage);G.phase='fight';G.st=0;G.banner=2.5;G.bossT=0;G.nextT=0;G.rapidAt=Math.floor(G.quota*rnd(.3,.7));
   G.acorn=0;G.hitStage=0;G.anyHit=0;G.stageFood=0;G.bclip=0;G.howls=0;
   if(has('max30102'))P.shield++; // a shield every stage
   if(has('relic')){const k=Math.min(RELIC_TAX,P.coins);P.coins-=k;if(k)say('CURSED RELIC','-'+k+' COINS',C.hp)} // never below 0
@@ -6201,7 +6217,7 @@ function upd(dt){
   if(G.endT>0&&(G.endT-=dt)<=0){G.endT=0;st='ending';endOpen();clearRun();runEnd();if(!G.rush)unlockAsc(G.asc+1);sfx('jingle');if(G.score>best){clip('big-best',0,1);best=G.score;saveBest()}}
   for(const sl of slams){sl.t-=dt;if(!sl.on&&sl.t<=0){sl.on=1;sl.t=.35;shake=Math.max(shake,.12);snd(sl.tail!=null?'gator-tail':'','thud')}else if(sl.on&&sl.t<=0)sl.dead=1}
   slams=slams.filter(sl=>!sl.dead);
-  for(const e of en)updFoe(e,dt);
+  for(const e of en){foeVol=e.d.boss?1:FOE_VOL;try{updFoe(e,dt)}finally{foeVol=1}}
   for(const b of eb){b.x-=(b.vx||SPIT_V)*dt;b.y+=(b.vy||0)*dt}
   for(const h of hz){h.x-=spd*dt;h.t-=dt}
   for(const p of pk)p.x-=spd*dt;
@@ -6283,7 +6299,13 @@ function upd(dt){
 function txt(s,x,y,col,size=8,align='left'){
   c.font=size+'px "Press Start 2P", monospace';c.textAlign=align;c.textBaseline='top';c.fillStyle=col;c.fillText(s,x,y);
 }
-const box=(x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(x,y,w,h)};
+// red shots (Roger 2026-12-24): while redInk is on, everything box() draws comes out in red. 1 = a dark red rim one pixel wider, 2 = the shot itself in red shades
+let redInk=0;
+const RED_INK={rim:'#7a0a18',body:'#ff2a2a',lit:'#ff9a90'};
+const redOf=col=>col==='#fff'||col==='#ffffff'?RED_INK.lit:RED_INK.body;
+const box=(x,y,w,h,col)=>{if(redInk===1){x--;y--;w+=2;h+=2;col=RED_INK.rim}else if(redInk)col=redOf(col);c.fillStyle=col;c.fillRect(x,y,w,h)};
+// draws an enemy's shot, in red when it deals double damage
+function inkShot(b,draw){if(hitsRed(b.by)){redInk=1;draw(b);redInk=2;draw(b);redInk=0}else draw(b)}
 // art that never changes is painted once onto its own small canvas and stamped from then on: one drawImage instead of dozens of boxes a frame.
 // paint(b) draws with b(x,y,w,h,col) from the art's own top-left. baked() is null where there is no DOM (the tests), and blit() then paints straight to the screen
 const BAKED=new Map();
@@ -8105,7 +8127,7 @@ function drawWorld(){
   if(ice)drawSpikes();else if(!cloudy)box(0,L[4]+4,W,H-L[4],T.shadow);
   for(const d of dams)drawDam(d);
   for(const p of puddles){c.globalAlpha=.6*Math.min(1,p.t);box(R(p.x),L[p.lane]-2,p.w,2,'#5a3a1a');c.globalAlpha=1}
-  for(const h of hz){c.globalAlpha=.45*Math.min(1,h.t);box(R(h.x),h.y-10,14,9,C.stink);box(R(h.x)+3,h.y-13,8,3,C.stink);c.globalAlpha=1}
+  for(const h of hz){c.globalAlpha=.45*Math.min(1,h.t);redInk=hitsRed(h.by)?2:0;box(R(h.x),h.y-10,14,9,C.stink);box(R(h.x)+3,h.y-13,8,3,C.stink);redInk=0;c.globalAlpha=1}
   for(const s of snacks){const y=L[s.lane]-R((s.drop||0)/.35*30);box(R(s.x),y-5,5,4,'#e8a860');box(R(s.x)+1,y-6,3,1,'#f0d090')}
   for(const m of mines){const y=L[m.lane]-6-(m.hop>0?R(Math.sin(Math.PI*m.hop/CHICK_HOP)*5):0),x=R(m.x),f=Math.floor(blink*12)%2; // a little yellow chick, legs pumping
     box(x,y,5,4,'#ffe060');box(x+4,y-1,2,2,'#ffe060');box(x+6,y,1,1,'#ff9a3a');box(x+4,y-1,1,1,C.dark);box(x+1+f,y+4,1,2,'#ff9a3a');box(x+3-f,y+4,1,2,'#ff9a3a')}
@@ -8134,7 +8156,7 @@ function drawWorld(){
     if(b.noodle){for(let k=0;k<4;k++)box(R(b.x)+k*2,R(b.y)+Math.round(Math.sin(b.trav*.25+k*1.4)),2,1,k%2?'#ffe98a':b.col);continue} // a wiggly yellow noodle
     if(b.ring){const x=R(b.x),y=R(b.y);box(x+1,y,2,1,b.col);box(x+1,y+3,2,1,b.col);box(x,y+1,1,2,b.col);box(x+3,y+1,1,2,b.col);continue} // a little cereal ring
     box(R(b.x),R(b.y),b.w,b.h,b.col);if(b.top)box(R(b.x),R(b.y),b.w,1,b.top)}
-  for(const b of eb){if(b.t5){drawT5Shot(b);continue}if(b.shell){const x=R(b.x),y=R(b.y),g=Math.floor(blink*12)%2;box(x-1,y-2,9,8,'#7a3a2a');box(x,y-1,7,6,'#ffb878');box(x+1+g*2,y-1,1,6,'#c8683a');box(x+4+g,y-1,1,6,'#c8683a');box(x,y-1,7,1,'#fff0d8');continue}if(b.snap){drawShallowsFX({kind:'snapbubble',t:blink},R(b.x)+3,R(b.y)+3);continue}if(b.pel){drawPolarFX({kind:'pellet'},R(b.x)+2,R(b.y)+3);continue}box(R(b.x),R(b.y),b.w||(b.col?5:4),b.col?4:3,b.col||C.spit);if(b.bee){box(R(b.x)+2,R(b.y),1,4,C.dark);box(R(b.x)+1,R(b.y)-2-(Math.floor(blink*16)%2),3,2,'#e8f4ff')}}
+  for(const b of eb)inkShot(b,drawFoeShot);
   drawBossFx();
   for(const sl of slams){const y=L[sl.lane];if(sl.on){box(0,y-16,296,14,sl.col);box(0,y-16,296,2,'#fff');if(sl.tail!=null)for(let i=0;i<18;i++){box(i*17+4,y-13,9,3,'#3a5a2a');box(i*17+2,y-5,13,2,'#c8d8a0')}}else if(Math.floor(sl.t*10)%2){c.globalAlpha=.35;box(0,y-18,296,18,C.hp);c.globalAlpha=1}}
   for(const t of tracers)spun(t,()=>{c.globalAlpha=Math.min(1,t.t*9);box(R(t.x1),R(t.y)-1,R(t.x2-t.x1),2,t.silver?'#c8ccd8':'#ffd84a');box(R(t.x1),R(t.y)-1,R(t.x2-t.x1),1,t.silver?'#ffffff':'#fff8c0');c.globalAlpha=1});
@@ -8875,7 +8897,7 @@ function drawSlotTok(x,y,id,i,sel){
   if(finite(id)){box(x-10,y+16,20,2,C.dark);box(x-10,y+16,R(20*ammoFrac(id)),2,ammoFrac(id)>.25?'#5fd35f':C.hp)}
 }
 const HF_BTN={x:W/2-64,y:20,w:128,h:15};
-function toggleHoldFire(){holdFire^=1;sfx(holdFire?'deny':'ui');if(G)say(holdFire?'HOLDING FIRE':'FIRING AGAIN',holdFire?'NO ATTACKS - SAVES AMMO':'',holdFire?C.hp:C.me)}
+function toggleHoldFire(){holdFire^=1;sfx('hold');if(G)say(holdFire?'HOLDING FIRE':'FIRING AGAIN',holdFire?'NO ATTACKS - SAVES AMMO':'',holdFire?C.hp:C.me)}
 function drawWheel(){
   const n=P.own.length;
   c.globalAlpha=.92;disc(WC.x,WC.y,WC.r+22,C.panel);c.globalAlpha=1;ring(WC.x,WC.y,WC.r+22,C.me,2);
@@ -9251,7 +9273,7 @@ addEventListener('keydown',e=>{
   if(st==='play'){
     if(k==='ArrowLeft'||lk==='a')keys.l=1;
     if(k==='ArrowRight'||lk==='d')keys.r=1;
-    if(lk==='r')keys.hold=1; // hold R: don't attack
+    if(lk==='r'){if(!keys.hold&&!e.repeat)sfx('hold');keys.hold=1} // hold R: don't attack
     if(e.repeat)return;
     if((k==='ArrowLeft'||lk==='a'||k==='ArrowRight'||lk==='d')&&has('rabbit')){
       const id=k==='ArrowLeft'||lk==='a'?'l':'r',now=performance.now();
@@ -9460,7 +9482,7 @@ document.addEventListener('visibilitychange',()=>{if(AC&&MUS.src&&document.hidde
 
 newSetup();reset();wardSeed();
 // test hook: the automated tests (tests/game.test.mjs) set __MANDA_TEST__ to drive the game without a screen
-if(globalThis.__MANDA_TEST__)globalThis.__MANDA__={RUSH_NO_W,RUSH_NO_I,RB_CARD,RB_TAKE,rushOffer,bossDropList,get rain(){return rain},wantSong,BOSS_ART,drawFoe,eaglePose,glassFx,drawGlassBreak,drawHeld,GLASS_T,HILL_COUNTRY,titleTile,ASC,MODS_BACK,TT,TILES,MD,HUB,HUB_BOX,HUB_BACK,openHub,get hub(){return hub},NO_MSG,get endMore(){return endMore},OV_BACK,OV_UP,OV_DN,playAgain,HATS,SHIRTS,get WARD(){return WARD},get ward(){return ward},WG,wardOpen,wardCheck,wardSeed,wardHint,wardCount,openWard,drawManda,bossDone,clearStage,get by(){return by},cred,fireW,histRuns,histList,fedTotals,syncRuns,histFetch,HIST,openHist,get hv(){return hv},HB,drawHist,overList,runEnd,TRACKS,CLIPS,BOSS_CLIPS,GAME_CLIPS,ATK_CLIPS,BIO_CLIPS,ATK,HIT_KIND,FOES,atkClip,ducks,clip,SHARED_CLIPS,clips,toggleMusic,DEV_KIT,DEV_BTN,devKit,reloadBar,SLOW_CD,CROWN,blinkOff,levi,dmgMul,serpentBonus,LEV_MADE,levHeadArt,levStripArt,levBodyArt,levCardArt,drawLeviathan,levSink,levAt,levSlow,levRaked,LEV_DEPTHS,PHX_ART,PHX_PAL,drawFirebird,WOLF_ART,iceLook,CHI,MOONS,chiMul,rewardText,chiFits,aimHead,chiParts,PHX,phxSafe,phxOrbs,phxLights,RAM,LION,lionSeen,biteAt,ICE,BEAR,iceBear,iceBreak,iceCrack,iceX,iceCol,aimed,aimHead,freeAim,cenWall,cenBody,cenInit,cenHunt,WOLF,armHit,wheelC,grabbed,trailAt,PANDA,pandaRoom,EYE,WAX,waxWalls,GATOR,get slams(){return slams},RED,redParts,redDams,trunkOn,RAC,racLids,BOSS_POOL,feed,get P(){return P},clearStage,MELEE_ANIM,SHOP_DELAY,ROLL_GRACE,OVEN_MUL,LLAMA_SPLASH,LLAMA_R,LLAMA_SLOW,WOLF_MARK,WOLF_RAMP,actFrac,drawButtons,setActive,ACTIVES,FREE_MISS,get collUI(){return coll},BOSS_TIER_ODDS,bossChest,bestList,BEST_SKIP,foeBiomes,BEST_RETIRED,drawColl,COLL_TABS,bestSprite,FALCON_DMG,WOLF_MAX,cdOf,RICO_VY,DUCK_KILLS,LOOP_CD,LOOP_DMG,LOOP_BONUS,LOOP_COL,ducks,devList,devPick,get dev(){return dev},set dev(v){dev=v},NEEDLE_MUL,NEEDLE_DMG,NPOP_T,NEEDLE_FUSE,NEEDLE_MAX,NEEDLE_BURST,needleStick,get fx(){return fx},SHOP_ENDLESS,rematchBoss,BIOMES,RED_EVERY,ASC_GROUND,AL,SLUG_PELLETS,SLUG_RANGE,FOX_GAP,TIGER_EVERY,TIGER_CRIT,ORCA_SPLIT,TRASH,CUB_REACH,cubFx,EXTRA_MUL,SCORP_FIRST,melee,SELL_CUT,ALL_BOSSES,endlessBossHp,bossHP,SPIT_V,PUFF_SPINE_CD,INK_BIG,drawShallowsFX,BADGER_HEAL,stripOneLine,CAT_COCOON,CAT_FLY,COCOON_HIT,CAT_WING,cocoon,BACKDROPS,BACKDROP_VEIL,drawWorld,TOP,CVH,drawFrame,quotaOf,shieldDrop,SHOP_MUL,shopMul,ammoDrop,DROP_CUT,dropMul,RELIC_POW,RELIC_TAX,beginStage,FIRST_DATE,SYNS,BOBA_SPD,vinylStep,VINYL_T,VINYL_CD,stripInfo,HAZ_TXT,shopBuy,sellList,sellPrice,sellOK,sellNav,removeItem,get shop(){return shop},get swap(){return swap},HAMMER_KNOCK,QUEEN_BEE_VX,OCT,WALK_MIN,groundSpd,GROUND_RAMP,get spd(){return spd},chimeStep,chimeNext,CHIME_STEP,CHIME_MAX,METRO_BEAT,METRO_WIN,onBeat,SPRING_HOP,get dams(){return dams},DAM_HP,DAM_FOOD,get eb(){return eb},BEAN_BOX,get bul(){return bul},shot,keys,endlessTier,endlessSp,say,SPR,SPR_ALIAS,iconOf,sprite,drawGirl,collIcon,drawSlotTok,get c(){return c},SFX_BASE,MUS_BASE,get mines(){return mines},get overTab(){return overTab},get overSel(){return overSel},OV_LIST_Y,OV_ROWH,hurt,endTap,OV_TAB_H,OV_TAB_Y,get nameTap(){return nameTap},get nameOpen(){return nameOpen},get menu(){return menu},MENU_ROWS,get OPT(){return OPT},get holdFire(){return holdFire},layout,get G(){return G},get st(){return st},set st(v){st=v},get en(){return en},get chest(){return chest},get slot(){return slot},get shop(){return shop},get setup(){return setup},
+if(globalThis.__MANDA_TEST__)globalThis.__MANDA__={RUSH_NO_W,RUSH_NO_I,RB_CARD,RB_TAKE,rushOffer,bossDropList,get rain(){return rain},wantSong,BOSS_ART,drawFoe,eaglePose,glassFx,drawGlassBreak,drawHeld,GLASS_T,HILL_COUNTRY,titleTile,ASC,MODS_BACK,TT,TILES,MD,HUB,HUB_BOX,HUB_BACK,openHub,get hub(){return hub},NO_MSG,get endMore(){return endMore},OV_BACK,OV_UP,OV_DN,playAgain,HATS,SHIRTS,get WARD(){return WARD},get ward(){return ward},WG,wardOpen,wardCheck,wardSeed,wardHint,wardCount,openWard,drawManda,bossDone,clearStage,get by(){return by},cred,fireW,histRuns,histList,fedTotals,syncRuns,histFetch,HIST,openHist,get hv(){return hv},HB,drawHist,overList,runEnd,TRACKS,CLIPS,BOSS_CLIPS,GAME_CLIPS,ATK_CLIPS,BIO_CLIPS,ATK,HIT_KIND,FOES,atkClip,ducks,clip,SHARED_CLIPS,clips,toggleMusic,DEV_KIT,DEV_BTN,devKit,reloadBar,SLOW_CD,CROWN,blinkOff,levi,dmgMul,serpentBonus,LEV_MADE,levHeadArt,levStripArt,levBodyArt,levCardArt,drawLeviathan,levSink,levAt,levSlow,levRaked,LEV_DEPTHS,PHX_ART,PHX_PAL,drawFirebird,WOLF_ART,iceLook,CHI,MOONS,chiMul,rewardText,chiFits,aimHead,chiParts,PHX,phxSafe,phxOrbs,phxLights,RAM,LION,lionSeen,biteAt,ICE,BEAR,iceBear,iceBreak,iceCrack,iceX,iceCol,aimed,aimHead,freeAim,cenWall,cenBody,cenInit,cenHunt,WOLF,armHit,wheelC,grabbed,trailAt,PANDA,pandaRoom,EYE,WAX,waxWalls,GATOR,get slams(){return slams},RED,redParts,redDams,trunkOn,RAC,racLids,BOSS_POOL,feed,get P(){return P},clearStage,MELEE_ANIM,SHOP_DELAY,ROLL_GRACE,OVEN_MUL,LLAMA_SPLASH,LLAMA_R,LLAMA_SLOW,WOLF_MARK,WOLF_RAMP,actFrac,drawButtons,setActive,ACTIVES,FREE_MISS,get collUI(){return coll},BOSS_TIER_ODDS,bossChest,bestList,BEST_SKIP,foeBiomes,BEST_RETIRED,drawColl,COLL_TABS,bestSprite,FALCON_DMG,WOLF_MAX,cdOf,RICO_VY,DUCK_KILLS,LOOP_CD,LOOP_DMG,LOOP_BONUS,LOOP_COL,ducks,devList,devPick,get dev(){return dev},set dev(v){dev=v},NEEDLE_MUL,NEEDLE_DMG,NPOP_T,NEEDLE_FUSE,NEEDLE_MAX,NEEDLE_BURST,needleStick,get fx(){return fx},SHOP_ENDLESS,rematchBoss,BIOMES,RED_EVERY,ASC_GROUND,AL,SLUG_PELLETS,SLUG_RANGE,FOX_GAP,TIGER_EVERY,TIGER_CRIT,ORCA_SPLIT,TRASH,CUB_REACH,cubFx,EXTRA_MUL,SCORP_FIRST,melee,SELL_CUT,ALL_BOSSES,endlessBossHp,bossHP,SPIT_V,PUFF_SPINE_CD,INK_BIG,drawShallowsFX,BADGER_HEAL,stripOneLine,CAT_COCOON,CAT_FLY,COCOON_HIT,CAT_WING,cocoon,BACKDROPS,BACKDROP_VEIL,drawWorld,TOP,CVH,drawFrame,quotaOf,shieldDrop,SHOP_MUL,shopMul,ammoDrop,DROP_CUT,dropMul,RELIC_POW,RELIC_TAX,beginStage,FIRST_DATE,SYNS,BOBA_SPD,vinylStep,VINYL_T,VINYL_CD,stripInfo,HAZ_TXT,shopBuy,sellList,sellPrice,sellOK,sellNav,removeItem,get shop(){return shop},get swap(){return swap},HAMMER_KNOCK,QUEEN_BEE_VX,OCT,WALK_MIN,groundSpd,GROUND_RAMP,get spd(){return spd},chimeStep,chimeNext,CHIME_STEP,CHIME_MAX,METRO_BEAT,METRO_WIN,onBeat,SPRING_HOP,get dams(){return dams},DAM_HP,DAM_FOOD,get eb(){return eb},get hz(){return hz},BEAN_BOX,get bul(){return bul},shot,keys,endlessTier,endlessSp,say,SPR,SPR_ALIAS,iconOf,sprite,drawGirl,collIcon,drawSlotTok,get c(){return c},SFX_BASE,MUS_BASE,get mines(){return mines},get overTab(){return overTab},get overSel(){return overSel},OV_LIST_Y,OV_ROWH,hurt,endTap,OV_TAB_H,OV_TAB_Y,get nameTap(){return nameTap},get nameOpen(){return nameOpen},get menu(){return menu},MENU_ROWS,get OPT(){return OPT},get holdFire(){return holdFire},layout,get G(){return G},get st(){return st},set st(v){st=v},get en(){return en},get chest(){return chest},get slot(){return slot},get shop(){return shop},get setup(){return setup},
   MUS,SONG_IDS,WEAPONS,ITEMS,ACTIVES,addItem,addWeapon,applyRes,befriend,spawnBoss,bossNext,get mroom(){return mroom},MUS_TABS,saveRun,loadRun,continueRun,setRaw:v=>localStorage.setItem('fl-run',v),get bul(){return bul},get pk(){return pk},get lbv(){return lbv},LB,lbRuns,localRuns,setName,get NAME(){return NAME},boardOf,openBoard,LB_CATS,ASC,AL,unlockAsc,ascOpen,rollItem,tapMenu,SHOP,setChest:c=>{chest=c},TIERS,RAR_POW,rollTier,rollWeapon,openShop,get cn(){return cn},get coll(){return COLL},BOSS_ORDER,get dropped(){return dropped},hurt,equip,takePickup,finite,mk,feed,bearRage,BEAR_SPD,get snacks(){return snacks},CLOV,clovCard,openChest,chamTarget,finite,crownPals,shieldMax,ammoMax,clipEmpty,serpentBonus,dmgMul,goEndless,endBtns,get endSel(){return endSel},get SHIELD_MAX(){return shieldMax()},HEART_ROW,bossChest,get chestS(){return chest},beginStage,priceOf,devStage,neckOf,neckLane,NECK_MAX,spawn,FOES,BIOMES,octoUpd,polarUpd,BEAR,get inks(){return inks},groundSpd,tierOf,foeSpdMul,foeHpAdd,spawnGap,hbox,HIT_H,straightShot,biomeOf,bioTier,rollBiomes,BIOME_BOSSES,devBiome,TH,lob,get lobs(){return lobs},get rwaves(){return rwaves},get caveIn(){return caveIn},get dev(){return dev},shopMul,setChestRaw:c=>{chest=c},get slotS(){return slot},migClassic,setLS:(k,v)=>localStorage.setItem(k,v),copyTarget,get bfx(){return bfx},T4,RAM,T2,PANDA,T3,WOLF,CEN,get moon(){return moon},bioTier,get twister(){return twister},get abyss(){return abyss},updTier5,pushLane,abyssLights,T5,PHX,LEV,CHI,setBfx:v=>{bfx=v}};
 document.fonts?.load('8px "Press Start 2P"');
 const hot=window.claude?.hot;

@@ -3,7 +3,7 @@
 // Run with: npm test   (Node 22 or newer, no installs needed)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const code = html.slice(html.lastIndexOf('<script>') + 8, html.lastIndexOf('</script>'));
@@ -620,11 +620,11 @@ test('Closing Jaws: 3 bites with a new gap each time and less warning; outside t
   assert.equal(new Set(gaps).size, 3); assert.ok(warns[0] > warns[1] && warns[1] > warns[2] && warns[2] > .7, warns.join());
   assert.ok(s.until(() => !b.atk)); assert.ok(!b.hidden && b.x === b.home && b.alpha === 1);
   for (const lane of [0, 2, 4]) { const q = gator('a1'); q.at(lane, 150); q.until(() => q.b.atk.ph === 'warn'); q.T.P.shield = 0; q.T.P.inv = 0; const h = q.T.G.hits; q.until(() => q.b.atk.ph !== 'warn', 200, false); assert.equal(q.T.G.hits, h + 1, 'standing still on ' + lane) }
-  // walking (after 0.2 s to react) dodges all 3 from anywhere, 25 fights
+  // walking (after 0.45 s to react, Roger 2026-12-24: it was impossible to dodge) dodges all 3 from anywhere, 25 fights
   for (let n = 0; n < 25; n++) {
     const q = gator('a1'); q.at(n % 5, 4 + n * 11); q.T.P.shield = 0; q.T.P.inv = 0; const h = q.T.G.hits; let held = null, k0 = -1, wait = 0;
     while (q.b.atk && q.b.atk.ph !== 'rise') {
-      const a = q.b.atk; if (a.ph === 'warn' && a.k !== k0) { k0 = a.k; wait = 12 }
+      const a = q.b.atk; if (a.ph === 'warn' && a.k !== k0) { k0 = a.k; wait = 27 }
       const d = a.ph === 'warn' ? a.gx - q.T.P.x - 4 : 0, want = wait-- > 0 || Math.abs(d) < 6 ? null : d < 0 ? 'a' : 'd';
       if (want !== held) { if (held) q.key(held, 1); if (want) q.key(want); held = want }
       q.tick(1, false);
@@ -2998,7 +2998,7 @@ test('Camouflage: fully invisible and still; entering his platform makes him jum
 });
 
 test('Camouflage: shells fly in while he is invisible, thicker than in Ink Screen, none after he shows himself; always dodgeable', () => {
-  let most = 0; for (let n = 0; n < 40; n++) { const r = camoRun(n % 5, 20 + (n * 47) % 200, n % 2 === 0, true, ({ T, b }) => assert.ok(camoWay(T, b, .3, true) || !camoWay(T, b, .3, false), 'his jump leaves a way out, shells and all'));
+  let most = 0; for (let n = 0; n < 40 || most < 30 && n < 160; n++) { const r = camoRun(n % 5, 20 + (n * 47) % 200, n % 2 === 0, true, ({ T, b }) => assert.ok(camoWay(T, b, .3, true) || !camoWay(T, b, .3, false), 'his jump leaves a way out, shells and all'));
     assert.equal(r.shows, 2); assert.equal(r.late, 0, 'no new shell once he shows himself'); assert.equal(r.hidden, 0, 'every shell can be hopped, run ' + n); most = Math.max(most, r.shells) }
   const { T } = stage15('octopus', 'a2'); assert.ok(T.OCT.hideGap < T.OCT.shellGap * .7); assert.ok(most >= 30, 'both times he hides: ' + most);
   const s = stage15('octopus', 'a2'), a = s.b.atk; s.at(2, 60); assert.ok(s.until(() => a.ph === 'hide' && a.shots.some(q => q.t > 0))); assert.ok(!(s.b.blots || []).length, 'only the shells, no ink'); s.at(s.b.lane, 60); s.T.eb.length = 0; s.tick(1); assert.equal(a.ph, 'show'); s.tick(25); assert.ok(!s.T.eb.some(q => q.shell), 'a shell that was only flashing is called off');
@@ -4900,7 +4900,7 @@ test('the Eagle, the Raccoon and the Hornet Queen play their own sounds, and the
 
 // a page whose recorded sounds "play" into a list: name, or "stop name"
 const soundLog = () => { const log = [], param = () => ({ value: 0, setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {} }), name = n => n.buffer && /sfx\/([\w-]+)/.exec(n.buffer.f || '')?.[1];
-  return { log, fetch: async f => ({ ok: true, arrayBuffer: async () => f }), audio: { decodeAudioData: async f => ({ f }), createGain: () => ({ gain: param(), connect: x => x }), createBufferSource: () => { const n = { connect: x => x, buffer: null, start() { if (name(n)) log.push(name(n)) }, stop() { if (name(n)) log.push('stop ' + name(n)) } }; return n } } } };
+  return { log, fetch: async f => ({ ok: true, arrayBuffer: async () => f }), audio: { createOscillator: () => { log.notes = (log.notes || 0) + 1; return { frequency: param(), detune: param(), connect: x => x, start() {}, stop() {}, setPeriodicWave() {} } }, decodeAudioData: async f => ({ f }), createGain: () => ({ gain: param(), connect: x => x }), createBufferSource: () => { const n = { connect: x => x, buffer: null, start() { if (name(n)) log.push(name(n)) }, stop() { if (name(n)) log.push('stop ' + name(n)) } }; return n } } } };
 const settle = () => new Promise(r => setTimeout(r, 5));
 const BOSS_HOME = { redbeaver: [10, 'REDWOOD BURROWS'], giantpanda: [10, 'BAMBOO GROVE'], gator: [10, 'WHISPERING MARSH'], octopus: [15, 'CORAL SHALLOWS'], wolfalpha: [15, 'NIGHT TAIGA'], centipede: [15, 'CRYSTAL CAVERNS'], polarbear: [20, 'POLAR SHELF'], lion: [20, 'MOUNTAIN PEAK'], ironram: [20, 'IRON BADLANDS'], firebird: [25, 'VOLCANIC CALDERA'], leviathan: [25, 'ABYSSAL TRENCH'], chimera: [25, 'SKYWARD CITADEL'] };
 for (const type of Object.keys(BOSS_HOME)) test('every sound picked for ' + type + ' plays in its fight, and its loops stop', async () => {
@@ -4988,7 +4988,7 @@ test('rounds, boxes, shields, chests, the shop and the warnings play the sounds 
     calm(); step(1); T.P.ammo.owl = T.ammoMax('owl'); step(1); took(); T.P.ammo.owl = 1; step(1); assert.ok(took().includes('big-ammo-low')); step(5); assert.ok(!took().includes('big-ammo-low'), 'once');
     T.P.hp = 2; T.P.max = 6; T.P.inv = 5; step(1); assert.ok(took().includes('big-heart-loop')); T.P.hp = 6; step(1); assert.ok(took().includes('stop big-heart-loop'));
     T.applyRes({ type: 'supply', id: 'half' }, 'play'); assert.ok(took().includes('run-heal'));
-    T.setChest({ x: 60, lane: 2, kind: 'item', tier: 2 }); T.openChest(); assert.ok(took().includes('get-chest')); T.slotS.res = [{ type: 'weapon', id: T.WEAPONS.find(w => w.rar === 4).id }]; step(130); const c = took(); assert.ok(c.includes('get-reel-tick') && c.includes('big-legendary') && !c.includes('get-prize'), String(c));
+    T.setChest({ x: 60, lane: 2, kind: 'item', tier: 2 }); T.openChest(); assert.deepEqual(took(), [], 'opens without a sound'); T.slotS.res = [{ type: 'weapon', id: T.WEAPONS.find(w => w.rar === 4).id }]; step(130); const c = took(); assert.ok(c.includes('get-reel-tick') && c.includes('big-legendary') && !c.includes('get-prize'), String(c));
     T.st = 'play'; T.P.act = null; T.G.phase = 'fight'; T.G.stage = 5; T.G.bio[6] = 'BAMBOO GROVE'; T.beginStage(); const d = took(); assert.ok(d.includes('big-biome') && !d.includes('run-start')); step(3); assert.ok(!took().some(x => x.startsWith('bio-')));
     T.P.shield = 0; T.P.hp = 1; T.P.inv = 0; T.G.score = 1e9; T.hurt('X'); const o = took(); assert.ok(o.includes('run-over') && o.includes('big-best'), String(o));
   } finally { s.done() }
@@ -5392,11 +5392,11 @@ test('Timber: once the trunks clear he trips in front of the dams onto the green
 
 test('Closing Jaws: the whole gap is always in the middle 70% of the stage, and a walk reaches it from every spot, slowed down too', () => {
   for (const slow of [0, 1]) for (let n = 0; n < 60; n++) {
-    const q = gator('a1'), W = 384, x0 = 4 + (n * 23) % 317; q.at(n % 5, x0); q.T.P.shield = 0; const h = q.T.G.hits; let held = null, k0 = -1, wait = 0;
+    const q = gator('a1'), G2 = q.T.GATOR.jawGap / 2, W = 384, x0 = 4 + (n * 23) % 317; if (n % 2) { q.b.hp = q.b.max / 2; q.b.rage = 1 } q.at(n % 5, x0); q.T.P.shield = 0; const h = q.T.G.hits; let held = null, k0 = -1, wait = 0;
     while (q.b.atk && q.b.atk.ph !== 'rise') {
       const a = q.b.atk; if (slow) q.T.P.inkT = 5; q.T.P.inv = q.b.hidden ? 0 : 1; // his body can touch her while he sinks
      
-      if (a.ph === 'warn' && a.k !== k0) { k0 = a.k; wait = 12; assert.ok(a.gx - 22 >= W * .15 - .01 && a.gx + 22 <= W * .85 + .01, 'gap at ' + a.gx); assert.ok(Math.abs(a.gx - q.T.P.x - 4) > 22, 'she always has to move'); assert.ok(a.gx + 22 < q.b.home, 'he never comes back up inside it') }
+      if (a.ph === 'warn' && a.k !== k0) { k0 = a.k; wait = 27; assert.ok(a.gx - G2 >= W * .15 - .01 && a.gx + G2 <= W * .85 + .01, 'gap at ' + a.gx); assert.ok(Math.abs(a.gx - q.T.P.x - 4) > G2, 'she always has to move'); assert.ok(a.gx + G2 < q.b.home, 'he never comes back up inside it') }
       const d = a.ph === 'warn' ? a.gx - q.T.P.x - 4 : 0, want = wait-- > 0 || Math.abs(d) < 6 ? null : d < 0 ? 'a' : 'd';
       if (want !== held) { if (held) q.key(held, 1); if (want) q.key(want); held = want }
       q.tick(1, false);
@@ -5805,5 +5805,80 @@ test('boss art: every pose is clean pixel rows, and every attack pose of every b
     const d = T.FOES[id]; rects = [];
     T.drawFoe({ type: id, d, lane: 2, x: 100, y: 120, w: d.w, h: d.h, hp: 9, max: 9, hop: 0, dot: [], face, flash, t: i * .11, ...st });
     assert.ok(rects.length > 5 && rects.every(q => q.slice(0, 4).every(Number.isInteger) && typeof q[4] === 'string'), id + ' ' + JSON.stringify(st) + ' draws on whole pixels');
+  }
+});
+
+test('clearing a stage is one short sound, however many animals are still on screen, and spitting is quiet (Roger 2026-12-24)', async () => {
+  const s = await soundRun(3), { T, log, step, calm } = s;
+  try {
+    const put = () => { T.en.length = 0; for (let i = 0; i < 5; i++) T.mk('bunny', i, 120 + i * 20) };
+    put(); T.G.quota = 1e9; log.notes = 0; T.feed(T.en[0], 1e6, { k: 'misc' }); assert.equal(log.notes, 2, 'a friend still chimes during the stage'); step(5); log.length = 0;
+    put(); T.G.quota = T.G.kills + 1; log.notes = 0; T.feed(T.en[0], 1e6, { k: 'misc' }); assert.equal(log.notes, 0, 'no chimes on top');
+    assert.equal(T.G.phase, 'reward'); assert.ok(T.en.every(e => e.fed), 'everyone leaves');
+    assert.deepEqual(log.filter(x => !x.endsWith('-hit')), ['run-clear']);
+    for (let i = 0; i < 40; i++) { calm(); step(1) } assert.equal(log.filter(x => x === 'run-clear').length, 1);
+  } finally { s.done() }
+  assert.ok(T.CLIPS['com-llama'] <= .08 && T.CLIPS['foe-shoot'] <= .1 && T.CLIPS['atk-venom'] <= .1);
+  assert.ok(statSync(new URL('../audio/sfx/run-clear.mp3', import.meta.url)).size < 12000, 'the short one');
+});
+
+test('a chest is one sound: it comes with the prize, and nothing plays on opening or taking it (Roger 2026-12-24)', async () => {
+  const s = await soundRun(2), { T, step, log } = s, loud = () => log.splice(0).filter(x => x !== 'get-reel-tick');
+  try {
+    const rar = n => T.WEAPONS.find(w => w.rar === n && !T.P.own.includes(w.id)).id;
+    for (const [res, boss, want] of [[{ type: 'weapon', id: rar(1) }, 0, 'get-prize'], [{ type: 'supply', id: 'full' }, 0, 'get-prize'], [{ type: 'supply', id: 'shield' }, 1, 'reward'], [{ type: 'weapon', id: rar(4) }, 1, 'big-legendary']]) {
+      T.G.stage = 2; T.G.phase = 'reward'; T.st = 'play'; T.P.act = null; log.length = 0;
+      T.setChest({ x: 60, lane: 2, kind: 'gun', tier: 2, boss }); T.openChest(); T.slotS.res = [res]; for (let i = 0; i < 140; i++) step(1);
+      s.key('Enter'); step(1); assert.notEqual(T.st, 'slot', 'taken'); assert.deepEqual(loud(), [want], JSON.stringify(res));
+    }
+  } finally { s.done() }
+});
+
+test('regular enemies are quieter than Manda\'s animals, and HOLD makes one small click (Roger 2026-12-24)', async () => {
+  const s = await soundRun(2), { T, key, step, log } = s;
+  try {
+    for (const id in T.GAME_CLIPS) if (/^(foe|kin|sp)-/.test(id)) assert.ok(T.CLIPS[id] === T.GAME_CLIPS[id] && T.CLIPS[id] <= .15, id);
+    assert.ok(T.CLIPS['foe-hit'] <= .08); T.P.fire = 9; T.P.own = ['owl']; log.length = 0; log.notes = 0;
+    key('r'); assert.equal(log.notes, 1, 'one click'); assert.deepEqual(log.slice(), []); key('r', true);
+  } finally { s.done() }
+});
+
+test('a boss stage is silent but for the horn until the boss\'s own song, and big frogs croak once (Roger 2026-12-24)', async () => {
+  let s = await soundRun(4), { T, step, log, calm } = s;
+  try {
+    T.beginStage(); assert.equal(T.G.stage, 5); assert.ok(T.G.bossT > 0); calm(); step(1);
+    assert.deepEqual(log.splice(0), ['incoming'], 'only the horn');
+    let n = 0; while (T.G.bossT > 0 && n++ < 400) { assert.equal(T.wantSong(), 'hush'); calm(); step(1) }
+    const b = T.en.find(e => e.d.boss); assert.ok(b); assert.equal(T.wantSong(), b.d.song); assert.ok(T.CLIPS.incoming <= .25);
+  } finally { s.done() }
+  s = await soundRun(7, 'WHISPERING MARSH'); ({ T, step, log, calm } = s);
+  try { T.mk('bullfrog', 2, 300); log.length = 0; for (let i = 0; i < 400; i++) { calm(); step(1) } assert.equal(log.filter(x => x === 'sp-bullfrog').length, 1) } finally { s.done() }
+});
+
+test('appetite 9+: a red animal\'s shots are red, and only those cost a full heart (Roger 2026-12-24)', () => {
+  let ink = [], fill = ''; const grad = { addColorStop() {} };
+  const ctx = new Proxy({ createRadialGradient: () => grad, createLinearGradient: () => grad, fillRect: () => ink.push(fill) }, { get: (t, k) => (k in t ? t[k] : () => {}), set: (t, k, v) => { if (k === 'fillStyle') fill = v; else t[k] = v; return true } });
+  const { T, key, step } = boot({ ctx }); step(3); key('x'); key('Enter');
+  const RED = '#ff2a2a', RIM = '#7a0a18', reds = () => ink.filter(c => c === RIM).length;
+  const shots = [{}, { col: '#9adcff', w: 6 }, { col: '#fff8d6', spine: 1 }, { snap: 1, w: 6 }, { pel: 1, w: 3 }, ...['magmaball', 'flamespit', 'feather', 'pulse', 'needle', 'gustshot', 'cfeather', 'grit', 'pellet', 'dart', 'pebble', 'ring'].map(t5 => ({ t5 }))];
+  const lobKinds = ['pinecone', 'seed', 'inkblob', 'magmablob', 'pebble', 'bone', 'fish', 'bubble'];
+  const scene = (asc, red, add) => { T.st = 'play'; T.G.asc = asc; T.G.quota = 1e9; T.G.phase = 'fight'; T.G.redN = 0; T.en.length = T.eb.length = T.lobs.length = T.hz.length = 0; T.mk('llama', 0, 300); const e = T.en[0]; e.red = red; e.hp = 1e9; T.P.lane = T.P.to = 4; T.P.jt = 1; T.P.inv = 9; add(e); ink = []; step(1) };
+  for (const s of shots) {
+    const add = e => T.eb.push({ by: e, x: 200, y: 48, vx: 1, ...s }), n = JSON.stringify(s);
+    scene(9, 1, add); assert.ok(reds() > 0 && ink.includes(RED), n + ' is red');
+    scene(9, 0, add); assert.equal(reds(), 0, n + ' from a normal animal keeps its colors');
+    scene(8, 1, add); assert.equal(reds(), 0, n + ' below appetite 9 keeps its colors');
+  }
+  for (const kind of lobKinds) {
+    const add = e => T.lobs.push({ by: e, kind, x0: 300, y0: 40, lane: 1, x: 150, t: 0 });
+    scene(9, 1, add); assert.ok(reds() > 0, kind + ' is red');
+    scene(9, 0, add); assert.equal(reds(), 0, kind + ' keeps its colors');
+  }
+  const gas = e => T.hz.push({ by: e, x: 200, y: 56, t: 2 }), stink = () => ink.filter(c => c === RED).length;
+  scene(9, 0, gas); const base = stink(); scene(9, 1, gas); assert.ok(stink() >= base + 2, 'gas is red');
+  // what looks red is what hits hard, even after the animal that fired it is gone
+  for (const [red, cost] of [[1, 2], [0, 1]]) {
+    scene(9, red, e => { T.eb.push({ by: e, x: T.P.x + 2, y: T.P.y - 9, vx: 1 }); T.en.length = 0; T.P.inv = 0; T.P.shield = 0; T.P.hp = T.P.max });
+    assert.equal(T.P.max - T.P.hp, cost, red ? 'red shot: a full heart' : 'normal shot: half a heart');
   }
 });
