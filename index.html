@@ -1874,7 +1874,7 @@ function continueRun(){
   }catch(e){fail("SAVED RUN COULDN'T BE RESTORED");st='title'}
 }
 function startRun(){
-  clearRun();
+  clearRun();wardRoll();
   seed=setup.mode===1?dateSeed():Math.floor(Math.random()*1e9);
   reset();
   dropped=[];
@@ -2495,7 +2495,7 @@ function chimeNext(){const ch=G.chime;if(!ch.n)return null;let d=ch.dir;if(P.lan
 // attack. It stays full while she waits for something to feed, and never blinks. null = no bar
 const SLOW_CD=1.1;
 function reloadBar(){return st==='over'||!P.w||cdOf(P.w)<SLOW_CD||!hasShots(P.w)?null:clamp(1-P.fire/(P.fireMax||cdOf(P.w)),0,1)}
-function drawReload(){const k=reloadBar();if(k==null)return;const x=R(P.x)-4,y=R(P.y)-(WARD.h?29:25);box(x,y,16,4,C.dark);box(x+1,y+1,14,2,'#2c4a34');box(x+1,y+1,R(14*k),2,'#5fd35f')}
+function drawReload(){const k=reloadBar();if(k==null)return;const x=R(P.x)-4,y=R(P.y)-(wornHat()?29:25);box(x,y,16,4,C.dark);box(x+1,y+1,14,2,'#2c4a34');box(x+1,y+1,R(14*k),2,'#5fd35f')}
 function drawChimeArrow(){
   const nx=chimeNext();if(!nx)return;
   const y=L[nx.lane]-12+(Math.floor(G.time*3)%2),col=G.chime.n>=CHIME_MAX?C.gold:'#c8b8ff';
@@ -6703,6 +6703,7 @@ function token(x,y,s,col,r){box(x-1,y-1,s+2,s+2,r==null?C.dark:RCOL[r]);box(x,y,
 // boss = unlocked by beating that boss; else need() says when it unlocks and prog() how far along it is
 const HATS=[
   {id:'',name:'NO HAT',art:''},
+  {id:'random',any:1,name:'RANDOM HAT',art:'2 -24 3 1 #ffd84a,4 -23 1 1 #ffd84a,3 -22 1 1 #ffd84a,3 -20 1 1 #ffd84a'},
   {id:'cap',name:'RED CAP',art:'0 -21 8 3 #d83a4a,6 -19 5 1 #a02030,3 -22 2 1 #ffffff'},
   {id:'straw',name:'STRAW HAT',hint:'REACH STAGE 6',need:()=>WARD.st>=6,art:'1 -22 6 3 #e8c868,1 -20 6 1 #c04848,-3 -19 14 1 #c8a040'},
   {id:'beanie',name:'BLUE BEANIE',hint:'BEAT A STAGE 20 BOSS',need:()=>WARD.tb>=20,art:'0 -21 8 3 #4a88d8,0 -18 8 1 #e8f0ff,3 -23 2 2 #e8f0ff'},
@@ -6727,6 +6728,7 @@ const HATS=[
 ];
 const SHIRTS=[
   {id:'',name:'WHITE SHIRT',art:'1 -11 7 6 #f4f4f4,1 -6 7 1 #cfcfde'},
+  {id:'random',any:1,name:'RANDOM SHIRT',art:'1 -11 7 6 #6a5ab0,3 -11 3 1 #ffd84a,5 -10 1 1 #ffd84a,4 -9 1 1 #ffd84a,4 -7 1 1 #ffd84a'},
   {id:'hearts',name:'HEART SHIRT',art:'1 -11 7 6 #d8303e,1 -10 1 2 #ffffff,3 -10 1 2 #ffffff,2 -9 1 2 #ffffff,5 -9 1 2 #ffffff,7 -9 1 2 #ffffff,6 -8 1 2 #ffffff'},
   {id:'purple',name:'PURPLE STRIPES',art:'1 -11 7 6 #9a4ae0,2 -11 1 6 #17131f,4 -11 1 6 #17131f,6 -11 1 6 #17131f'},
   {id:'suit',name:'SUIT + BLUE TIE',art:'1 -11 7 6 #3b3e50,3 -11 3 2 #ffffff,3 -9 1 1 #ffffff,5 -9 1 1 #ffffff,4 -11 1 5 #2f7be8,1 -11 1 6 #2b2d3c,2 -5 2 5 #3b3e50,5 -5 2 5 #3b3e50,2 -1 2 1 #14111f,5 -1 2 1 #14111f'},
@@ -6759,11 +6761,17 @@ let WARD={h:'',s:'',b:[],f:0,r:0,st:0,tb:0,w:0,got:null,nw:0};
 try{Object.assign(WARD,JSON.parse(localStorage.getItem('fl-ward')||'{}'))}catch(e){}
 const saveWard=()=>{try{localStorage.setItem('fl-ward',JSON.stringify(WARD))}catch(e){}};
 const wardOpen=d=>d.boss?WARD.b.includes(d.id):!d.need||!!d.need();
-const wardHint=d=>wardOpen(d)?(d.boss?'FOR BEATING '+FOES[d.id].name:d.hint?'FOR: '+d.hint:'YOURS FROM THE START'):(d.boss?'BEAT '+FOES[d.id].name:d.hint)+(d.prog?' - '+Math.min(...d.prog())+'/'+d.prog()[1]:'');
-const wardAll=()=>HATS.concat(SHIRTS),wardCount=()=>wardAll().filter(d=>d.id&&wardOpen(d)).length,wardTotal=()=>wardAll().length-2;
+const wardHint=d=>d.any?'A NEW ONE EVERY RUN, FROM THE ONES YOU HAVE':wardOpen(d)?(d.boss?'FOR BEATING '+FOES[d.id].name:d.hint?'FOR: '+d.hint:'YOURS FROM THE START'):(d.boss?'BEAT '+FOES[d.id].name:d.hint)+(d.prog?' - '+Math.min(...d.prog())+'/'+d.prog()[1]:'');
+const wardReal=d=>d.id&&!d.any; // a look of its own: not the plain one, not RANDOM
+const wardAll=()=>HATS.concat(SHIRTS),wardCount=()=>wardAll().filter(d=>wardReal(d)&&wardOpen(d)).length,wardTotal=()=>wardAll().filter(wardReal).length;
+// RANDOM (Roger 2026-12-24): every new run picks a hat or shirt you have (plain counts too), never the same twice in a row.
+// rh/rs hold the pick, so a continued run keeps its look. Math.random, not rng(): a daily run's seed must not notice
+const wardPool=l=>l.filter(d=>!d.any&&wardOpen(d));
+function wardRoll(){for(const[l,k,r]of[[HATS,'h','rh'],[SHIRTS,'s','rs']])if(WARD[k]==='random'){const a=wardPool(l).filter(d=>d.id!==WARD[r]);if(a.length)WARD[r]=a[Math.floor(Math.random()*a.length)].id}saveWard()}
+const wornHat=()=>WARD.h==='random'?WARD.rh||'':WARD.h,wornShirt=()=>WARD.s==='random'?WARD.rs||'':WARD.s;
 // opens whatever has been earned since the last look and says so
 function wardCheck(){
-  const key=[...HATS.map(d=>['h:'+d.id,d]),...SHIRTS.map(d=>['s:'+d.id,d])].filter(([,d])=>d.id&&wardOpen(d)),got=WARD.got||[];
+  const key=[...HATS.map(d=>['h:'+d.id,d]),...SHIRTS.map(d=>['s:'+d.id,d])].filter(([,d])=>wardReal(d)&&wardOpen(d)),got=WARD.got||[];
   const nw=key.filter(([k])=>!got.includes(k));
   WARD.got=got.concat(nw.map(([k])=>k));
   if(nw.length&&G){WARD.nw=1;
@@ -6841,7 +6849,7 @@ function drawGlassBreak(){
 }
 // tall girl with long brown hair, facing right, holding her current animal
 function drawGirl(x,y,still){
-  drawManda(x,y,WARD.h,WARD.s);
+  drawManda(x,y,wornHat(),wornShirt());
   if(still||!P.mfx.some(m=>HELD_MOVE.includes(m.style)))drawHeld(x,y); // some attacks move the animal itself: drawMelee draws it then
   if(real(P.w).id==='bearcub'){ // bear cub range: a faint bracket that lights up when an animal is close enough to hug (Roger 2026-12-22)
     if(!P.hug){const on=!!cubTarget();c.globalAlpha=on?.7:.25;const k='#d8a060';box(x+6,y-14,CUB_REACH,1,k);box(x+6,y-2,CUB_REACH,1,k);box(x+5+CUB_REACH,y-14,1,13,k);c.globalAlpha=1;cubFx.on=on}
@@ -8413,7 +8421,7 @@ const UI_PAL={g:'#ffd84a',m:'#5ee6c8',b:'#c0803a',w:'#f4ecd8',d:'#a89878',r:'#ff
 function uiIcon(k,cx,y,s=2){const a=UI_ICONS[k],x0=R(cx-a[0].length*s/2);a.forEach((row,j)=>{for(let i=0;i<row.length;i++)if(UI_PAL[row[i]])box(x0+i*s,y+j*s,s,s,UI_PAL[row[i]])})}
 // Manda drawn big, in her hat and shirt, holding an animal
 function bigManda(cx,y,id,z){
-  c.save();c.translate(cx,y);c.scale(z,z);drawManda(-7,0,WARD.h,WARD.s);
+  c.save();c.translate(cx,y);c.scale(z,z);drawManda(-7,0,wornHat(),wornShirt());
   if(!sprite(id,-4,-15)&&WD[id]){box(0,-11,6,4,WD[id].col);box(4,-10,1,1,C.dark)}
   c.restore();
 }
@@ -8611,7 +8619,7 @@ function wardTab(t){ward.tab=t;ward.sel=Math.max(0,wardList().findIndex(d=>d.id=
 function openWard(){st='ward';WARD.nw=0;saveWard();wardTab(0)}
 function closeWard(){st='title';sfx('ui')}
 function wardMove(d){const n=wardList().length,i=ward.sel+d;if(Math.abs(d)===1)ward.sel=(i+n)%n;else if(i>=0&&i<n)ward.sel=i;sfx('rtick')}
-function wardWear(){const d=wardList()[ward.sel];if(!wardOpen(d)){sfx('deny');return}WARD[ward.tab?'s':'h']=d.id;saveWard();sfx('buy')}
+function wardWear(){const d=wardList()[ward.sel];if(!wardOpen(d)){sfx('deny');return}const k=ward.tab?'s':'h';if(WARD[k]!==d.id){WARD[k]=d.id;if(d.any)wardRoll()}saveWard();sfx('buy')}
 function wardTap(gx,gy){
   if(gy>=12&&gy<=28&&gx>=WG.x){const t=gx<WG.x+117?0:1;if(t!==ward.tab)wardTab(t);return}
   if(gy>=192){if(Math.abs(gx-W/2)<46)closeWard();return}
@@ -8622,10 +8630,12 @@ function drawWard(){
   box(0,0,W,H,'#1b1830');
   const list=wardList(),d=list[ward.sel],open=wardOpen(d),worn=ward.tab?WARD.s:WARD.h;
   txt('WARDROBE',10,17,C.me);
-  [['HATS',HATS],['SHIRTS',SHIRTS]].forEach(([n,l],i)=>{const x=WG.x+i*117,on=i===ward.tab;box(x,14,115,13,on?C.sel:C.dark);txt(n+' '+l.filter(o=>o.id&&wardOpen(o)).length+'/'+(l.length-1),x+57,17,on?C.gold:C.dim,8,'center')});
+  [['HATS',HATS],['SHIRTS',SHIRTS]].forEach(([n,l],i)=>{const x=WG.x+i*117,on=i===ward.tab;box(x,14,115,13,on?C.sel:C.dark);txt(n+' '+l.filter(o=>wardReal(o)&&wardOpen(o)).length+'/'+l.filter(wardReal).length,x+57,17,on?C.gold:C.dim,8,'center')});
   box(10,31,118,140,C.dark);box(11,32,116,138,'#2f2a4c');box(11,152,116,18,'#3d3566');
   c.save();c.beginPath();c.rect(11,32,116,138);c.clip();c.translate(44,152);c.scale(4,4);
-  drawManda(0,0,ward.tab?WARD.h:d.id,ward.tab?d.id:WARD.s);if(!ward.tab)sprite('frog',3,-15);c.restore(); // no animal in her arms on the shirts tab, so the whole shirt shows
+  // RANDOM slowly shows the looks it can pick
+  const pool=wardPool(list),show=d.any?pool[Math.floor(blink/.9)%pool.length].id:d.id;
+  drawManda(0,0,ward.tab?wornHat():show,ward.tab?show:wornShirt());if(!ward.tab)sprite('frog',3,-15);c.restore(); // no animal in her arms on the shirts tab, so the whole shirt shows
   txt(open?(d.id===worn?'WEARING':'ENTER TO WEAR'):'LOCKED',69,158,open?(d.id===worn?'#9be36b':C.gold):C.hp,8,'center');
   list.forEach((o,i)=>{
     const x=WG.x+(i%WG.n)*WG.w,y=WG.y+Math.floor(i/WG.n)*WG.h,sel=i===ward.sel,ok=wardOpen(o);
@@ -9482,7 +9492,7 @@ document.addEventListener('visibilitychange',()=>{if(AC&&MUS.src&&document.hidde
 
 newSetup();reset();wardSeed();
 // test hook: the automated tests (tests/game.test.mjs) set __MANDA_TEST__ to drive the game without a screen
-if(globalThis.__MANDA_TEST__)globalThis.__MANDA__={RUSH_NO_W,RUSH_NO_I,RB_CARD,RB_TAKE,rushOffer,bossDropList,get rain(){return rain},wantSong,BOSS_ART,drawFoe,eaglePose,glassFx,drawGlassBreak,drawHeld,GLASS_T,HILL_COUNTRY,titleTile,ASC,MODS_BACK,TT,TILES,MD,HUB,HUB_BOX,HUB_BACK,openHub,get hub(){return hub},NO_MSG,get endMore(){return endMore},OV_BACK,OV_UP,OV_DN,playAgain,HATS,SHIRTS,get WARD(){return WARD},get ward(){return ward},WG,wardOpen,wardCheck,wardSeed,wardHint,wardCount,openWard,drawManda,bossDone,clearStage,get by(){return by},cred,fireW,histRuns,histList,fedTotals,syncRuns,histFetch,HIST,openHist,get hv(){return hv},HB,drawHist,overList,runEnd,TRACKS,CLIPS,BOSS_CLIPS,GAME_CLIPS,ATK_CLIPS,BIO_CLIPS,ATK,HIT_KIND,FOES,atkClip,ducks,clip,SHARED_CLIPS,clips,toggleMusic,DEV_KIT,DEV_BTN,devKit,reloadBar,SLOW_CD,CROWN,blinkOff,levi,dmgMul,serpentBonus,LEV_MADE,levHeadArt,levStripArt,levBodyArt,levCardArt,drawLeviathan,levSink,levAt,levSlow,levRaked,LEV_DEPTHS,PHX_ART,PHX_PAL,drawFirebird,WOLF_ART,iceLook,CHI,MOONS,chiMul,rewardText,chiFits,aimHead,chiParts,PHX,phxSafe,phxOrbs,phxLights,RAM,LION,lionSeen,biteAt,ICE,BEAR,iceBear,iceBreak,iceCrack,iceX,iceCol,aimed,aimHead,freeAim,cenWall,cenBody,cenInit,cenHunt,WOLF,armHit,wheelC,grabbed,trailAt,PANDA,pandaRoom,EYE,WAX,waxWalls,GATOR,get slams(){return slams},RED,redParts,redDams,trunkOn,RAC,racLids,BOSS_POOL,feed,get P(){return P},clearStage,MELEE_ANIM,SHOP_DELAY,ROLL_GRACE,OVEN_MUL,LLAMA_SPLASH,LLAMA_R,LLAMA_SLOW,WOLF_MARK,WOLF_RAMP,actFrac,drawButtons,setActive,ACTIVES,FREE_MISS,get collUI(){return coll},BOSS_TIER_ODDS,bossChest,bestList,BEST_SKIP,foeBiomes,BEST_RETIRED,drawColl,COLL_TABS,bestSprite,FALCON_DMG,WOLF_MAX,cdOf,RICO_VY,DUCK_KILLS,LOOP_CD,LOOP_DMG,LOOP_BONUS,LOOP_COL,ducks,devList,devPick,get dev(){return dev},set dev(v){dev=v},NEEDLE_MUL,NEEDLE_DMG,NPOP_T,NEEDLE_FUSE,NEEDLE_MAX,NEEDLE_BURST,needleStick,get fx(){return fx},SHOP_ENDLESS,rematchBoss,BIOMES,RED_EVERY,ASC_GROUND,AL,SLUG_PELLETS,SLUG_RANGE,FOX_GAP,TIGER_EVERY,TIGER_CRIT,ORCA_SPLIT,TRASH,CUB_REACH,cubFx,EXTRA_MUL,SCORP_FIRST,melee,SELL_CUT,ALL_BOSSES,endlessBossHp,bossHP,SPIT_V,PUFF_SPINE_CD,INK_BIG,drawShallowsFX,BADGER_HEAL,stripOneLine,CAT_COCOON,CAT_FLY,COCOON_HIT,CAT_WING,cocoon,BACKDROPS,BACKDROP_VEIL,drawWorld,TOP,CVH,drawFrame,quotaOf,shieldDrop,SHOP_MUL,shopMul,ammoDrop,DROP_CUT,dropMul,RELIC_POW,RELIC_TAX,beginStage,FIRST_DATE,SYNS,BOBA_SPD,vinylStep,VINYL_T,VINYL_CD,stripInfo,HAZ_TXT,shopBuy,sellList,sellPrice,sellOK,sellNav,removeItem,get shop(){return shop},get swap(){return swap},HAMMER_KNOCK,QUEEN_BEE_VX,OCT,WALK_MIN,groundSpd,GROUND_RAMP,get spd(){return spd},chimeStep,chimeNext,CHIME_STEP,CHIME_MAX,METRO_BEAT,METRO_WIN,onBeat,SPRING_HOP,get dams(){return dams},DAM_HP,DAM_FOOD,get eb(){return eb},get hz(){return hz},BEAN_BOX,get bul(){return bul},shot,keys,endlessTier,endlessSp,say,SPR,SPR_ALIAS,iconOf,sprite,drawGirl,collIcon,drawSlotTok,get c(){return c},SFX_BASE,MUS_BASE,get mines(){return mines},get overTab(){return overTab},get overSel(){return overSel},OV_LIST_Y,OV_ROWH,hurt,endTap,OV_TAB_H,OV_TAB_Y,get nameTap(){return nameTap},get nameOpen(){return nameOpen},get menu(){return menu},MENU_ROWS,get OPT(){return OPT},get holdFire(){return holdFire},layout,get G(){return G},get st(){return st},set st(v){st=v},get en(){return en},get chest(){return chest},get slot(){return slot},get shop(){return shop},get setup(){return setup},
+if(globalThis.__MANDA_TEST__)globalThis.__MANDA__={wardRoll,wardPool,wornHat,wornShirt,startRun,RUSH_NO_W,RUSH_NO_I,RB_CARD,RB_TAKE,rushOffer,bossDropList,get rain(){return rain},wantSong,BOSS_ART,drawFoe,eaglePose,glassFx,drawGlassBreak,drawHeld,GLASS_T,HILL_COUNTRY,titleTile,ASC,MODS_BACK,TT,TILES,MD,HUB,HUB_BOX,HUB_BACK,openHub,get hub(){return hub},NO_MSG,get endMore(){return endMore},OV_BACK,OV_UP,OV_DN,playAgain,HATS,SHIRTS,get WARD(){return WARD},get ward(){return ward},WG,wardOpen,wardCheck,wardSeed,wardHint,wardCount,openWard,drawManda,bossDone,clearStage,get by(){return by},cred,fireW,histRuns,histList,fedTotals,syncRuns,histFetch,HIST,openHist,get hv(){return hv},HB,drawHist,overList,runEnd,TRACKS,CLIPS,BOSS_CLIPS,GAME_CLIPS,ATK_CLIPS,BIO_CLIPS,ATK,HIT_KIND,FOES,atkClip,ducks,clip,SHARED_CLIPS,clips,toggleMusic,DEV_KIT,DEV_BTN,devKit,reloadBar,SLOW_CD,CROWN,blinkOff,levi,dmgMul,serpentBonus,LEV_MADE,levHeadArt,levStripArt,levBodyArt,levCardArt,drawLeviathan,levSink,levAt,levSlow,levRaked,LEV_DEPTHS,PHX_ART,PHX_PAL,drawFirebird,WOLF_ART,iceLook,CHI,MOONS,chiMul,rewardText,chiFits,aimHead,chiParts,PHX,phxSafe,phxOrbs,phxLights,RAM,LION,lionSeen,biteAt,ICE,BEAR,iceBear,iceBreak,iceCrack,iceX,iceCol,aimed,aimHead,freeAim,cenWall,cenBody,cenInit,cenHunt,WOLF,armHit,wheelC,grabbed,trailAt,PANDA,pandaRoom,EYE,WAX,waxWalls,GATOR,get slams(){return slams},RED,redParts,redDams,trunkOn,RAC,racLids,BOSS_POOL,feed,get P(){return P},clearStage,MELEE_ANIM,SHOP_DELAY,ROLL_GRACE,OVEN_MUL,LLAMA_SPLASH,LLAMA_R,LLAMA_SLOW,WOLF_MARK,WOLF_RAMP,actFrac,drawButtons,setActive,ACTIVES,FREE_MISS,get collUI(){return coll},BOSS_TIER_ODDS,bossChest,bestList,BEST_SKIP,foeBiomes,BEST_RETIRED,drawColl,COLL_TABS,bestSprite,FALCON_DMG,WOLF_MAX,cdOf,RICO_VY,DUCK_KILLS,LOOP_CD,LOOP_DMG,LOOP_BONUS,LOOP_COL,ducks,devList,devPick,get dev(){return dev},set dev(v){dev=v},NEEDLE_MUL,NEEDLE_DMG,NPOP_T,NEEDLE_FUSE,NEEDLE_MAX,NEEDLE_BURST,needleStick,get fx(){return fx},SHOP_ENDLESS,rematchBoss,BIOMES,RED_EVERY,ASC_GROUND,AL,SLUG_PELLETS,SLUG_RANGE,FOX_GAP,TIGER_EVERY,TIGER_CRIT,ORCA_SPLIT,TRASH,CUB_REACH,cubFx,EXTRA_MUL,SCORP_FIRST,melee,SELL_CUT,ALL_BOSSES,endlessBossHp,bossHP,SPIT_V,PUFF_SPINE_CD,INK_BIG,drawShallowsFX,BADGER_HEAL,stripOneLine,CAT_COCOON,CAT_FLY,COCOON_HIT,CAT_WING,cocoon,BACKDROPS,BACKDROP_VEIL,drawWorld,TOP,CVH,drawFrame,quotaOf,shieldDrop,SHOP_MUL,shopMul,ammoDrop,DROP_CUT,dropMul,RELIC_POW,RELIC_TAX,beginStage,FIRST_DATE,SYNS,BOBA_SPD,vinylStep,VINYL_T,VINYL_CD,stripInfo,HAZ_TXT,shopBuy,sellList,sellPrice,sellOK,sellNav,removeItem,get shop(){return shop},get swap(){return swap},HAMMER_KNOCK,QUEEN_BEE_VX,OCT,WALK_MIN,groundSpd,GROUND_RAMP,get spd(){return spd},chimeStep,chimeNext,CHIME_STEP,CHIME_MAX,METRO_BEAT,METRO_WIN,onBeat,SPRING_HOP,get dams(){return dams},DAM_HP,DAM_FOOD,get eb(){return eb},get hz(){return hz},BEAN_BOX,get bul(){return bul},shot,keys,endlessTier,endlessSp,say,SPR,SPR_ALIAS,iconOf,sprite,drawGirl,collIcon,drawSlotTok,get c(){return c},SFX_BASE,MUS_BASE,get mines(){return mines},get overTab(){return overTab},get overSel(){return overSel},OV_LIST_Y,OV_ROWH,hurt,endTap,OV_TAB_H,OV_TAB_Y,get nameTap(){return nameTap},get nameOpen(){return nameOpen},get menu(){return menu},MENU_ROWS,get OPT(){return OPT},get holdFire(){return holdFire},layout,get G(){return G},get st(){return st},set st(v){st=v},get en(){return en},get chest(){return chest},get slot(){return slot},get shop(){return shop},get setup(){return setup},
   MUS,SONG_IDS,WEAPONS,ITEMS,ACTIVES,addItem,addWeapon,applyRes,befriend,spawnBoss,bossNext,get mroom(){return mroom},MUS_TABS,saveRun,loadRun,continueRun,setRaw:v=>localStorage.setItem('fl-run',v),get bul(){return bul},get pk(){return pk},get lbv(){return lbv},LB,lbRuns,localRuns,setName,get NAME(){return NAME},boardOf,openBoard,LB_CATS,ASC,AL,unlockAsc,ascOpen,rollItem,tapMenu,SHOP,setChest:c=>{chest=c},TIERS,RAR_POW,rollTier,rollWeapon,openShop,get cn(){return cn},get coll(){return COLL},BOSS_ORDER,get dropped(){return dropped},hurt,equip,takePickup,finite,mk,feed,bearRage,BEAR_SPD,get snacks(){return snacks},CLOV,clovCard,openChest,chamTarget,finite,crownPals,shieldMax,ammoMax,clipEmpty,serpentBonus,dmgMul,goEndless,endBtns,get endSel(){return endSel},get SHIELD_MAX(){return shieldMax()},HEART_ROW,bossChest,get chestS(){return chest},beginStage,priceOf,devStage,neckOf,neckLane,NECK_MAX,spawn,FOES,BIOMES,octoUpd,polarUpd,BEAR,get inks(){return inks},groundSpd,tierOf,foeSpdMul,foeHpAdd,spawnGap,hbox,HIT_H,straightShot,biomeOf,bioTier,rollBiomes,BIOME_BOSSES,devBiome,TH,lob,get lobs(){return lobs},get rwaves(){return rwaves},get caveIn(){return caveIn},get dev(){return dev},shopMul,setChestRaw:c=>{chest=c},get slotS(){return slot},migClassic,setLS:(k,v)=>localStorage.setItem(k,v),copyTarget,get bfx(){return bfx},T4,RAM,T2,PANDA,T3,WOLF,CEN,get moon(){return moon},bioTier,get twister(){return twister},get abyss(){return abyss},updTier5,pushLane,abyssLights,T5,PHX,LEV,CHI,setBfx:v=>{bfx=v}};
 document.fonts?.load('8px "Press Start 2P"');
 const hot=window.claude?.hot;

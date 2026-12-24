@@ -5751,13 +5751,30 @@ test('wardrobe: looks unlock from bosses and milestones, but not in dev runs', (
 test('wardrobe: open it from the title, try on, wear, and locked looks stay off', () => {
   const { T, key, step, tap } = boot();
   step(2); T.setup.row = 2; T.setup.tile = 1; key('d'); key('Enter'); assert.equal(T.st, 'ward'); step(2);
-  key('d'); step(1); key('Enter'); assert.equal(T.WARD.h, 'cap');
+  key('d'); key('d'); step(1); key('Enter'); assert.equal(T.WARD.h, 'cap');
   key('d'); key('Enter'); assert.equal(T.WARD.h, 'cap', 'the straw hat is still locked'); step(1);
   key('e'); assert.equal(T.ward.tab, 1); step(1);
-  tap(T.WG.x + T.WG.w + 5, T.WG.y + 5); assert.equal(T.WARD.s, 'hearts', 'a tap wears it');
+  tap(T.WG.x + T.WG.w * 2 + 5, T.WG.y + 5); assert.equal(T.WARD.s, 'hearts', 'a tap wears it');
   for (let i = 0; i < 40; i++) { key('s'); key('d'); step(1); } assert.ok(T.ward.sel < T.SHIRTS.length);
   key('Escape'); assert.equal(T.st, 'title'); step(1);
   tap(...mid(T.TT.tile(2))); assert.equal(T.st, 'ward', 'the WARDROBE button'); tap(192, 200); assert.equal(T.st, 'title');
+});
+
+test('wardrobe: RANDOM wears a different unlocked look every run and never a locked one', () => {
+  const { T, step, tap } = boot(); step(2);
+  assert.equal(T.wardCount(), 7, 'RANDOM is not counted as a look');
+  T.WARD.b.push('gator', 'eagle'); T.openWard(); step(2);
+  tap(T.WG.x + T.WG.w + 5, T.WG.y + 5); assert.equal(T.WARD.h, 'random'); step(120);
+  tap(T.WG.x + 130, 20); assert.equal(T.ward.tab, 1); tap(T.WG.x + T.WG.w + 5, T.WG.y + 5); assert.equal(T.WARD.s, 'random'); step(120);
+  const hats = new Set(), shirts = new Set(); let h = T.wornHat(), s = T.wornShirt();
+  for (let i = 0; i < 150; i++) {
+    T.startRun(); step(1);
+    assert.notEqual(T.wornHat(), h); assert.notEqual(T.wornShirt(), s); h = T.wornHat(); s = T.wornShirt(); hats.add(h); shirts.add(s);
+    if (i % 50 === 0) { step(30); assert.equal(T.wornHat(), h, 'the same look all run') }
+  }
+  assert.deepEqual([...hats].sort(), T.wardPool(T.HATS).map(d => d.id).sort()); assert.deepEqual([...hats].sort(), ['', 'cap', 'eagle', 'gator']);
+  assert.deepEqual([...shirts].sort(), T.wardPool(T.SHIRTS).map(d => d.id).sort());
+  T.WARD.h = 'cap'; T.startRun(); assert.equal(T.wornHat(), 'cap', 'a picked hat stays put');
 });
 
 test('wardrobe: old wins and scores on this device count the first time', () => {
