@@ -4825,17 +4825,18 @@ test('phoenix art: every pose is a clean grid in the night and the day colors, a
 
 // ---------- the Leviathan: "Dragged Down" (Roger 2026-12-23) ----------
 // plans the next move from what she can see (a hazard is noticed .2 s after it shows); 4 steps of .3 s ahead
-function levPlan(T,b){const P=T.P,V=T.LEV,a=b.atk,hop=.28,v=P.spd||110,hz=b.dz.filter(h=>h.t>.2),fly=b.fly,at0=P.jt<1?P.to:P.lane;
+// in Free Fall she hops down all the time and steers round the pieces of its body; between the teeth she plans like anywhere else
+function levPlan(T,b){if(b.atk&&b.atk.id==='r1'&&b.atk.ph==='fall'){const P=T.P,x=P.x+4,l=P.jt<1?P.to:P.lane,on=k=>b.dz.find(h=>h.l===k&&x>h.x0-8&&x<h.x1+8&&h.t>.15),h=on(l)||on(l+1);
+  return[h?(h.x0<34||(x>(h.x0+h.x1)/2&&h.x1<286)?1:-1):0,P.jt>=1&&l<4&&!on(l+1)?1:0]}const P=T.P,V=T.LEV,a=b.atk,hop=.28,v=P.spd||110,hz=b.dz.filter(h=>h.t>.2),fly=b.fly,at0=P.jt<1?P.to:P.lane;
   const danger=(x,l,jt,t,o)=>{const px=x+4;let m=60;const col=d=>{m=Math.min(m,d)};
     for(const h of hz){const s=h.t+t;if(s<h.warn-.07||s>h.warn+h.on)continue;if(h.l!=null&&(h.l!==l||jt<1))continue;const d=Math.max(h.x0-3-px,px-h.x1-3);col(d)}
     if(jt>=1)for(const f of fly){if(f.l!==l)continue;const s=t-(f.wait||0);if(s<0)continue;col(Math.abs(f.x+f.v*s-px)-f.r-3)}
-    if(a&&a.id==='r1')for(const r of a.rows||[]){const y=r.y-V.rowV*(1+.06*a.d)*t,p0=LANES[Math.min(4,l)]-9,p1=jt<1?LANES[Math.min(4,o)]-9:p0;if(y>Math.min(p0,p1)-14&&y<Math.max(p0,p1)+14)col(V.rowHole-3-Math.abs(px-r.x))}
     const k=a?a.d+a.id:'';if(k==='2a2'&&a.oy!=null){const s=a.on>0?0:a.pt;if(t>=s-.07&&t<s+.22){const y=LANES[l]-9;const q=px-a.cx-a.lean*(y-a.oy)*.9,g=V.rakeGap,mm=((q+g/2)%g+g)%g-g/2;col(Math.abs(mm)-V.rakeR-3)}}
     if(k==='2a3'&&a.ph==='hunt'){const dx=px-a.hx,dy=LANES[l]-9-a.hy,d=Math.hypot(dx,dy);col(d-V.handR-V.handV*Math.max(0,t-Math.max(0,a.wait))*.9)}
     if(k==='3a2'&&a.ph==='look'){const g=a.gx+(a.gv||0)*t;col(Math.max(.2,Math.abs(px-g)-V.gazeR))};
     return m};
   const pull=a&&((a.d+a.id==='0a3'&&a.t>.4&&a.t<V.pullT+.6)?V.pull:(a.d+a.id==='3a1'&&a.ph==='in'&&a.t>.3)?V.suck:0)||0;
-  const sinks=a&&a.id==='r1'?99:b.sinkT;let best=-1e9,act=[0,0];
+  const sinks=b.sinkT;let best=-1e9,act=[0,0];
   const go=(x,l,jt,to,t,sc,first,dep)=>{if(dep===4){if(a&&a.d+a.id==='3a2'&&a.gx!=null){const g=a.gx+(a.gv||0)*t,room=x+4>g?322-x:x;sc-=Math.max(0,110-room)*.25}sc-=Math.abs(x-150)*.012;const eff=l-(t>sinks?1:0);sc-=Math.abs(eff-1.6)*1.6;if(sc>best){best=sc;act=first}return}
     for(const [d,vv] of [[0,0],[-1,0],[1,0],[0,-1],[0,1],[-1,1],[1,1],[-1,-1],[1,-1]]){let X=x,L=l,J=jt,O=to,S=sc,tt=t;const mn=t>=sinks?1:0;if(vv){if(J<1)continue;const n=L+vv;if(n<mn||n>4+mn)continue;O=n;J=0;S-=.6}if(d)S-=.05;
       for(let i=0;i<6;i++){const t1=tt+.05;X=Math.max(4,Math.min(320,X+(d*v+pull)*.05));if(J<1){J+=.05/hop;if(J>=1){J=1;L=O}}if(tt<sinks&&t1>=sinks&&(J<1?O:L)===0)S-=150;tt=t1;const m=danger(X,L,J,tt,O);if(m<0)S-=200-tt*20;else if(m<9)S-=(9-m)*.5}
@@ -4847,7 +4848,7 @@ const levFight = (lane = 2, x = 150, d = 0, id) => { // the body in place, Manda
   for (let i = 0; i < 200 && !(b.dz && b.x <= T.LEV.x); i++) { T.P.inv = 9; T.P.fire = 9; b.gap = 1e9; s.step(1) } T.P.shield = 0; b.gap = 1e9; b.sinkT = 2.5; b.depth = d; b.off = 0; b.hp = b.max * (1 - d / 4 - .01); s.at(lane, x); b.atk = id ? { id, t: 0 } : null; return { ...s, b };
 };
 test('leviathan: every 3 s everything slides up one platform; on the top one she is scraped, a hop down in time is enough; hazards slide with her', () => {
-  const s = levFight(3, 150), { T, b } = s; assert.equal(T.LEV.sink, 3); T.setBfx([]); b.sinkT = .05; b.dz.push({ k: 'coil', l: 4, x0: 0, x1: 100, t: 1, warn: .5, on: 9 }); T.pk.push({ lane: 3, x: 200, kind: 'ammo' }, { lane: 0, x: 200, kind: 'ammo' }); const n = T.pk.length; let h = 0; for (let i = 0; i < 5; i++) h += frame(s);
+  const s = levFight(3, 150), { T, b } = s; assert.deepEqual(T.LEV.sink, [3, 2.5, 2, 1.5]); T.setBfx([]); b.sinkT = .05; b.dz.push({ k: 'coil', l: 4, x0: 0, x1: 100, t: 1, warn: .5, on: 9 }); T.pk.push({ lane: 3, x: 200, kind: 'ammo' }, { lane: 0, x: 200, kind: 'ammo' }); const n = T.pk.length; let h = 0; for (let i = 0; i < 5; i++) h += frame(s);
   assert.equal(T.P.lane, 2); assert.equal(T.P.y, LANES[2]); assert.equal(b.dz[0].l, 3); assert.equal(h, 0); assert.equal(T.pk.length, n - 1); assert.ok(b.sinkT > 2.8);
   h = 0; for (let i = 0; i < 60 * 6.2; i++) h += frame(s); assert.equal(T.P.lane, 0); assert.equal(h, 0, 'not hurt on the way up'); for (let i = 0; i < 60 * 3; i++) h += frame(s); assert.ok(h >= 1, 'scraped on the top platform'); assert.equal(T.P.lane, 0);
   const q = levFight(0, 150); q.b.sinkT = .6; h = 0; for (let i = 0; i < 12; i++) h += frame(q); q.key('s'); for (let i = 0; i < 60; i++) h += frame(q); assert.equal(h, 0, 'one hop down is enough'); assert.equal(q.T.P.lane, 0);
@@ -4855,7 +4856,7 @@ test('leviathan: every 3 s everything slides up one platform; on the top one she
   for (const [l, k, to] of [[1, 's', 1], [2, 'w', 0], [0, 's', 0]]) { const m = levFight(l, 150); m.b.sinkT = .1; m.key(k); for (let i = 0; i < 40; i++) { frame(m); assert.ok(Number.isFinite(m.T.P.y)) } assert.equal(m.T.P.lane, to); assert.equal(m.T.P.y, LANES[to]) }
 });
 
-test('leviathan: her animals attack 50% and 20% faster on the top two platforms, then 10, 40, 70% slower, and any platform can feed it', () => {
+test('leviathan: her animals attack 30% and 10% faster on the top two platforms, then 10, 30, 50% slower, and any platform can feed it', () => {
   const V = [1.3, 1.1, .9, .7, .5], s = levFight(0, 150), { T, b } = s; for (let l = 0; l < 5; l++) { s.at(l, 150); assert.ok(Math.abs(T.levSlow() - V[l]) < 1e-9); b.sinkT = 9; T.P.w = 'piper'; T.P.fire = 0; const h = b.hp; s.step(1); const cd = T.P.fire; if (l) assert.ok(Math.abs(cd / s.cd0 - V[0] / V[l]) < .2, `lane ${l}: ${cd / s.cd0}`); else s.cd0 = cd; for (let i = 0; i < 90; i++) { b.sinkT = 9; s.step(1) } assert.ok(b.hp < h, 'fed from platform ' + l) }
   T.en.length = 0; assert.equal(T.levSlow(), 1, 'only in this fight');
 });
@@ -4870,6 +4871,22 @@ for (const d of [0, 1, 2, 3]) test('leviathan depth ' + (d + 1) + ': all its att
     for (let r = 0; r < 2; r++) for (const smart of [1, 0]) { const s = levFight((r * 2 + d + 1) % 5, 60 + r * 150, d, id), { T, b, key } = s; let held = null; const hold = k => { if (held === k) return; if (held) key(held, 1); held = k; if (k) key(k) };
       let i = 0; for (; i < 1200 && b.atk; i++) { if (smart && i % 5 === 0) { const [dx, v] = levPlan(T, b); hold(dx < 0 ? 'a' : dx > 0 ? 'd' : null); if (v && T.P.jt >= 1) key(v < 0 ? 'w' : 's') } const h = frame(s); if (smart) hits += h; else lazy += h; assert.ok(Number.isFinite(T.P.x) && Number.isFinite(T.P.y)) } hold(null); assert.ok(!b.atk, id + ' ends') }
     assert.ok(hits <= 1, `${id}: hit ${hits} times in 2 runs`); assert.ok(lazy >= 2, `${id}: standing still was hit ${lazy} times`) }
+});
+
+test('leviathan: the floor drops every 3, 2.5, 2 and 1.5 s in its four phases, during attacks too', () => {
+  for (const d of [0, 1, 2, 3]) for (const id of [null, 'a1', 'a2', 'a3']) { const s = levFight(3, 150, d, id), { T, b } = s; let last = null, n = 0; for (let i = 0; i < 60 * 14 && (!id || b.atk) && n < 4; i++) { const k = b.sunk || 0; s.at(3, 150); T.P.hp = T.P.max; T.P.inv = 9; s.step(1); if ((b.sunk || 0) > k) { if (last != null) assert.ok(Math.abs(i - last - T.LEV.sink[d] * 60) < 5, `phase ${d + 1} ${id}: ${i - last} frames`); last = i; n++ } } assert.ok(n >= 1, d + ' ' + id) }
+});
+
+test('leviathan: Free Fall is the floor dropping faster and faster, up to every .5 s, with no other drops; every other platform has a piece of its body on it; steering round them while hopping down is clean, standing still or only hopping is not', () => {
+  for (const d of [0, 3]) for (let n = 0; n < 6; n++) { const s = levFight(2, 60 + n * 45, d, 'r1'), { T, b } = s, go = walker(s), at = []; let hits = 0, low = 0, was = b.sunk || 0; for (let i = 0; i < 900 && b.atk; i++) { if (b.atk.ph === 'fall') { if (i % 5 === 0) { const [dx, v] = levPlan(T, b); go(dx); if (v) s.key('s') } } else go(0); const g = b.atk.gx; if (b.atk.ph === 'mouth') s.at(T.P.lane, g - 4); hits += frame(s); if ((b.sunk || 0) > was) { was = b.sunk; at.push(i) } low = Math.max(low, T.P.lane) }
+    assert.ok(!b.atk); assert.equal(hits, 0, 'run ' + d + n); const gaps = at.slice(1).map((x, i) => x - at[i]); assert.equal(at.length, T.LEV.fall.length); gaps.forEach((g, i) => { if (i) assert.ok(g <= gaps[i - 1] + 2) }); assert.ok(gaps[0] > 60 && Math.abs(gaps.at(-1) - 30) < 3, gaps.join()); assert.ok(b.sinkT <= T.LEV.sink[d] && b.sinkT > T.LEV.sink[d] - .1, 'then back to the pace of the phase'); assert.equal(b.slide, 0);
+    const q = levFight(2, 150, d, 'r1'); let h = 0; for (let i = 0; i < 900 && q.b.atk; i++) h += frame(q); assert.ok(h >= 3, 'standing still: ' + h);
+    const m = levFight(2, 150, d, 'r1'); h = 0; for (let i = 0; i < 900 && m.b.atk; i++) { if (m.b.atk.ph === 'fall' && m.T.P.jt >= 1 && m.T.P.lane < 4) m.key('s'); h += frame(m) } assert.ok(h >= 2, 'only hopping: ' + h) }
+});
+
+test('leviathan: the tail and the hands pull back after they strike, harmless by then, and The Hand goes back to the side it came from', () => {
+  for (const k of ['slam', 'hand']) { const s = levFight(2, 150), { T, b } = s; b.sinkT = 9; b.dz.push({ k, l: k === 'hand' ? 2 : null, x0: 100, x1: 200, t: .75, warn: .5, on: .25, big: 1 }); let h = 0, n = 0; for (let i = 0; i < 40 && b.dz.length; i++) { h += frame(s); n++ } assert.equal(h, 0); assert.ok(n > 14 && n < 24, k + ' ' + n) }
+  for (const x of [60, 280]) { const s = levFight(2, x, 2, 'a3'), { T, b } = s; frame(s); const a = b.atk, from = a.hx, dir = a.dir; for (let i = 0; i < 700 && b.atk; i++) { b.sinkT = 9; s.at(2, x < 165 ? 250 : 40); T.P.hp = T.P.max; T.P.inv = 9; s.step(1); assert.equal(a.dir, dir) } assert.ok(!b.atk); assert.ok(from < 165 ? a.hx < 0 : a.hx > 300, 'gone at ' + a.hx) }
 });
 
 test('leviathan: the whole fight runs to the end and it can be befriended at any depth', () => {

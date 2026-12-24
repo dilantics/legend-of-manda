@@ -3188,13 +3188,13 @@ const T5={emberT:1,lavaT:3,ventWarn:1,ventOn:2,ventGap:8,gustWarn:1,gustGap:8,gu
   curlT:2,lungeD:40,cloakT:1.5,needleV:300,pulseV:110,
   goatButt:.5,falconHover:.7,falconStoop:.5,cloudHp:4,cloudBack:3,gustV:180,fishCd:2.5,condorCd:2.8,featherV:150};
 const LEV={x:344,w:40,h:166, // the whole right wall is its body, so any platform can feed it
-  sink:3,sinkWarn:.9,slide:.3,speed:[1.3,1.1,.9,.7,.5], // every 3 s all slides up one platform; her attack speed on each platform: +30% at the edge on top, -50% at the bottom (was +50 to -70, Roger 2026-12-23: too spread out)
+  sink:[3,2.5,2,1.5],sinkWarn:.9,slide:.3,speed:[1.3,1.1,.9,.7,.5], // how often all slides up one platform, by phase (Roger 2026-12-23); her attack speed on each platform: +30% at the edge on top, -50% at the bottom (was +50 to -70, Roger 2026-12-23: too spread out)
   dim:[.5,.62,.74,.82], // how dark each depth is
   coilWarn:.95,coilOn:9,coilGap:30, slamR:32,slamT:.85,slamLock:[.68,.62,.58], pull:52,pullT:5,junkGap:.6,junkV:185, // the tail
   ribWarn:[1.05,.96,.9],ribGap:26, beats:6,beatGap:.85,waveV:230, rain:10,rainGap:.38,rainWarn:.7,rainR:11, // the ribs
   climb:6,climbWarn:[.8,.76,.72,.68,.64,.62], rakes:[.62,.56,.5,.47],rakeR:15,rakeGap:84, handV:82,handT:5.5,handR:13, // the claws
   suck:76,suckT:2.6,teeth:4,teethGap:.85,teethV:300, gazeV:86,gazeA:170,gazeR:22,gazeT:6,gazeBite:.45, bites:[.74,.68,.62],biteV:620, // the face
-  fallT:6.4,rowGap:1,rowV:150,rowHole:34,mouthWarn:1.05}; // Free Fall
+  fall:[1.2,1,.85,.7,.6,.5,.5,.5,.5,.5,.5],fallBody:42,mouthWarn:1.05}; // Free Fall: the seconds between its drops, half the length of the pieces of its body
 const CHI={moonT:12,weak:.1,none:.25,ransom:.05, // the moons; the share of its health to deal to get a stolen animal back
   track:.3,lock:[.36,.31,.27],air:.26,pounceR:28, // Pounce Chain
   stormT:5,boltWarn:.45,boltGap:.4,windWarn:.5,windOn:.9,windV:50,windMax:230,forkWarn:1.15,forkV:760, // Thunderstorm, Forked Path
@@ -4355,7 +4355,7 @@ function drawPhxFx(){
 }
 // ---------- LEVIATHAN: Abyssal Trench boss. Only its head takes food; its coils are hazards that block shots ----------
 // ---------- LEVIATHAN: "Dragged Down", Abyssal Trench boss (Roger 2026-12-23) ----------
-// The fight is one long sink into the trench. Every 3 s everything slides up one platform, Manda too; on the top one she is scraped along its body.
+// The fight is one long sink into the trench. Every 3 s (2.5, 2 and 1.5 s in the later phases) everything slides up one platform, Manda too; on the top one she is scraped along its body.
 // The top platform is the greedy place to be: her animals attack 50% faster there, 20% on the next, then 10, 40 and 70% slower. Its body lines the right wall: each quarter of its health is a
 // new depth with a new part of it and 3 attacks of its own: tail, ribs, claws, and at the bottom its face. The ultimate is always Free Fall.
 const levi=()=>en.find(e=>e.type==='leviathan'&&!e.fed&&e.dz);
@@ -4380,22 +4380,24 @@ function levSink(e){
   e.dz=e.dz.filter(q=>q.l==null||q.l>=0);e.fly=e.fly.filter(q=>q.l>=0);
   const a=e.atk;if(a){if(a.oy!=null)a.oy-=36;if(a.hy!=null)a.hy=Math.max(TOP+10,a.hy-36)}
 }
+// the tail and the hands pull back the way they came once they have struck (harmless by then); its body behind the head is this long before the dark takes it
+const LEV_OUT={slam:.3,hand:.3},LEV_LONG=460;
 function levHaz(e,dt){
   const px=P.x+4;
   for(const h of e.dz){const was=h.t<h.warn;h.t+=dt;if(was&&h.t>=h.warn&&!h.quiet){shake=Math.max(shake,.16);sfx(h.snd||'thud')}
     if(h.t>=h.warn&&h.t<h.warn+h.on&&px>h.x0-3&&px<h.x1+3&&(h.l==null||(P.lane===h.l&&P.jt>=1)))hurt('LEVIATHAN')}
-  e.dz=e.dz.filter(h=>h.t<h.warn+h.on);
+  e.dz=e.dz.filter(h=>h.t<h.warn+h.on+(LEV_OUT[h.k]||0));
   for(const f of e.fly){if(f.wait>0){f.wait-=dt;continue}f.x+=f.v*dt;if(onLane(f.l,f.x,f.r+3))hurt('LEVIATHAN')}
-  e.fly=e.fly.filter(f=>f.x>-40&&f.x<W+40);
+  e.fly=e.fly.filter(f=>{const m=f.dy!=null?LEV_LONG:40;return f.x>-m&&f.x<W+m}); // the head is long gone before the last of its body has passed
 }
 const levPull=(v,dt)=>{if(!P.sink&&!P.hug)P.x=clampX(P.x+v*dt)};
 const levNear=(x,lo,hi)=>{const d=rnd(lo,hi),s=rng()<.5?-1:1,o=x+s*d;return o<34||o>290?x-s*d:o}; // a spot lo..hi px to one side of x
 function levUpd(e,dt){
-  if(!e.dz){e.dz=[];e.fly=[];e.depth=0;e.sinkT=LEV.sink+2;e.off=0;e.w=LEV.w;e.h=LEV.h;e.x=W+6}
-  e.swoop=1;e.y=L[4];e.lane=levAt();e.off=Math.max(0,(e.off||0)-dt*36/LEV.slide); // it is on every platform at once
+  if(!e.dz){e.dz=[];e.fly=[];e.depth=0;e.sinkT=LEV.sink[0]+2;e.off=0;e.w=LEV.w;e.h=LEV.h;e.x=W+6}
+  e.swoop=1;e.y=L[4];e.lane=levAt();e.off=Math.max(0,(e.off||0)-dt*36/(e.slide||LEV.slide)); // it is on every platform at once
   if(e.x>LEV.x){e.x=Math.max(LEV.x,e.x-60*dt);return}
   const a=e.atk,falling=a&&a.id==='r1';
-  if(!falling&&(e.sinkT-=dt)<=0){e.sinkT=LEV.sink;levSink(e)}
+  if(!falling&&(e.sinkT-=dt)<=0){e.sinkT=LEV.sink[e.depth];levSink(e)} // Free Fall brings its own drops
   levHaz(e,dt);
   if(!a){
     const d=Math.min(3,Math.floor((1-e.hp/e.max)*4));
@@ -4404,15 +4406,14 @@ function levUpd(e,dt){
   a.t+=dt;a.pt=(a.pt||0)-dt;if(a.d==null)a.d=e.depth;
   const px=P.x+4,at=levAt(),k=falling?'r1':a.d+a.id;
   if(k==='r1'){
-    // R, FREE FALL: the sinking stops being slow. Rows of bones rush up from below, each with one hole; its mouth is waiting at the end
-    if(!a.ph){a.ph='fall';a.rows=[];a.next=.3;a.gx=px;e.dz=[];e.fly=[];say('FREE FALL!','STEER THROUGH THE HOLES',C.hp);sfx('swoop')}
+    // R, FREE FALL (Roger 2026-12-23): the platforms rush up past her, one after the other, faster and faster up to one every .5 s. The picture
+    // slides without a stop, so it feels like falling through them. She has to keep hopping down; its mouth is waiting at the end
+    if(!a.ph){a.ph='fall';a.k=0;e.sinkT=clamp(e.sinkT,LEV.sinkWarn,1.2);e.dz=[];e.fly=[];say('FREE FALL!','HOP DOWN, MIND ITS BODY',C.hp);sfx('swoop')}
     if(a.ph==='fall'){
-      if((a.next-=dt)<=0&&a.t<LEV.fallT-1.4){a.next=LEV.rowGap;a.gx=levNear(a.gx,22,60);a.rows.push({y:H+LEV.rowV*.9,x:a.gx})}
-      const v=LEV.rowV*(1+.06*a.d);
-      for(const r of a.rows){const y0=r.y;r.y-=v*dt;const py=P.y-9;if(y0>=py-5&&r.y<=py+5&&Math.abs(px-r.x)>LEV.rowHole-3)hurt('LEVIATHAN')}
-      a.rows=a.rows.filter(r=>r.y>0);
-      if(a.t>=LEV.fallT&&!a.rows.length){a.ph='mouth';a.pt=LEV.mouthWarn+.75;const g=levNear(px,20,55);a.gx=g;levPut(e,'jaw',null,0,g-24,LEV.mouthWarn,.4,{snd:'chomp'});levPut(e,'jaw',null,g+24,W,LEV.mouthWarn,.4,{quiet:1});say('IT IS WAITING','GET BETWEEN THE TEETH',C.hp);sfx('growl')}}
-    else if(a.pt<=0){e.sinkT=LEV.sink;levEnd(e)}
+      if((e.sinkT-=dt)<=0){
+        if(a.k<LEV.fall.length){e.slide=e.sinkT=LEV.fall[a.k++];levSink(e);if(a.k%2)levPut(e,'coil',4,px-LEV.fallBody,px+LEV.fallBody,.85,9,{quiet:1})} // every other platform comes up with a piece of its body right under her
+        else{a.ph='mouth';a.pt=LEV.mouthWarn+.75;e.slide=0;e.dz=[];e.sinkT=99;const g=levNear(px,20,55);a.gx=g;levPut(e,'jaw',null,0,g-24,LEV.mouthWarn,.4,{snd:'chomp'});levPut(e,'jaw',null,g+24,W,LEV.mouthWarn,.4,{quiet:1});say('IT IS WAITING','GET BETWEEN THE TEETH',C.hp);sfx('growl')}}}
+    else if(a.pt<=0){e.sinkT=LEV.sink[e.depth];levEnd(e)}
   // ---- depth 1: the tail ----
   }else if(k==='0a1'){
     // Q, SQUEEZE: the tail winds round her platform and the one below, all but one opening. It stays there until it has slid off the top. Twice
@@ -4454,11 +4455,11 @@ function levUpd(e,dt){
     else if(a.pt<=0){if(a.oy==null){if(a.k>=LEV.rakes.length){levEnd(e);return}a.lean=-a.lean;a.oy=P.y-9;a.cx=px+rnd(-8,8);a.pt=LEV.rakes[a.k];sfx('windup')}else{a.on=.2;shake=Math.max(shake,.2);sfx('snap')}}
   }else if(k==='2a3'){
     // E, THE HAND: one hand lets go of the wall and crawls after her through the dark, slower than she runs. It lets go after 5.5 s
-    if(!a.ph){a.ph='hunt';a.hx=px<165?330:-6;a.hy=P.y-9;a.wait=.7;say('THE HAND','DO NOT LET IT TOUCH YOU',C.hp);sfx('growl')}
-    if(a.ph==='hunt'){if((a.wait-=dt)<=0){const dx=px-a.hx,dy=P.y-9-a.hy,d=Math.hypot(dx,dy)||1,v=LEV.handV*dt;a.hx+=dx/d*Math.min(v,d);a.hy+=dy/d*Math.min(v,d);a.dir=dx<0?-1:1;
+    if(!a.ph){a.ph='hunt';a.hx=px<165?330:-6;a.dir=px<165?-1:1;a.hy=P.y-9;a.wait=.7;say('THE HAND','DO NOT LET IT TOUCH YOU',C.hp);sfx('growl')}
+    if(a.ph==='hunt'){if((a.wait-=dt)<=0){const dx=px-a.hx,dy=P.y-9-a.hy,d=Math.hypot(dx,dy)||1,v=LEV.handV*dt;a.hx+=dx/d*Math.min(v,d);a.hy+=dy/d*Math.min(v,d);
         if(d<LEV.handR&&!invuln()){hurt('LEVIATHAN');a.wait=1.1}}
       if(a.t>LEV.handT+.7){a.ph='go';a.pt=.6}}
-    else{a.hx+=(a.hx<165?-1:1)*260*dt;if(a.pt<=0)levEnd(e)}
+    else{a.hx-=a.dir*680*dt;if(a.pt<=0)levEnd(e)} // its arm pulls it back to the side it came from
   // ---- depth 4: the face ----
   }else if(k==='3a1'){
     // Q, INHALE: it sucks her towards its mouth, then spits 4 rows of teeth, each with one platform left open
@@ -4545,6 +4546,22 @@ function levStripArt(k,b){
   S.limb(p,()=>b?6:8.5,C2,{fin:b||k===1?0:8,every:13,lean:-7,glow:b||k===1?0:21});
   return S.rows();
 }
+// a webbed hand reaching right, wrist on the left edge: s = its size, 1 for the giant ones of The Climb
+const LEV_HAND=s=>[Math.round(66*s),Math.round(62*s)];
+function levHandArt(s){
+  const S=levShape(...LEV_HAND(s)),q=p=>p.map(([x,y])=>[x*s,y*s]),F=[[[18,24],[30,10],[44,9]],[[20,28],[38,22],[51,25]],[[20,34],[38,38],[51,38]],[[18,38],[30,51],[43,53]]];
+  S.poly(q([[16,22],[30,10],[42,10],[40,22],[49,26],[41,31],[49,37],[40,41],[41,52],[30,52],[16,40]]),'d','m',null,'m'); // the web
+  S.limb(q([[-14,31],[2,31],[14,31],[24,31]]),t=>(9+4*Math.sin(t*Math.PI))*s,['l','t','m','d'],{});
+  F.forEach(f=>S.limb(q(f),t=>Math.max(1.1,(4.6-1.6*t)*s),['l','t','m','d'],{}));
+  F.forEach((f,i)=>{const[x,y]=f[2],up=[-1,-.3,.3,1][i],n=Math.round(15*s);for(let j=0;j<n;j++){const t=j/n,w=Math.max(1,Math.round(5*s*(1-t))),yy=(y+up*2)*s+up*4*s*Math.sin(t*2);for(let k=0;k<w;k++)S.put(Math.floor(x*s+j),Math.floor(yy-w/2+k),k===0?'w':j<2?'c':'b')}});
+  return S.rows();
+}
+const levHand=(s,x,y,flip,f)=>levPic('hand'+s,()=>levHandArt(s),flip?x-LEV_HAND(s)[0]:x,y-LEV_HAND(s)[1]/2,flip,f); // (x,y) = its wrist
+// one rib of the cage round its heart, and the neck that carries its head up from below
+function levRibArt(){const S=levShape(58,34);S.limb([[62,4],[46,3],[28,6],[13,15],[5,30]],t=>3.6-2.4*t,['w','b','c','c'],{});return S.rows()}
+function levNeckArt(){const S=levShape(70,170);S.limb([[70,176],[52,140],[34,104],[32,68],[46,34],[72,8]],t=>10+2*Math.sin(t*3),['l','t','m','m'],{fin:9,every:12,lean:7,glow:19});return S.rows()}
+// a curved spike from (x,y) out to dir (-1 left), len long and th thick at its root
+function levSpike(x,y,len,th,dir,bend,a,b){for(let i=0;i<len;i+=2){const t=i/len,h=Math.max(1,R(th*(1-t))),yy=R(y+bend*t*t-h/2),xx=R(dir<0?x-i-2:x+i);box(xx,yy,2,h,b);box(xx,yy,2,Math.max(1,h>>1),a)}}
 // the whole animal, for the Bestiary and for when it has been fed: a long neck out of the water, two loops and a tail
 const LEV_BODY=[92,64];
 function levBodyArt(){
@@ -4581,19 +4598,19 @@ function levPic(k,make,x,y,flip,f){
 }
 const levHead=(x,y,o,flip,f)=>{const q=Math.round(clamp(o,0,1)*4)/4;levPic('head'+q,()=>levHeadArt(q),x,y,flip,f)};
 // a long moving stretch of its body from x0 to x1: yf(x) = its middle, rf(x) = half its thickness
-function levRope(x0,x1,yf,rf){
+function levRope(x0,x1,yf,rf,af){ // af(x) = how solid it is: it fades into the dark instead of ending
   const P2=LEV_PAL;
-  for(let x=x0;x<x1;x+=3){const w=Math.min(3,x1-x),r=Math.max(1,R(rf(x))),y=R(yf(x)),n=Math.floor(x/3);
+  for(let x=x0;x<x1;x+=3){const w=Math.min(3,x1-x),r=Math.max(1,R(rf(x))),y=R(yf(x)),n=Math.floor(x/3),al=af?af(x):1;if(al<=.02)continue;const ga=c.globalAlpha;if(al<1)c.globalAlpha=ga*al;
     if(n%5===0&&r>3){box(x,y-r-3,1,4,P2.l);box(x+1,y-r-1,2,2,P2.m)}
-    box(x,y-r-1,w,r*2+2,P2.k);box(x,y-r,w,r*2,P2.t);box(x,y-r,w,r>3?2:1,P2.l);box(x,y+R(r*.35),w,r-R(r*.35),n%2?P2.m:P2.d);if(n%6===2&&r>4)box(x,y,2,2,P2.g)}
+    box(x,y-r-1,w,r*2+2,P2.k);box(x,y-r,w,r*2,P2.t);box(x,y-r,w,r>3?2:1,P2.l);box(x,y+R(r*.35),w,r-R(r*.35),n%2?P2.m:P2.d);if(n%6===2&&r>4)box(x,y,2,2,P2.g);if(al<1)c.globalAlpha=ga}
 }
 // behind the platforms: the whole length of it swims past in the dark, once as the fight starts and then every 10 s
 function drawLevBack(e){
-  const d=e.depth,n=Math.floor(e.t/10),q=e.t%10/4.6;if(d>2||q>=1||e.fed)return;
-  const s=n%2?-1:1,x=W+20-q*(W+430),cy=n?80+(n*53)%80:112,al=n?.3:.6; // it swims left, then right
+  const d=e.depth,n=Math.floor(e.t/10),q=e.t%10/4.6;if(d>2||q>=1.5||e.fed)return;
+  const s=n%2?-1:1,x=W+20-Math.min(q,1.2)*(W+130),cy=n?80+(n*53)%80:112,al=(n?.3:.6)*clamp((1.5-q)/.5,0,1); // it swims left, then right, and its body never ends: it fades into the dark
   c.save();if(s<0){c.translate(W,0);c.scale(-1,1)}c.globalAlpha=al;
-  const yf=u=>cy+Math.sin((u-x)*.035-e.t*2.2)*Math.min(24,(u-x)*.3),a=Math.max(0,R(x)+34);
-  levRope(a,Math.min(W,R(x)+400),yf,u=>9*Math.min(1,(x+400-u)/190));
+  const yf=u=>cy+Math.sin((u-x)*.035-e.t*2.2)*Math.min(24,(u-x)*.3),a=Math.max(-3,R(x)+34);
+  levRope(a,W+3,yf,()=>9);
   c.translate(R(x),R(cy)-22);c.scale(.5,.5);levHead(0,0,.5);box(LEV_EYE[0]-5,LEV_EYE[1]-3,12,6,LEV_PAL.o);box(LEV_EYE[0],LEV_EYE[1]-3,2,6,LEV_PAL.k);c.restore();
 }
 // its body winds along the right wall, a new part of it for each depth. The pattern repeats every 4 platforms, so it slides with the world
@@ -4601,15 +4618,14 @@ function drawLevBody(e){
   const d=e.depth,x=R(e.x),k0=e.sunk||0,hot=e.flash>0?'#ffffff':null;if(e.fed)return;
   const beat=Math.max(0,Math.sin(e.t*(d===1?5.5:4)))**4,sw=R(Math.sin(e.t*1.4)*2);
   for(let y=-124-k0%4*36;y<H+40;y+=144){levPic('back',()=>levStripArt(0,1),x-14-sw,y);
-    if(d<3)levPic('strip'+(d===1),()=>levStripArt(d===1?1:0),x-14+sw,y,0,hot);else levPic('strip'+false,()=>levStripArt(0),x-6+sw,y)}
-  if(d===1)for(let i=-1;i<7;i++){const y=20+i*36;for(const[a,b,w,h,col]of[[14,2,26,5,'#d8d0b8'],[16,2,24,1,'#fff8e0'],[5,5,11,5,'#c8bea2'],[-2,9,9,4,'#b0a588'],[-6,13,6,4,'#988d72'],[18,20,22,3,'#988d72']])box(x+a,y+b,w,h,hot||col)}
-  if(d===2)for(let i=-1;i<7;i++)if((i+k0)%2===0){const y=20+i*36; // an arm and its claws
-    box(x+4,y+6,34,17,LEV_PAL.k);box(x+5,y+7,33,15,hot||LEV_PAL.t);box(x+5,y+7,33,2,LEV_PAL.l);box(x+5,y+18,33,4,LEV_PAL.m);for(let j=0;j<3;j++){box(x-13,y+7+j*6,19,4,hot||LEV_PAL.t);box(x-13,y+7+j*6,19,1,LEV_PAL.l);box(x-20,y+8+j*6,8,2,'#e8e4d0')}}
+    if(d<3)levPic('strip'+(d===1),()=>levStripArt(d===1?1:0),x-14+sw,y,0,hot)}
+  if(d===1)for(let i=-1;i<7;i++)levPic('rib',levRibArt,x-14,14+i*36,0,hot);
+  if(d===2)for(let i=-1;i<7;i++)if((i+k0)%2===0)levHand(.6,x+24+sw,34+i*36,1,hot); // its hands hold on to the wall
   if(d===1){const r=11+R(beat*4);c.globalAlpha=.35+.3*beat;oval(x+28,118,r+8,r+8,'#ff2a4a');c.globalAlpha=1;oval(x+28,118,r,r,'#c81f3c');oval(x+25,114,5,5,'#ff7a8a')}
   if(d===3&&!e.away){ // the head: it never slides, it hangs over the platforms and watches her
-    const a=e.atk,open=a&&a.id==='a1'&&a.d===3?1:.35+.2*Math.sin(e.t*1.6),lk=a&&a.id==='a2'&&a.d===3,hx=x-26,hy=54+R(Math.sin(e.t*1.1)*3);
-    c.save();c.translate(0,-R(e.off||0));levHead(hx,hy,open,0,hot);
-    levEye(hx+LEV_EYE[0],hy+LEV_EYE[1]-1,lk?12:8,lk?11:5,lk?1:.9,P.x,P.y,1);c.restore()}
+    const a=e.atk,open=a&&a.id==='a1'&&a.d===3?1:.35+.2*Math.sin(e.t*1.6),lk=a&&a.id==='a2'&&a.d===3,hx=x-26-(a&&a.id==='a1'&&a.d===3&&a.ph==='in'?12:0),hy=54+R(Math.sin(e.t*1.1)*3);
+    c.save();c.translate(0,-R(e.off||0));levPic('neck',levNeckArt,x-14+sw,hy+38,0,hot);levHead(hx,hy,open,0,hot);
+    levEye(hx+LEV_EYE[0],hy+LEV_EYE[1]-1,lk?9:8,lk?8:5,lk?1:.9,P.x,P.y,1);c.restore()}
 }
 // everything that can hurt her, on top of the dark
 function drawLevFx(){
@@ -4621,19 +4637,24 @@ function drawLevAll(e,on,a,g,yb,hh){
   drawLevBody(e);
   if(e.x<=LEV.x)for(let l=0;l<5;l++){const v=Math.round((LEV.speed[l]-1)*100),up=v>0,me=levAt()===l;txt((up?'+':'')+v+'%',4,L[l]+5,me?(up?'#8dff6a':C.hp):up?'#3f7a48':'#6a3a52',8)} // her attack speed on each platform: green is faster, red slower
   // the drop: the top platform turns red, and arrows run down off it: hop down
-  if(!(a&&a.id==='r1')&&e.sinkT<LEV.sinkWarn&&e.x<=LEV.x){const q=1-e.sinkT/LEV.sinkWarn;g(0,L[0]-18,LEV.x,18,C.hp,.14+.2*q*on);for(let i=0;i<4;i++){const x=40+i*82,y=L[0]-14+((blink*40+i*5)%20);g(x+3,y-7,4,7,'#ff8a7a',.9);g(x,y,10,2,'#ff8a7a',.9);g(x+2,y+2,6,2,'#ff8a7a',.9);g(x+4,y+4,2,2,'#ff8a7a',.9)}}
+  if(e.sinkT<LEV.sinkWarn&&(!a||a.id!=='r1'||a.ph==='fall')&&e.x<=LEV.x){const q=1-e.sinkT/LEV.sinkWarn;g(0,L[0]-18,LEV.x,18,C.hp,a&&a.id==='r1'?.3:.14+.2*q*on);for(let i=0;i<4;i++){const x=40+i*82,y=L[0]-14+((blink*40+i*5)%20);g(x+3,y-7,4,7,'#ff8a7a',.9);g(x,y,10,2,'#ff8a7a',.9);g(x+2,y+2,6,2,'#ff8a7a',.9);g(x+4,y+4,2,2,'#ff8a7a',.9)}}
   for(const h of e.dz){const lv=h.t>=h.warn,q=Math.min(1,h.t/h.warn),x0=Math.max(0,h.x0),x1=Math.min(W,h.x1),w=x1-x0,col=h.l==null;if(w<=0)continue;
     const y=col?yb:L[h.l]-17,ht=col?hh:17;
     if(!lv&&h.k!=='spines'&&h.k!=='maw')g(x0,y,w,ht,C.hp,.1+.14*q*on+.06);
-    if(h.k==='coil'){const r=Math.max(2,R(8*(lv?1:q*.5)));levRope(R(x0),R(x1),x=>L[h.l]-r+Math.sin(x*.09-h.t*2)*1.5,()=>r)}
+    if(h.k==='coil'){const r=Math.max(2,R(8*(lv?1:q*.5)));levRope(R(x0),R(x1),x=>L[h.l]-r+Math.sin(x*.09-h.t*2)*1.5,()=>r,x=>clamp((Math.min(x0>0?x-x0:99,x1<W?x1-x:99)+14)/46,.3,1))} // at the opening it winds away into the dark
     else if(h.k==='slam'){const cx=(x0+x1)/2,tail=(top,bot)=>{for(let yy=top;yy<bot;yy+=3){const r=Math.max(4,R(w/2*Math.min(1,(bot-yy)/60+.2))),b=Math.max(3,R(r*.62)),x=R(cx),n=R((yy-top)/3); // a thin tail with a web of spines as wide as the hit
         if(n%5<3){const l=r-n%5*3;box(x-l,yy,l*2,1,LEV_PAL.l);box(x-R((l+b)/2),yy+1,R((l+b)/2)*2,2,LEV_PAL.m)}
         box(x-b-1,yy,b*2+2,3,LEV_PAL.k);box(x-b,yy,b*2,3,LEV_PAL.t);box(x-b,yy,R(b*.4),3,LEV_PAL.l);box(x+R(b*.3),yy,b-R(b*.3),3,n%2?LEV_PAL.m:LEV_PAL.d);if(n%6===2)box(x-1,yy,2,3,LEV_PAL.g)}};
-      if(lv)tail(yb,H+10);else{g(x0,yb,w,hh,'#000814',.25+.3*q);tail(yb,TOP+34*q)}}
-    else if(h.k==='rib'){const left=h.x0<=0,r=lv?1:q*.45;for(let l=-1;l<5;l++)for(const o of[6,22]){const yy=56+36*l-o-4,len=R(w*r);const xx=left?0:x1-len;g(xx,yy,len,7,'#c8bea2',lv?1:.55);g(xx,yy,len,2,'#fff8e0',lv?1:.55);if(lv)box(left?R(x1)-3:R(x0),yy+1,3,4,'#ffffff')}}
+      const out=(h.t-h.warn-h.on)/LEV_OUT.slam;if(out>0)tail(yb,yb+(H+10-yb)*(1-out)**2);else if(lv)tail(yb,H+10);else{g(x0,yb,w,hh,'#000814',.25+.3*q);tail(yb,TOP+34*q)}}
+    else if(h.k==='rib'){const left=h.x0<=0,rr=lv?1:q*.45,len=w*rr;c.globalAlpha=lv?1:.55; // curved ribs that end in a point at the gap
+      for(let l=-1;l<5;l++)for(const o of[4,21])for(let i=0;i<len;i+=5){const u=i/Math.max(1,len),th=Math.max(2,R(8*Math.min(1,.2+(1-u)*3))),yy=R(56+36*l-o-Math.sin(u*Math.PI)*6-th/2+2),n=Math.min(5,len-i),xx=R(left?i:W-i-n);box(xx,yy,Math.ceil(n),th,'#c8bea2');box(xx,yy,Math.ceil(n),Math.max(1,th>>2),'#fff8e0');if(th>5)box(xx,yy+th-2,Math.ceil(n),2,'#8f8468')}
+      c.globalAlpha=1}
     else if(h.k==='bone'){if(lv){g(x0+3,yb,w-6,hh,'#d8d0b8',1);g(x0+5,yb,2,hh,'#fff8e0',1);g(x0,yb+hh-40,w,6,'#d8d0b8',1)}else{const t=R(18*q);g(x0+4,TOP,w-8,t,'#d8d0b8',.95)}}
-    else if(h.k==='hand'&&h.big){const dir=h.side?-1:1,rx=lv?1:.25+.35*q,len=R(w*rx),x=h.side?x1-len:0,yy=L[h.l]-34;g(x,yy,len,h.l>0?30:16,'#15495a',lv?1:.6);for(let j=0;j<4;j++){const fy=yy+2+j*8,tip=h.side?x-10:x+len;g(tip,fy,12,5,'#23707c',lv?1:.6);g(h.side?tip-6:tip+11,fy+1,7,3,'#e8e4d0',lv?1:.7)}}
-    else if(h.k==='spines'||h.k==='maw'){for(let i=0;i<13;i++){const yy=30+i*14,l=lv?18:R(18*q);g(LEV.x-l-(h.k==='maw'?12:20),yy,l+20,4,h.k==='maw'?'#f0ead0':'#3affd0',.9);}if(!lv)g(x0,yb,w,hh,C.hp,.12+.1*on)}
+    else if(h.k==='hand'&&h.big){const two=h.l>0&&h.l<4,s=two?1:.6,out=clamp((h.t-h.warn-h.on)/LEV_OUT.hand,0,1),len=(w-6)*(lv?(1-out)**2:.25+.35*q)-(out>0?40*out:0),wr=out>0?len-LEV_HAND(s)[0]*.9:Math.max(0,len-LEV_HAND(s)[0]*.9),y=L[h.l]-(two?27:10); // an arm from the edge of the screen, and its hand
+      c.save();if(h.side){c.translate(W,0);c.scale(-1,1)}c.globalAlpha=lv?1:.7;levRope(-4,R(wr)+6,u=>y+Math.sin(u*.05)*2,()=>two?11:7);levHand(s,wr,y);c.restore()}
+    else if(h.k==='spines'||h.k==='maw'){const m=h.k==='maw';for(let i=0;i<16;i++){const yy=26+i*13;if(m&&yy>62&&yy<128)continue; // rooted in its body: a crest of spines, or the teeth round its jaws
+        levSpike(m?364:352,yy+R(Math.sin(e.t*3+i)*1.5),(m?58:46)*(lv?1:.4+.5*q)*(i%2?.8:1),m?8:6,-1,m?(yy<100?7:-7):6,m?'#fff8e0':LEV_PAL.w,m?'#b8b094':LEV_PAL.l)}
+      if(!lv)g(x0,yb,w,hh,C.hp,.12+.1*on);else g(x0,yb,2,hh,m?'#fff8e0':'#3affd0',.35)}
     else if(h.k==='jaw'){const r=lv?1:.2+.25*q;for(let x=x0;x<x1;x+=16){const u=R(98*r);for(let j=0;j<4;j++){const ww=14-j*4,yy=R(u*j/4);if(ww>0){g(x+j*2,H-u+R(u*(3-j)/4),Math.min(ww,x1-x),R(u/4)+1,'#f0ead0',lv?1:.8);g(x+j*2,TOP+yy,Math.min(ww,x1-x),R(u/4)+1,'#d8d0b0',lv?1:.8)}}}}
   }
   for(const f of e.fly){const y=L[f.l];if(f.wait>0){const s=f.v>0?0:1;if(f.k!=='wave')g(0,y-16,LEV.x,16,C.hp,.1+.16*on);
@@ -4641,24 +4662,23 @@ function drawLevAll(e,on,a,g,yb,hh){
     const x=R(f.x);
     if(f.k==='junk'){const r=Math.floor(f.x/9)%2;box(x-8,y-13,16,11,'#6a4a2a');box(x-8,y-13+r*5,16,2,'#a87a48');box(x-5+r*4,y-15,3,15,'#3a2a1a')}
     else if(f.k==='wave'){for(let i=0;i<4;i++)g(x+i*4-4,y-17+i*2,3,17-i*4,i?'#c81f3c':'#ffb0c0',1-i*.2)}
-    else if(f.k==='tooth'){box(x-8,y-9,6,3,'#fff8e0');box(x-4,y-11,10,7,'#f0ead0');box(x+4,y-13,5,11,'#c8bea2')}
+    else if(f.k==='tooth'){box(x+6,y-14,4,12,LEV_PAL.p);levSpike(x+8,y-8,20,11,-1,2,'#fff8e0','#c8bea2')}
     else if(f.k==='head'&&f.dy!=null){const s=f.v<0?1:-1,yy=y-9+f.dy; // one long serpent with a head as tall as both platforms
-      c.save();if(s<0){c.translate(2*x,0);c.scale(-1,1)}c.globalAlpha=.8;levRope(x+42,x+230,u=>yy+6+Math.sin((u-x)*.045-blink*9)*Math.min(11,(u-x-42)*.2),u=>9*Math.min(1,(x+232-u)/120));c.restore();
+      c.save();if(s<0){c.translate(2*x,0);c.scale(-1,1)}c.globalAlpha=.8;levRope(x+42,Math.min(x+LEV_LONG,(s>0?W:x+x)+20),u=>yy+6+Math.sin((u-x)*.045-blink*9)*Math.min(11,(u-x-42)*.2),()=>9,u=>clamp((x+LEV_LONG-u)/300,0,1));c.restore();
       const hx=s>0?x-30:x+30-LEV_HEAD[0];levHead(hx,yy-42,.4,s<0);levEye(s>0?hx+LEV_EYE[0]:hx+LEV_HEAD[0]-LEV_EYE[0],yy-42+LEV_EYE[1]-1,8,5,1,P.x,P.y,1)}}
   if(!a)return;
   if(a.id==='r1'){for(let i=0;i<16;i++){const x=(i*47+13)%W,y=H-((blink*420+i*61)%(H-TOP+40));g(x,y,1,26,'#5f8fc0',.5)}
-    for(const r of a.rows||[]){const y=R(r.y),h0=r.x-LEV.rowHole,h1=r.x+LEV.rowHole;
-      if(r.y>H-4){for(let i=0;i<3;i++)g(r.x-6,H-10-i*7-R((blink*24)%6),12,3,'#3affd0',.9-i*.25);continue} // the next hole, before its row is here
-      for(const[p,q]of[[0,h0],[h1,W]]){g(p,y-3,q-p,7,'#c8bea2',1);g(p,y-3,q-p,2,'#fff8e0',1);for(let x=p+4;x<q-4;x+=14)g(x,y-8,4,16,'#d8d0b8',1)}}
     if(a.ph==='mouth'){levEye(R(a.gx-70),H-24,26,12,Math.min(1,a.t%9),P.x,P.y,.95);levEye(R(a.gx+70),H-24,26,12,1,P.x,P.y,.95)}}
   const k=a.d+a.id;
   if(k==='0a2'&&a.ph==='track')g(a.x-LEV.slamR,yb,LEV.slamR*2,hh,'#000814',.4);
   if((k==='0a3'&&a.t<LEV.pullT+.6)||(k==='3a1'&&a.ph==='in'))for(let i=0;i<22;i++){const x=(blink*260+i*53)%LEV.x,y=30+(i*37)%178;g(x,y,14,1,'#8fd8ff',.45)}
-  if(k==='2a2'&&a.oy!=null){const lv=a.on>0;for(let y=TOP+2;y<H;y+=4)for(let i=-6;i<7;i++){const x=a.cx+i*LEV.rakeGap+a.lean*(y-a.oy)*.9;if(x<-20||x>LEV.x+10)continue;if(lv){g(x-LEV.rakeR,y,LEV.rakeR*2,4,'#ff3a4a',.9);g(x-5,y,10,4,'#ffffff',1)}else g(x-LEV.rakeR,y,LEV.rakeR*2,4,C.hp,.22+.22*on)}}
-  if(k==='2a3'){const x=R(a.hx),y=R(a.hy),s=a.dir||1,w=Math.floor(blink*7)%2,b=(dx,dy,ww,h,col)=>box(s>0?x+dx:x-dx-ww,y+dy,ww,h,col);c.globalAlpha=a.wait>0&&a.t<.8?.6:1;for(let i=1;i<9;i++)b(-14-i*12,-4+(i%2),13,8,'#0b2a3a');b(-14,-9,18,18,'#15495a');for(let j=0;j<4;j++){b(3,-10+j*5,9+((j+w)%2)*3,4,'#23707c');b(12+((j+w)%2)*3,-9+j*5,5,2,'#e8e4d0')}b(-8,7,6,8,'#23707c');c.globalAlpha=1}
+  if(k==='2a2'&&a.oy!=null){const lv=a.on>0;for(let y=TOP+2;y<H;y+=4)for(let i=-6;i<7;i++){const x=a.cx+i*LEV.rakeGap+a.lean*(y-a.oy)*.9;if(x<-20||x>LEV.x+10)continue;if(lv){const j=(y*7+i*13)%5,k=(y*5+i*11)%4,q=LEV.rakeR;g(x-q+j,y,q*2-j-k,4,'#e8344c',.95);g(x-q+j+4,y,q*2-j-k-8,4,'#5a0c1e',1);g(x-q+j+7,y,q*2-j-k-15,4,'#140408',1);g(x-q+j+1,y,2,4,'#ffd0d0',1)} // the water torn open, with ragged edges
+      else g(x-LEV.rakeR,y,LEV.rakeR*2,4,C.hp,.22+.22*on)}}
+  if(k==='2a3'){const x=R(a.hx),y=R(a.hy),s=a.dir||1,w=R(Math.sin(blink*9)*2);c.save();c.translate(x,0);if(s<0)c.scale(-1,1);c.globalAlpha=a.wait>0&&a.t<.8?.6:1; // a long arm out of the dark
+    levRope(-W,-15,u=>y+Math.sin(u*.05+blink*4)*Math.min(7,(-15-u)*.12),u=>Math.min(6,5+(u+W)*.004));levHand(.6,-20+w,y);c.restore()}
   if(k==='3a2'){const al=a.t<.7?.12+.1*on:.2+.35*clamp(a.held/LEV.gazeBite,0,1);g(a.gx-LEV.gazeR,yb,LEV.gazeR*2,hh,'#d8e85a',al);g(a.gx-LEV.gazeR,yb,1,hh,'#f4ffb0',.8);g(a.gx+LEV.gazeR-1,yb,1,hh,'#f4ffb0',.8);
     if(a.held>.05){box(R(P.x)-4,R(P.y)-30,16,3,'#14111f');box(R(P.x)-3,R(P.y)-29,R(14*clamp(a.held/LEV.gazeBite,0,1)),1,on?C.hp:'#ffd84a')}
-    if(a.snap){const x=R(a.snap.x),y=R(a.snap.y);for(let i=0;i<4;i++){box(x-22+i*12,y-26,8,12,'#f0ead0');box(x-22+i*12,y-6,8,10,'#d8d0b0')}}}
+    if(a.snap){const x=R(a.snap.x),y=R(a.snap.y);for(let i=0;i<5;i++)for(let j=0;j<13;j+=2){const n=Math.max(1,R(8*(1-j/13)));box(x-28+i*12+R(4-n/2),y-28+j,n,2,'#fff8e0');box(x-22+i*12+R(4-n/2),y+3-j,n,2,'#d8d0b0')}}}
 }
 // ---------- CHIMERA: Skyward Citadel boss (Roger 2026-12-23) ----------
 // THREE MOONS hang at the top and take turns. Lion: only melee does full damage. Goat: only ranged does. Snake: only damage dealt on the move does.
