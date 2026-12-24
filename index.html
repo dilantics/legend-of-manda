@@ -311,9 +311,9 @@ let dams=[],slams=[],P,G,bul,eb,en,pt,pk,hz,cn,mines,snacks,puddles,allies,fx,ch
 try{best=+localStorage.getItem('fl-best')||0}catch(e){}
 const saveBest=()=>{try{localStorage.setItem('fl-best',best)}catch(e){}};
 // stages 1-5 are one fixed biome, HILL COUNTRY (Roger 2026-12-24; it was City Plains) with its own song.
-// Classic and boss rush keep the old 8-palette rotation.
+// Classic keeps the old 8-palette rotation. Boss Rush fights each boss in its own biome (G.stage is 5, 10 ... 25 there).
 const HILL_COUNTRY={name:'HILL COUNTRY',bg:'#24485a',far:'#2f5a50',plat:'#6b5232',tick:'#8fbf5a',shadow:'#16261c'};
-const TH=()=>(!G.rush&&biomeOf(G.stage))||(!G.rush&&!G.classic&&G.stage<=5?{...HILL_COUNTRY,song:'hills'}:STAGES[(G.stage-1)%STAGES.length]);
+const TH=()=>biomeOf(G.stage)||(!G.classic&&G.stage<=5?{...HILL_COUNTRY,song:'hills'}:STAGES[(G.stage-1)%STAGES.length]);
 
 // ---------- sound: synthesized with Web Audio ----------
 let AC=null,master=null,noiseBuf=null,muted=false;
@@ -536,7 +536,7 @@ function bossSounds(){
   if(!run||st!=='play')return;
   for(const id of SHARED_CLIPS)clipLoad(id);gameSounds(b);for(const id of also)if(!clips.loops[id])clip(id,1);
   // a boss's own ones: as soon as it is there or on its way, and while the next boss is a surprise, those of every boss it could be
-  const bio=!G.rush&&!G.endless&&biomeOf(G.stage),maybe=k=>G.endless?0:bio?G.bossT>0&&bio.boss===k:BOSS_POOL.includes(k)&&(G.rush||G.classic||!BIOME_BOSSES.has(k));
+  const bio=!G.endless&&biomeOf(G.stage),maybe=k=>G.endless?0:bio?G.bossT>0&&bio.boss===k:BOSS_POOL.includes(k)&&(G.classic||!BIOME_BOSSES.has(k));
   for(const k in BOSS_CLIPS)if((b&&b.type===k)||G.forceBoss===k||maybe(k))for(const id in BOSS_CLIPS[k])clipLoad(id);
   if(G.bossT>0&&!bw.soon)clip('incoming');bw.soon=G.bossT>0;
   if(!b){bw={soon:bw.soon};return}
@@ -921,11 +921,11 @@ function wantSong(){
 // the songs that can come next, so they are ready in time
 function trackSoon(){
   if(!G||st==='title')return[];
-  const soon=[G.rush?'rush':G.endless?'endless':TH().song],bio=!G.rush&&!G.endless&&biomeOf(G.stage),near=G.bossT>0||G.forceBoss||G.phase==='boss';
+  const soon=[G.rush?'rush':G.endless?'endless':TH().song],bio=!G.endless&&biomeOf(G.rush?G.lap*5:G.stage),near=G.bossT>0||G.forceBoss||G.phase==='boss';
   if(G.stage%5===0||near)soon.push('boss');
   if(G.forceBoss)soon.push(FOES[G.forceBoss].song);
   else if(bio){if(G.stage%5===0||near)soon.push(FOES[bio.boss].song)}
-  else if(!G.endless&&!G.rush&&!G.classic&&G.stage===5&&G.phase!=='boss')for(const b of BOSS_POOL)if(!BIOME_BOSSES.has(b))soon.push(FOES[b].song);
+  else if(!G.endless&&!G.classic&&G.stage===5&&G.phase!=='boss')for(const b of BOSS_POOL)if(!BIOME_BOSSES.has(b))soon.push(FOES[b].song);
   return soon;
 }
 const TRACK_KEEP=4,TRACK_WAIT=4; // songs kept besides the ones needed soon; the longest silence (in seconds) while a song loads
@@ -1690,7 +1690,7 @@ function submitRun(r,full){
 // called once when a run ends (game over, the ending, or a boss rush win)
 function runEnd(){
   if(G.ended)return;G.ended=1;
-  const r={id:Date.now().toString(36)+Math.floor(Math.random()*1e6).toString(36),score:G.score,hits:G.hits,board:boardOf(G),stage:G.stage,win:st==='ending',t:Date.now()};
+  const r={id:Date.now().toString(36)+Math.floor(Math.random()*1e6).toString(36),score:G.score,hits:G.hits,board:boardOf(G),stage:G.rush?G.lap:G.stage,win:st==='ending',t:Date.now()};
   G.runId=r.id;G.board=r.board;
   if(G.dev)return; // dev runs stay off the leaderboard
   WARD.r++;if(!G.rush){WARD.st=Math.max(WARD.st,G.stage);if(r.win)WARD.w=Math.max(WARD.w,Math.min(10,G.asc+1))}wardCheck();
@@ -1724,7 +1724,7 @@ function askName(done,initial,edit){ // edit: opened from settings to change the
   inp.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter')accept();else if(e.key==='Escape'){close();if(!initial&&done)done()}});
 }
 // ---------- the leaderboard screen ----------
-const LB_CATS=()=>[{k:'a0',name:'BASE GAME'},...[1,2,3,4,5,6,7,8,9,10].map(n=>({k:'a'+n,name:'APPETITE '+n})),{k:'classic',name:'CLASSIC'},{k:'endless',name:'ENDLESS'},{k:'daily-'+dayKey(),name:'DAILY '+dayKey().slice(4,6)+'/'+dayKey().slice(6)}];
+const LB_CATS=()=>[{k:'a0',name:'BASE GAME'},...[1,2,3,4,5,6,7,8,9,10].map(n=>({k:'a'+n,name:'APPETITE '+n})),{k:'rush',name:'BOSS RUSH'},{k:'classic',name:'CLASSIC'},{k:'endless',name:'ENDLESS'},{k:'daily-'+dayKey(),name:'DAILY '+dayKey().slice(4,6)+'/'+dayKey().slice(6)}];
 let lbv={cat:0,tab:0,from:'title'};
 function openBoard(from){
   const back=st;
@@ -1748,7 +1748,7 @@ function drawBoard(){
     if(mine)box(14,y-3,W-28,14,on?C.sel:'#2a2540');
     const col=lbv.tab===0&&i===0?C.gold:mine?C.me:C.ink;
     txt(String(i+1),22,y,col);txt(r.name,44,y,col);txt(String(r.score),250,y,col,8,'right');txt(String(r.hits),300,y,col,8,'right');
-    txt(r.win?'WON':'STAGE '+r.stage,W-16,y,r.win?C.gold:C.dim,8,'right');
+    txt(r.win?'WON':(r.board==='rush'?'BOSS ':'STAGE ')+r.stage,W-16,y,r.win?C.gold:C.dim,8,'right');
   });
   const stat=LB.sb?(LB.err?['OFFLINE - SHOWING THIS DEVICE',C.hp]:LB.loading?['LOADING...',C.dim]:['ONLINE LEADERBOARD','#9be36b']):['THIS DEVICE ONLY',C.dim];
   txt(stat[0],W/2,182,stat[1],8,'center');
@@ -1788,7 +1788,7 @@ function drawHist(){
   l.slice(p*HIST_PER,p*HIST_PER+HIST_PER).forEach((r,j)=>{
     const y=HIST_Y+j*HIST_H,sel=p*HIST_PER+j===hv.sel;if(sel)box(8,y-1,W-16,HIST_H-1,C.sel);
     txt(runDate(r.t),14,y,C.dim);txt(boardName(r.board),14,y+9,C.ink);
-    txt(r.win?'WON':'STAGE '+r.stage,162,y+4,r.win?C.gold:C.hp);txt(String(r.score),W-82,y+4,C.ink,8,'right');txt(r.secs?runTime(r.secs):'-',W-14,y+4,C.dim,8,'right')});
+    txt(r.win?'WON':(r.board==='rush'?'BOSS ':'STAGE ')+r.stage,162,y+4,r.win?C.gold:C.hp);txt(String(r.score),W-82,y+4,C.ink,8,'right');txt(r.secs?runTime(r.secs):'-',W-14,y+4,C.dim,8,'right')});
   const r=l[hv.sel];
   if(r){panel(8,120,W-16,69,C.gold);
     txt(r.win?'YOU WON!':r.by?'SENT HOME BY '+r.by.slice(0,30):'SENT HOME',14,124,r.win?C.gold:C.hp);
@@ -1857,7 +1857,9 @@ function continueRun(){
     G.fought=(G.fought||[]).filter(b=>FOES[b]);
     if(!(G.seen instanceof Set))G.seen=new Set();if(!(G.syn instanceof Set))G.syn=new Set();
     G.synOn=new Set(SYNS.filter(s=>s.kind==='always'&&s.need.every(got)).map(s=>s.id));
-    if(d.kind==='boss'&&(!d.boss||FOES[d.boss])){G.phase='reward';G.bossT=1.5;G.forceBoss=d.boss;G.banner=0;st='play'}
+    if(G.rush)G.stage=5*G.lap; // the backdrop and boss belong to the coming fight
+    if(d.kind==='rush'){G.phase='reward';G.banner=0;G.rushOffer=(G.rushOffer||[]).filter(r=>resDef(r)&&r.type!=='heal');rushChest(1);st='play'}
+    else if(d.kind==='boss'&&(!d.boss||FOES[d.boss])){G.phase='reward';G.bossT=1.5;G.forceBoss=d.boss;G.banner=0;st='play'}
     else{G.stage=Math.max(0,(G.stage||1)-1);beginStage()}
     say('WELCOME BACK!','RUN CONTINUED',C.gold);
     if(gone.length)say('REMOVED IN AN UPDATE',gone.length+' THING'+(gone.length>1?'S':'')+' FROM YOUR RUN',C.dim);
@@ -1871,11 +1873,9 @@ function startRun(){
   dropped=[];
   G.hermit=pick(WEAPONS.filter(w=>w.grp!=='odd'&&!w.start)).id;G.nextLane=Math.floor(rng()*5);
   if(setup.mode===2){
-    // boss rush: one random animal with unlimited ammo, one random item, then five bosses back to back.
-    // a card shows the gear first; Enter or a tap starts the fight
-    G.rush=1;const s=pick(WEAPONS.filter(w=>!w.dele&&!w.start&&!RUSH_NO_W.includes(w.id))).id;P.own=[s];P.w=s;P.starter=s;seeColl('w',s);
-    const it=pick(ITEMS.filter(i=>i.cat!=='risk'&&!RUSH_NO_I.includes(i.id)));addItem(it.id,true);
-    G.phase='reward';G.banner=0;G.bossT=3;G.rushGear={w:s,i:it.id};st='gear';sfx('ui');return;
+    // boss rush (Roger 2026-12-24): your starter, a rainbow chest, then one random boss from each of the five tiers with another chest after each
+    const s=setup.starters[setup.si];P.own=[s];P.w=s;P.starter=s;seeColl('w',s);
+    G.rush=1;G.stage=5;G.bossStage=1;G.phase='reward';G.banner=0;st='play';sfx('ui');rushChest();return;
   }
   const s=setup.starters[setup.si];P.own=[s];P.w=s;P.starter=s;seeColl('w',s);
   G.dev=setup.mode===4&&devName()?1:0;G.classic=setup.mode===3?1:0;
@@ -1923,7 +1923,7 @@ function mk(type,lane,x){
 function spawn(){
   const s=G.stage;
   const bears=en.filter(e=>e.type==='bear'&&!e.fed).length,giraffes=en.some(e=>e.type==='giraffe'&&!e.fed);
-  const bio=!G.rush&&biomeOf(s),from=k=>bio?bio.first-1+bio.foes[k]:FOES[k].from;
+  const bio=biomeOf(s),from=k=>bio?bio.first-1+bio.foes[k]:FOES[k].from;
   const ranged=en.filter(e=>e.d.ranged&&!e.fed).length;
   const pool=bio?Object.keys(bio.foes).filter(k=>from(k)<=s&&!(FOES[k].ranged&&ranged>=bio.rangedCap)&&!(k==='crystal'&&en.filter(e=>e.type==='crystal'&&!e.fed).length>=2))
     :Object.keys(FOES).filter(k=>FOES[k].from<=s&&!(k==='turtle'&&s===1&&G.st<8)&&!(k==='bear'&&bears>=(s<6?1:2))&&!(k==='giraffe'&&(giraffes||(!G.classic&&s<=25))));
@@ -2092,8 +2092,9 @@ function charm(e){
   befriend(e,true);burst(e.x,e.y-e.h,C.love,12);
   allies.push({x:e.x,lane:e.lane,t:10,col:e.d.col,cd:0});
 }
-// boss rush has no coins (and no shops), so coin and shop gear is left out of its rolls
-const RUSH_NO_W=['goldeagle','luckycat','phoenix'],RUSH_NO_I=['magnet','sack','piggy','coupon','tipjar','clover','basket'];
+// boss rush has no coins, shops, stages or small animals, so gear that lives off them is left out of the rainbow chest
+const RUSH_NO_W=['goldeagle','luckycat','phoenix','caterpillar'],
+  RUSH_NO_I=['magnet','sack','piggy','coupon','tipjar','clover','basket','relic','locket','crumb','catnip','alpha','whistle','bodyguard','net'];
 function dropCoin(x,lane){if(G&&G.rush)return;cn.push({x,y:L[lane]-10,t:0,v:has('midnight')?2:1})}
 function befriend(e,credit){
   if(e.fed)return;
@@ -2130,7 +2131,9 @@ function befriend(e,credit){
 // boss fights: a rapid-fire powerup at 70% food left, a brown ammo box at 50%, another powerup at 30%, thrown down near the boss
 // a longer fight needs more ammo: one drop for every 180 food (at least 4 from tier 2 on), and only every third one is a powerup (Roger 2026-12-23: more brown boxes)
 const BOSS_DROPS=[[.7,'rapid'],[.5,'brown'],[.3,'rapid']],DROP_FOOD=180;
-const bossDropList=e=>{const n=Math.max(4,Math.round(e.max/DROP_FOOD));return G.lap<2||G.rush||G.classic?BOSS_DROPS:Array.from({length:n},(_,i)=>[1-(i+1)/(n+1),i%3===0?'rapid':'brown'])};
+// boss rush (Roger 2026-12-24): a brown ammo box every 20% of the boss's food, plus the two powerups
+const RUSH_DROPS=[[.8,'brown'],[.7,'rapid'],[.6,'brown'],[.4,'brown'],[.3,'rapid'],[.2,'brown']];
+const bossDropList=e=>{const n=Math.max(4,Math.round(e.max/DROP_FOOD));return G.rush?RUSH_DROPS:G.lap<2||G.classic?BOSS_DROPS:Array.from({length:n},(_,i)=>[1-(i+1)/(n+1),i%3===0?'rapid':'brown'])};
 function bossDrops(e){
   const D=e.dropList&&e.dropMax===e.max?e.dropList:(e.dropMax=e.max,e.dropList=bossDropList(e));e.drops=e.drops||0;
   // the Leviathan's boxes land on the bottom platform, so they rise past every other one before they are gone
@@ -2581,7 +2584,7 @@ function addWeapon(id,ret){
   if(P.own.length<MAXW){P.own.push(id);giveAmmo(id);equip(id);clip('big-new-animal');say('NEW FRIEND: '+WD[id].name,WD[id].desc,RCOL[WD[id].rar]);checkSyn();return cont(ret)}
   swap={kind:'weapon',id,cur:0,ret};st='swap';sfx('ui');
 }
-function cont(ret){if(ret==='shop')st=shop?'shop':'play';else if(ret==='play')st='play';else if(ret==='rush'){st='gear';G.phase='reward';G.bossT=2.5;G.msgs.length=0}else beginStage()}
+function cont(ret){if(ret==='shop')st=shop?'shop':'play';else if(ret==='play')st='play';else if(ret==='rush')rushNext();else beginStage()}
 
 // ---------- loot ----------
 function rollRar(odds){let r=rng()*100;for(let i=0;i<5;i++){if((r-=odds[i])<0)return i}return 0}
@@ -2675,11 +2678,11 @@ const endlessBossHp=s=>{const k=(s-30)/5;return 160*(3.5+.5*k)*Math.pow(ENDLESS_
 // how much food a boss takes, by tier (Roger 2026-12-23: long, epic fights even with a bag full of feeding items; tier 1 stays, each later tier is raised more)
 const BOSS_FOOD=[160,360,720,1200,3000],ENDLESS_BOSS=4; // it was 160, 240, 320, 400, 480; endless bosses go up 4 times so they stay above the final ones
 const bossOld=()=>G.endless?endlessBossHp(G.stage):160*(1+.5*(G.lap-1)); // the size before that: what an arm, a dam or a repair is measured against, so they still break as fast
-const bossHP=(d)=>R((G.rush||G.classic?bossOld():G.endless?bossOld()*ENDLESS_BOSS:G.lap<=5?BOSS_FOOD[Math.max(0,G.lap-1)]:BOSS_FOOD[4])*(d.big?1:.75)*(has('junk')?1.2:1));
+const bossHP=(d)=>R((G.classic?bossOld():G.endless?bossOld()*ENDLESS_BOSS:G.lap<=5?BOSS_FOOD[Math.max(0,G.lap-1)]:BOSS_FOOD[4])*(d.big?1:.75)*(has('junk')?1.2:1));
 function spawnBoss(force){
   G.phase='boss';if(G.rush){G.stageFood=0;G.bclip=0} // each boss rush fight counts as a stage
-  const rand=G.rush||G.classic?BOSS_POOL:BOSS_POOL.filter(b=>!BIOME_BOSSES.has(b)),left=rand.filter(b=>!G.fought.includes(b));
-  const bio=!G.rush&&!G.endless&&biomeOf(G.stage),last=G.fought[G.fought.length-1];
+  const rand=G.classic?BOSS_POOL:BOSS_POOL.filter(b=>!BIOME_BOSSES.has(b)),left=rand.filter(b=>!G.fought.includes(b));
+  const bio=!G.endless&&biomeOf(G.stage),last=G.fought[G.fought.length-1];
   const id=force||(bio&&bio.boss)||(G.endless?pick(ALL_BOSSES.filter(b=>b!==last)):pick(left.length?left:rand)),d=FOES[id];
   G.forceBoss=null;saveRun('boss',id);
   G.fought.push(id);
@@ -3559,7 +3562,7 @@ const CHI={moonT:12,weak:.1,none:.25,none2:.5,ransom:.05, // the moons (none2: o
   tearT:2.2,tearHome:.6, // the split at half health
   cageWarn:[1,.88,.78],cageV:1500,goatWarn:[.66,.58,.52],goatOn:.14,headTrack:.2,headLock:[.36,.32,.28],cageBack:.35, // Three Heads
   huntWarn:[.95,.82,.72],huntCol:13,huntOn:.14,huntV:760,huntTrack:.18,huntLock:[.36,.32,.28],huntGap:.4}; // The Hunt
-const bioName=()=>{const b=G&&!G.rush&&biomeOf(G.stage);return b?b.name:''};
+const bioName=()=>{const b=G&&biomeOf(G.stage);return b?b.name:''};
 // push Manda one platform up (-1) or down (+1), like a hop she didn't choose
 function pushLane(d){if(P.jt<1||P.hug)return false;const n=clamp(P.lane+d,0,4);if(n===P.lane)return false;P.from=P.lane;P.to=n;P.jt=0;clip('knock');return true}
 const onLane=(l,x,r)=>P.lane===l&&P.jt>=1&&Math.abs(P.x+4-x)<r;
@@ -5779,7 +5782,7 @@ function updDropped(dt){
   dropped=dropped.filter(d=>!d.dead);
 }
 // the line over the stage once it is won. After the last boss nothing comes but the ending, so no shop (Roger 2026-12-23)
-const rewardText=()=>G.endT>0?(G.rush?'BOSS RUSH CLEAR!':'FINAL BOSS BEFRIENDED!'):G.bossT>0?(G.rush?'BOSS INCOMING!':G.bossStage?'STAGE '+G.stage+' - BOSS INCOMING':'STAGE CLEAR! BOSS INCOMING'):G.nextT>0?'BOSS BEFRIENDED!':chest?(chest.boss?'BOSS BEFRIENDED! GRAB THE CHEST':'STAGE CLEAR! GRAB THE CHEST'):'STAGE CLEAR! SHOP AHEAD';
+const rewardText=()=>G.endT>0?(G.rush?'BOSS RUSH CLEAR!':'FINAL BOSS BEFRIENDED!'):G.bossT>0?(G.rush?'BOSS INCOMING!':G.bossStage?'STAGE '+G.stage+' - BOSS INCOMING':'STAGE CLEAR! BOSS INCOMING'):G.nextT>0?'BOSS BEFRIENDED!':chest?(chest.rainbow?'GRAB THE RAINBOW CHEST':chest.boss?'BOSS BEFRIENDED! GRAB THE CHEST':'STAGE CLEAR! GRAB THE CHEST'):'STAGE CLEAR! SHOP AHEAD';
 function bossDone(e){
   G.beaten=G.beaten||[];if(!G.beaten.includes(e.type))G.beaten.push(e.type);
   G.score+=10;G.friends++;G.befriended++;gain(10);wardBoss(e.type);
@@ -5792,15 +5795,11 @@ function bossDone(e){
   // no-hit boss: one more max heart (up to 6 hearts); at the cap it refills you instead
   if(!G.bossHit){if(P.max<12){P.max+=2;P.hp=Math.min(P.max,P.hp+2);say('NO-HIT BOSS!','+1 MAX HEART',C.gold)}else{P.hp=P.max;say('NO-HIT BOSS!','HEARTS FULL - HEALED UP',C.gold)}}
   if(G.rush){
-    // boss rush: win after five bosses; otherwise a new random item and animal, then the next boss
+    // boss rush: beating the fifth boss wins; every other one gives +1 heart, full ammo and a rainbow chest
     if(G.lap>=5){G.endT=2.5;say(e.d.name+' BEFRIENDED!','BOSS RUSH CLEAR!',C.gold);if(!clips.buf.befriended)sfx('clear');return}
-    // after each fight: +1 heart, every animal's ammo refilled, a new item and animal, then the gear card
     if(!clips.buf.befriended)sfx('clear');G.lap++;
     P.hp=Math.min(P.max,P.hp+2);for(const id of P.own)if(finite(id))P.ammo[id]=ammoMax(id);
-    const it=rollItem(floorOdds(),RUSH_NO_I,false),w=rollWeapon(floorOdds(),RUSH_NO_W);
-    G.rushGear={w:w.type==='weapon'?w.id:null,i:it.type==='item'?it.id:null,after:e.d.name};
-    if(it.type==='item')addItem(it.id,true);
-    if(w.type==='weapon')addWeapon(w.id,'rush');else cont('rush');
+    say(e.d.name+' BEFRIENDED!','+1 HEART, FULL AMMO, RAINBOW CHEST',C.gold);rushChest();
     return;
   }
   if(G.lap>=5&&asc(AL.rematch)&&!G.rematch&&!G.endless){
@@ -5822,8 +5821,74 @@ function bossChest(){
   const o=bossTierOdds(),t=rng()*100,tier=t<o[0]?2:t<o[0]+o[1]?3:4;
   return{x:W+8,lane:P.lane,kind,tier:kind==='supply'?3:tier,boss:1};
 }
+// ---------- boss rush: the rainbow chest (Roger 2026-12-24) ----------
+// 4 animals and 4 items, pick any 2. Each list has one black (legendary) thing while there are any left; the rest are red (epic).
+const RAINBOW=['#ff5a5a','#ff9a3a','#ffe04a','#5fdc6a','#4aa8ff','#a86aff'],RB_N=4,RB_PICK=2;
+let rain=null,rainQ=[]; // the open chest: res (animals first, then items), n (how many are animals), sel (picked), cur (highlighted; res.length = the TAKE button)
+function rushRoll(pool){
+  const by=r=>shuffle(pool.filter(x=>x.rar===r)),black=by(4),out=black.splice(0,1);
+  for(const x of[...by(3),...black,...by(2)])if(out.length<RB_N)out.push(x);
+  return out.map(x=>({type:x.type,id:x.id}));
+}
+function rushOffer(){
+  return[...rushRoll(WEAPONS.filter(w=>!w.start&&!owns(w.id)&&!RUSH_NO_W.includes(w.id)).map(w=>({type:'weapon',id:w.id,rar:w.rar}))),
+    ...rushRoll([...ITEMS.filter(i=>!has(i.id)).map(i=>({type:'item',id:i.id,rar:i.rar})),...ACTIVES.filter(a=>a.id!==P.act).map(a=>({type:'active',id:a.id,rar:a.rar}))].filter(x=>!RUSH_NO_I.includes(x.id)))];
+}
+// what is inside is rolled when the chest drops and saved with the run, so leaving and coming back shows the same picks
+function rushChest(keep){if(!keep||!(G.rushOffer||[]).length)G.rushOffer=rushOffer();rainQ=[];rain=null;chest={x:W+8,lane:P.lane,kind:'gun',tier:4,rainbow:1};saveRun('rush')}
+function openRainbow(){
+  const res=G.rushOffer;rain={res,n:res.filter(r=>r.type==='weapon').length,sel:[],cur:0,t:0};
+  chest=null;st='rainbow';P.mfx=[];keys.l=keys.r=0;resetTouch();if(!clip('reward'))snd('get-chest','chest');
+}
+const rainMax=()=>Math.min(RB_PICK,rain.res.length);
+function rainPick(i){ // pick or put back; a third pick takes the place of the oldest one
+  if(rain.t<.35)return;const s=rain.sel,k=s.indexOf(i);rain.cur=i;
+  if(k>=0)s.splice(k,1);else{s.push(i);if(s.length>rainMax())s.shift()}
+  sfx('rtick');
+}
+function rainTake(){
+  if(rain.t<.35)return;if(rain.sel.length<rainMax()){sfx('deny');return}
+  rainQ=rain.sel.map(i=>rain.res[i]);rain=null;snd('get-prize','jingle');rushNext();
+}
+// hands over the picks one by one (each may open the swap screen), then moves on to the next boss's biome
+function rushNext(){
+  if(rainQ.length){applyRes(rainQ.shift(),'rush');return}
+  st='play';G.phase='reward';G.stage=5*G.lap;G.rushOffer=null;P.inv=Math.max(P.inv,1);G.bossT=3;
+  if(has('max30102'))P.shield++; // each fight counts as a stage
+}
+function rainMove(dx,dy){
+  const R0=rain,n=R0.n,m=R0.res.length,T0=m;
+  if(R0.cur===T0){if(dy<0)R0.cur=m-1;else if(dy>0)R0.cur=0}
+  else{let col=R0.cur>=n?1:0,row=R0.cur-(col?n:0);const len=()=>col?m-n:n;
+    if(dx&&n&&m>n){col^=1;row=Math.min(row,len()-1)}
+    row+=dy;R0.cur=row<0||row>=len()?T0:(col?n:0)+row}
+  sfx('rtick');
+}
+function rainOK(){if(rain.cur===rain.res.length)rainTake();else{rainPick(rain.cur);if(rain.sel.length>=rainMax())rain.cur=rain.res.length}} // both picked: Enter again takes them
+const RB_CARD=i=>{const it=i>=rain.n,j=it?i-rain.n:i;return{x:it?194:14,y:36+j*32,w:176,h:29}},RB_TAKE={x:270,y:183,w:98,h:22};
+function rainTap(gx,gy){
+  if(inBtn(RB_TAKE,gx,gy,4)){rainTake();return}
+  for(let i=0;i<rain.res.length;i++)if(inBtn(RB_CARD(i),gx,gy,1)){rainPick(i);return}
+}
+function rainbowBox(x,y){for(let i=0;i<6;i++)box(x+i*2,y,2,10,RAINBOW[i])}
+function drawRainbow(){
+  box(0,0,W,H,'rgba(14,12,24,.78)');
+  for(let i=0;i<6;i++)box(6+i*62,4,62,208,RAINBOW[i]);box(8,6,368,204,C.panel);
+  txt('RAINBOW CHEST - PICK '+rainMax(),W/2,11,C.gold,8,'center');txt('ANIMALS',14,24,C.dim);txt('ITEMS',194,24,C.dim);
+  rain.res.forEach((r,i)=>{
+    const b=RB_CARD(i),d=resDef(r),on=rain.sel.includes(i);
+    if(i===rain.cur)box(b.x-2,b.y-2,b.w+4,b.h+4,'#fff');if(on)box(b.x-1,b.y-1,b.w+2,b.h+2,C.gold);
+    box(b.x,b.y,b.w,b.h,on?C.sel:C.dark);collIcon(b.x+4,b.y+4,d,r.type==='item'?'i':'w',true);
+    txt(d.name,b.x+28,b.y+6,RCOL[d.rar]);
+    txt(on?'PICKED':RNAME[d.rar]+(r.type==='active'?' - ACTIVE':''),b.x+28,b.y+17,on?C.gold:C.dim);
+  });
+  const cur=rain.res[rain.cur];if(cur)txt(resDef(cur).desc,14,169,C.ink);
+  txt(rain.sel.length+' OF '+rainMax()+' PICKED',14,190,C.gold);
+  const ok=rain.sel.length>=rainMax();drawBtn(Object.assign({label:'TAKE',off:!ok},RB_TAKE),ok||rain.cur===rain.res.length);
+}
 function gain(n){if(G.rush)return;P.coins+=n;G.coinsTotal+=n} // no coins at all in boss rush
 function openChest(){
+  if(chest.rainbow){openRainbow();return}
   // lucky charm: a quarter of animal and item chests jump up one colour as they open
   if(has('lucky')&&chest.kind!=='supply'&&chest.tier<4&&rng()<.25){chest.tier++;say('LUCKY CHARM','UPGRADED TO '+TIERS[chest.tier].name,RCOL[chest.tier]);burst(P.x+10,P.y-14,RCOL[chest.tier],16);sfx('jingle')}
   const t=TIERS[chest.tier],r1=chest.boss&&chest.kind==='supply'?{type:'supply',id:P.hp<P.max?'restore':'shield'}:rollFor(chest.kind,t.odds,[]);
@@ -8053,9 +8118,9 @@ function drawWorld(){
   for(const k of cn)coin(R(k.x),R(k.y)-(k.vy==null?Math.floor(k.t*4)%2:0));
   if(chest){
     const x=R(chest.x),y=L[chest.lane]-10,f=Math.floor(blink*4)%2,tc=TIERS[chest.tier].col;
-    if(chest.boss)box(x-2,y-2,16,14,C.gold);else if(chest.tier===4)box(x-1,y-1,14,12,'#8a8aa8');box(x,y,12,10,chest.boss&&chest.kind==='supply'?'#ff8a9a':tc);box(x,y+3,12,1,C.lid);box(x+5,y+3,2,3,chest.tier>=3?'#fff':C.gold);
+    if(chest.rainbow)box(x-1,y-1,14,12,'#fff');else if(chest.boss)box(x-2,y-2,16,14,C.gold);else if(chest.tier===4)box(x-1,y-1,14,12,'#8a8aa8');box(x,y,12,10,chest.boss&&chest.kind==='supply'?'#ff8a9a':tc);if(chest.rainbow)rainbowBox(x,y);box(x,y+3,12,1,C.lid);box(x+5,y+3,2,3,chest.tier>=3?'#fff':C.gold);
     box(x+(f?1:9),y-4-f*2,2,2,C.gold);
-    txt((chest.boss?'BOSS ':'')+{gun:'ANI',item:'ITM',supply:'SUP'}[chest.kind],x+6,y-14,chest.boss?C.gold:C.ink,8,'center');
+    txt(chest.rainbow?'PICK '+RB_PICK:(chest.boss?'BOSS ':'')+{gun:'ANI',item:'ITM',supply:'SUP'}[chest.kind],x+6,y-14,chest.boss||chest.rainbow?C.gold:C.ink,8,'center');
   }
   for(const e of en)if(e.rev){c.save();c.translate(2*R(e.x)+e.w,0);c.scale(-1,1);drawFoe(e);c.restore()}else drawFoe(e); // jackals from behind run right
   for(const e of en)drawNeedles(e); // hedgehog needles stuck in animals
@@ -8154,9 +8219,9 @@ const HAZ_TXT={'POLAR SHELF':['ICE ERUPTS FROM BELOW',0],'MOUNTAIN PEAK':['ROCK 
   'ABYSSAL TRENCH':['DARKNESS AND HOP SLOWER',0],'SKYWARD CITADEL':['TWISTER DRAGS YOU RIGHT',0]}; // [Roger's words, stages into the biome before it starts]
 const stripOneLine=(l,r)=>(l.length+r.length)*8+16<=W; // too long for one line: stage on top, hazard under it
 function stripInfo(){
-  const b=!G.rush&&biomeOf(G.stage),name=b?b.name:TH().name,h=b&&HAZ_TXT[b.name];
+  const b=biomeOf(G.stage),name=b?b.name:TH().name,h=b&&(!G.rush||b.dark)&&HAZ_TXT[b.name]; // boss rush skips the stage hazards, only the trench's darkness is there
   const on=h&&G.stage>=b.first+h[1]&&(G.phase!=='boss'||h[1]===0);
-  return['STAGE '+G.stage+': '+name,on?h[0]:'']}
+  return[(G.rush?'BOSS RUSH '+Math.round(G.stage/5)+'/5: ':'STAGE '+G.stage+': ')+name,on?h[0]:'']}
 // the message slot on top, then the 384x216 picture under it
 const NO_MSG=new Set(['title','mode','hub','music','coll','lboard','hist','ward']); // menu screens keep the message strip empty
 function drawFrame(){
@@ -8181,7 +8246,7 @@ function draw(){
   if(st==='lboard'){drawBoard();return}
   if(st==='hist'){drawHist();return}
   drawWorld();drawBlizzard();drawInk();drawHUD();
-  if(st==='gear'){drawRushGear();return}
+  if(st==='rainbow'){drawRainbow();return}
   const on=Math.floor(blink*2)%2===0;
   if(st==='play'){
     if(G.banner>0){box(W/2-120,80,240,36,'rgba(14,12,24,.85)');txt('STAGE '+G.stage+' - '+TH().name,W/2,88,C.gold,8,'center');txt('FEED '+G.quota+' HUNGRY ANIMALS',W/2,102,C.ink,8,'center')}
@@ -8252,12 +8317,12 @@ function drawBed(){
   endStars();txt('TIME FOR BED!',W/2,8,C.gold,16,'center');
   drawBedArt(104,64);
   txt('SENT HOME BY',104,93,C.dim,8,'center');txt((G.lastBy||'A HUNGRY ANIMAL').slice(0,24),104,103,C.hp,8,'center');
-  endStats([['STAGE',G.stage,C.gold],['SCORE',G.score,C.ink],['TIME',runTime(Math.floor(G.time)),C.ink]]);
+  endStats([[G.rush?'BOSS':'STAGE',G.rush?G.lap+'/5':G.stage,C.gold],['SCORE',G.score,C.ink],['TIME',runTime(Math.floor(G.time)),C.ink]]);
   endTop3();drawEndBtns();
 }
 function drawEnding(){
   if(endMore){drawDetails();return}
-  endStars();txt('THE END',W/2,8,C.gold,16,'center');txt('MANDA BEFRIENDED THE WHOLE WORLD!',W/2,27,C.me,8,'center');
+  endStars();txt('THE END',W/2,8,C.gold,16,'center');txt(G.rush?'BOSS RUSH: ALL 5 BEFRIENDED!':'MANDA BEFRIENDED THE WHOLE WORLD!',W/2,27,C.me,8,'center');
   bigManda(104,102,P.w,3);
   endStats([['SCORE',G.score,C.gold],['TIME',runTime(Math.floor(G.time)),C.ink],['HITS',G.hits,C.ink]]);
   endTop3();drawEndBtns();
@@ -8351,7 +8416,7 @@ function drawTitle(){
   const w=WD[s.starters[s.si]],saved=sv&&s.col===0&&(s.row===1||s.row===2),held=saved&&WD[sv.P.w]?sv.P.w:w.id; // CONTINUE picked: show the saved run instead of a starter
   box(W/2-34,107,68,2,'#3a3366');bigManda(W/2,107,held,3);
   for(const[b,t]of[[TT.lt,'<'],[TT.rt,'>']]){if(s.row===0)box(b.x-1,b.y-1,b.w+2,b.h+2,C.gold);box(b.x,b.y,b.w,b.h,C.panel);txt(t,b.x+13,b.y+10,C.ink,8,'center')}
-  const day=s.mode===1; // appetite, one tap from the start (Roger); daily runs don't use it
+  const day=s.mode===1||s.mode===2; // appetite, one tap from the start (Roger); daily runs and boss rush don't use it
   txt('APPETITE',329,60,C.dim,8,'center');for(const[b,t]of[[TT.less,'-'],[TT.more,'+']]){if(s.row===3)box(b.x-1,b.y-1,b.w+2,b.h+2,C.gold);box(b.x,b.y,b.w,b.h,C.panel);txt(t,b.x+15,b.y+10,day?'#4a4560':C.ink,8,'center')}
   txt(day?'-':String(s.asc||0),329,79,day?C.dim:ASC_COL(s.asc),16,'center');
   if(modsOn()){const b=TT.mods;if(s.row===4)box(b.x-1,b.y-1,b.w+2,b.h+2,C.gold);box(b.x,b.y,b.w,b.h,C.panel);uiIcon('scroll',b.x+14,b.y+4)}
@@ -8366,8 +8431,8 @@ function drawTitle(){
     if(sel)box(b.x-1,b.y-1,b.w+2,b.h+2,C.gold);box(b.x,b.y,b.w,b.h,sel?C.sel:C.panel);uiIcon(ic,b.x+44,b.y+3);txt(set||t,b.x+44,b.y+22,set?C.gold:C.ink,8,'center');
     if(i===2&&WARD.nw)txt('NEW',b.x+b.w-3,b.y+3,C.gold,8,'right')});
 }
-const ascRule=()=>setup.mode===1?'NOT USED IN DAILY RUNS':setup.asc?(setup.asc>1?'+ ':'')+ASC[setup.asc]:'HARDER RUNS, ONE RULE AT A TIME';
-function titleAsc(d){titleHint(3);setup.col=1;if(setup.mode===1){sfx('deny');return}modeChange(1,d)}
+const ascRule=()=>setup.mode===2?'NOT USED IN BOSS RUSH':setup.mode===1?'NOT USED IN DAILY RUNS':setup.asc?(setup.asc>1?'+ ':'')+ASC[setup.asc]:'HARDER RUNS, ONE RULE AT A TIME';
+function titleAsc(d){titleHint(3);setup.col=1;if(setup.mode===1||setup.mode===2){sfx('deny');return}modeChange(1,d)}
 // every appetite rule that is on, one line each
 const MODS_BACK={x:W/2-46,y:184,w:92,h:28};
 function openMods(){titleHint(4);setup.col=1;st='mods';sfx('ui')}
@@ -8403,7 +8468,7 @@ function titleTap(gx,gy){
 const MD={row:i=>({x:24,y:26+i*74,w:336,h:66}),lt:i=>({x:32,y:44+i*74,w:32,h:28}),rt:i=>({x:320,y:44+i*74,w:32,h:28}),back:{x:W/2-46,y:182,w:92,h:28}};
 function drawMode(){
   drawTitleSky();txt('MODE',W/2,8,C.me,8,'center');const s=setup;
-  [['KIND OF RUN',MODE_N[s.mode],['RANDOM RUN','SAME LOOT FOR EVERYONE TODAY','5 BOSSES, RANDOM GEAR','NO BIOMES, FASTER RAMP','ANY ANIMAL, ITEM OR BOSS'][s.mode],C.ink],
+  [['KIND OF RUN',MODE_N[s.mode],['RANDOM RUN','SAME LOOT FOR EVERYONE TODAY','5 BOSSES, 5 RAINBOW CHESTS','NO BIOMES, FASTER RAMP','ANY ANIMAL, ITEM OR BOSS'][s.mode],C.ink],
    ['APPETITE',s.asc?'LEVEL '+s.asc:'OFF',ascRule(),ASC_COL(s.asc)]].forEach(([l,v,d,col],i)=>{
     const b=MD.row(i),sel=s.mrow===i;if(sel)box(b.x-1,b.y-1,b.w+2,b.h+2,C.gold);box(b.x,b.y,b.w,b.h,C.panel);
     txt(l,W/2,b.y+7,C.dim,8,'center');txt(v,W/2,b.y+24,col,16,'center');txt(d,W/2,b.y+52,C.dim,8,'center');
@@ -8549,19 +8614,6 @@ function drawWard(){
   });
   txt(d.name,W/2,174,open?C.gold:C.ink,8,'center');txt(wardHint(d),W/2,184,C.dim,8,'center');
   box(W/2-40,195,80,14,C.dark);txt('BACK',W/2,198,C.ink,8,'center');
-}
-// boss rush: the card showing the animal and item you start with
-function drawRushGear(){
-  box(0,0,W,H,'rgba(14,12,24,.7)');
-  const g=G.rushGear,x=W/2-160,y=36;panel(x,y,320,138);
-  txt(g.after?g.after+' BEFRIENDED!':'BOSS RUSH - YOUR GEAR',W/2,y+5,C.gold,8,'center');
-  if(g.after)txt('+1 HEART - ALL AMMO REFILLED - NEW GEAR:',W/2,y+15,'#9be36b',8,'center');
-  const row=(d,k,yy,sub)=>{collIcon(x+10,yy,d,k,true);txt(d.name,x+38,yy+1,k==='i'?CATCOL[d.cat]:d.col);txt(RNAME[d.rar],x+310,yy+1,RCOL[d.rar],8,'right');txt(d.desc,x+38,yy+12,C.ink);txt(sub,x+38,yy+23,C.dim)};
-  txt('ANIMAL',x+10,y+25,C.dim);
-  if(g.w)row(WD[g.w],'w',y+34,(WD[g.w].grp==='odd'?'ODDBALL':WD[g.w].grp.toUpperCase())+' - '+(finite(g.w)?'AMMO '+ammoMax(g.w):'UNLIMITED AMMO'));else txt('NO NEW ANIMAL - YOU HAVE THEM ALL',x+38,y+40,C.dim);
-  txt('ITEM',x+10,y+70,C.dim);
-  if(g.i)row(ID[g.i],'i',y+80,CATN[ID[g.i].cat]);else txt('NO NEW ITEM LEFT TO FIND',x+38,y+86,C.dim);
-  if(Math.floor(blink*2)%2===0)txt('PRESS ENTER OR TAP TO START',W/2,y+122,C.gold,8,'center');
 }
 function collPage(d){const n=collPages();coll.page=clamp(coll.page+d,0,n-1);sfx('rtick')}
 // ---------- settings: Esc menu or the gear icon ----------
@@ -9138,7 +9190,7 @@ function devTap(gx,gy){
 function frame(ts){
   const dt=Math.min(.05,(ts-last)/1000||0);last=ts;blink+=dt;
   if(st==='play')upd(dt);
-  else{if(st==='slot')updSlot(dt);if(st==='shop'&&shop.mt>0)shop.mt-=dt;particles(dt)}
+  else{if(st==='slot')updSlot(dt);if(st==='rainbow')rain.t+=dt;if(st==='shop'&&shop.mt>0)shop.mt-=dt;particles(dt)}
   shake=Math.max(0,shake-dt);
   bossSounds();
   musicTick();
@@ -9158,8 +9210,8 @@ function menuNav(d){
   else if(st==='wheel'){wheel.cur=(wheel.cur+d+P.own.length)%P.own.length;sfx('rtick')}
   else if(st==='slot'&&slot.res.length>1&&slot.t>=2.1){slot.sel=1-slot.sel;sfx('rtick')}
 }
-// title MODE row: 0 normal, 1 daily, 3 classic, 4 developer (DILANTICS only). Boss rush (2) is hidden for now; its code stays
-const MODES_SHOWN=()=>[0,1,3].concat(devName()?[4]:[]);
+// title MODE row: 0 normal, 1 daily, 3 classic, 4 developer (DILANTICS only). 2 is boss rush
+const MODES_SHOWN=()=>[0,1,2,3].concat(devName()?[4]:[]);
 function menuX(d){
   if(st==='menu'){menuChange(d);return}
   if(st==='title'){
@@ -9241,7 +9293,9 @@ addEventListener('keydown',e=>{
   if(st==='hist'){histKey(k,lk);return}
   if(st==='shop'&&k==='Escape'){if(shop.sell){if(shop.sell.ask)shop.sell.ask=null;else shop.sell=null;sfx('ui')}else shopBuy(shop.rows.length-1);return} // Esc backs out of selling, else leaves the shop
   if(st==='shop'&&shop.sell&&shop.sell.ask&&(lk==='a'||lk==='d'||k==='ArrowLeft'||k==='ArrowRight')){sellNav(1);return}
-  if(st==='gear'){if(k==='Enter'||k===' '||k==='Escape'){st='play';sfx('ui')}return}
+  if(st==='rainbow'){
+    if(k==='Enter'||k===' ')rainOK();else if(k==='ArrowUp'||lk==='w')rainMove(0,-1);else if(k==='ArrowDown'||lk==='s')rainMove(0,1);
+    else if(k==='ArrowLeft'||lk==='a')rainMove(-1,0);else if(k==='ArrowRight'||lk==='d')rainMove(1,0);return}
   if(st==='ward'){
     if(k==='Escape')closeWard();else if(k==='Enter'||k===' ')wardWear();
     else if(lk==='q'||lk==='e'||k==='Tab')wardTab(1-ward.tab);
@@ -9275,7 +9329,7 @@ function tapMenu(gx,gy){
   else if(st==='mode')modeTap(gx,gy);
   else if(st==='mods'){if(inBtn(MODS_BACK,gx,gy,4))closeMods()}
   else if(st==='hub')hubTap(gx,gy);
-  else if(st==='gear'){st='play';sfx('ui')}
+  else if(st==='rainbow')rainTap(gx,gy);
   else if(st==='lboard')boardTap(gx,gy);
   else if(st==='hist')histTap(gx,gy);
   else if(st==='ward')wardTap(gx,gy);
@@ -9406,7 +9460,7 @@ document.addEventListener('visibilitychange',()=>{if(AC&&MUS.src&&document.hidde
 
 newSetup();reset();wardSeed();
 // test hook: the automated tests (tests/game.test.mjs) set __MANDA_TEST__ to drive the game without a screen
-if(globalThis.__MANDA_TEST__)globalThis.__MANDA__={wantSong,BOSS_ART,drawFoe,eaglePose,glassFx,drawGlassBreak,drawHeld,GLASS_T,HILL_COUNTRY,titleTile,ASC,MODS_BACK,TT,TILES,MD,HUB,HUB_BOX,HUB_BACK,openHub,get hub(){return hub},NO_MSG,get endMore(){return endMore},OV_BACK,OV_UP,OV_DN,playAgain,HATS,SHIRTS,get WARD(){return WARD},get ward(){return ward},WG,wardOpen,wardCheck,wardSeed,wardHint,wardCount,openWard,drawManda,bossDone,clearStage,get by(){return by},cred,fireW,histRuns,histList,fedTotals,syncRuns,histFetch,HIST,openHist,get hv(){return hv},HB,drawHist,overList,runEnd,TRACKS,CLIPS,BOSS_CLIPS,GAME_CLIPS,ATK_CLIPS,BIO_CLIPS,ATK,HIT_KIND,FOES,atkClip,ducks,clip,SHARED_CLIPS,clips,toggleMusic,DEV_KIT,DEV_BTN,devKit,reloadBar,SLOW_CD,CROWN,blinkOff,levi,dmgMul,serpentBonus,LEV_MADE,levHeadArt,levStripArt,levBodyArt,levCardArt,drawLeviathan,levSink,levAt,levSlow,levRaked,LEV_DEPTHS,PHX_ART,PHX_PAL,drawFirebird,WOLF_ART,iceLook,CHI,MOONS,chiMul,rewardText,chiFits,aimHead,chiParts,PHX,phxSafe,phxOrbs,phxLights,RAM,LION,lionSeen,biteAt,ICE,BEAR,iceBear,iceBreak,iceCrack,iceX,iceCol,aimed,aimHead,freeAim,cenWall,cenBody,cenInit,cenHunt,WOLF,armHit,wheelC,grabbed,trailAt,PANDA,pandaRoom,EYE,WAX,waxWalls,GATOR,get slams(){return slams},RED,redParts,redDams,trunkOn,RAC,racLids,BOSS_POOL,feed,get P(){return P},clearStage,MELEE_ANIM,SHOP_DELAY,ROLL_GRACE,OVEN_MUL,LLAMA_SPLASH,LLAMA_R,LLAMA_SLOW,WOLF_MARK,WOLF_RAMP,actFrac,drawButtons,setActive,ACTIVES,FREE_MISS,get collUI(){return coll},BOSS_TIER_ODDS,bossChest,bestList,BEST_SKIP,foeBiomes,BEST_RETIRED,drawColl,COLL_TABS,bestSprite,FALCON_DMG,WOLF_MAX,cdOf,RICO_VY,DUCK_KILLS,LOOP_CD,LOOP_DMG,LOOP_BONUS,LOOP_COL,ducks,devList,devPick,get dev(){return dev},set dev(v){dev=v},NEEDLE_MUL,NEEDLE_DMG,NPOP_T,NEEDLE_FUSE,NEEDLE_MAX,NEEDLE_BURST,needleStick,get fx(){return fx},SHOP_ENDLESS,rematchBoss,BIOMES,RED_EVERY,ASC_GROUND,AL,SLUG_PELLETS,SLUG_RANGE,FOX_GAP,TIGER_EVERY,TIGER_CRIT,ORCA_SPLIT,TRASH,CUB_REACH,cubFx,EXTRA_MUL,SCORP_FIRST,melee,SELL_CUT,ALL_BOSSES,endlessBossHp,bossHP,SPIT_V,PUFF_SPINE_CD,INK_BIG,drawShallowsFX,BADGER_HEAL,stripOneLine,CAT_COCOON,CAT_FLY,COCOON_HIT,CAT_WING,cocoon,BACKDROPS,BACKDROP_VEIL,drawWorld,TOP,CVH,drawFrame,quotaOf,shieldDrop,SHOP_MUL,shopMul,ammoDrop,DROP_CUT,dropMul,RELIC_POW,RELIC_TAX,beginStage,FIRST_DATE,SYNS,BOBA_SPD,vinylStep,VINYL_T,VINYL_CD,stripInfo,HAZ_TXT,shopBuy,sellList,sellPrice,sellOK,sellNav,removeItem,get shop(){return shop},get swap(){return swap},HAMMER_KNOCK,QUEEN_BEE_VX,OCT,WALK_MIN,groundSpd,GROUND_RAMP,get spd(){return spd},chimeStep,chimeNext,CHIME_STEP,CHIME_MAX,METRO_BEAT,METRO_WIN,onBeat,SPRING_HOP,get dams(){return dams},DAM_HP,DAM_FOOD,get eb(){return eb},BEAN_BOX,get bul(){return bul},shot,keys,endlessTier,endlessSp,say,SPR,SPR_ALIAS,iconOf,sprite,drawGirl,collIcon,drawSlotTok,get c(){return c},SFX_BASE,MUS_BASE,get mines(){return mines},get overTab(){return overTab},get overSel(){return overSel},OV_LIST_Y,OV_ROWH,hurt,endTap,OV_TAB_H,OV_TAB_Y,get nameTap(){return nameTap},get nameOpen(){return nameOpen},get menu(){return menu},MENU_ROWS,get OPT(){return OPT},get holdFire(){return holdFire},layout,get G(){return G},get st(){return st},set st(v){st=v},get en(){return en},get chest(){return chest},get slot(){return slot},get shop(){return shop},get setup(){return setup},
+if(globalThis.__MANDA_TEST__)globalThis.__MANDA__={RUSH_NO_W,RUSH_NO_I,RB_CARD,RB_TAKE,rushOffer,bossDropList,get rain(){return rain},wantSong,BOSS_ART,drawFoe,eaglePose,glassFx,drawGlassBreak,drawHeld,GLASS_T,HILL_COUNTRY,titleTile,ASC,MODS_BACK,TT,TILES,MD,HUB,HUB_BOX,HUB_BACK,openHub,get hub(){return hub},NO_MSG,get endMore(){return endMore},OV_BACK,OV_UP,OV_DN,playAgain,HATS,SHIRTS,get WARD(){return WARD},get ward(){return ward},WG,wardOpen,wardCheck,wardSeed,wardHint,wardCount,openWard,drawManda,bossDone,clearStage,get by(){return by},cred,fireW,histRuns,histList,fedTotals,syncRuns,histFetch,HIST,openHist,get hv(){return hv},HB,drawHist,overList,runEnd,TRACKS,CLIPS,BOSS_CLIPS,GAME_CLIPS,ATK_CLIPS,BIO_CLIPS,ATK,HIT_KIND,FOES,atkClip,ducks,clip,SHARED_CLIPS,clips,toggleMusic,DEV_KIT,DEV_BTN,devKit,reloadBar,SLOW_CD,CROWN,blinkOff,levi,dmgMul,serpentBonus,LEV_MADE,levHeadArt,levStripArt,levBodyArt,levCardArt,drawLeviathan,levSink,levAt,levSlow,levRaked,LEV_DEPTHS,PHX_ART,PHX_PAL,drawFirebird,WOLF_ART,iceLook,CHI,MOONS,chiMul,rewardText,chiFits,aimHead,chiParts,PHX,phxSafe,phxOrbs,phxLights,RAM,LION,lionSeen,biteAt,ICE,BEAR,iceBear,iceBreak,iceCrack,iceX,iceCol,aimed,aimHead,freeAim,cenWall,cenBody,cenInit,cenHunt,WOLF,armHit,wheelC,grabbed,trailAt,PANDA,pandaRoom,EYE,WAX,waxWalls,GATOR,get slams(){return slams},RED,redParts,redDams,trunkOn,RAC,racLids,BOSS_POOL,feed,get P(){return P},clearStage,MELEE_ANIM,SHOP_DELAY,ROLL_GRACE,OVEN_MUL,LLAMA_SPLASH,LLAMA_R,LLAMA_SLOW,WOLF_MARK,WOLF_RAMP,actFrac,drawButtons,setActive,ACTIVES,FREE_MISS,get collUI(){return coll},BOSS_TIER_ODDS,bossChest,bestList,BEST_SKIP,foeBiomes,BEST_RETIRED,drawColl,COLL_TABS,bestSprite,FALCON_DMG,WOLF_MAX,cdOf,RICO_VY,DUCK_KILLS,LOOP_CD,LOOP_DMG,LOOP_BONUS,LOOP_COL,ducks,devList,devPick,get dev(){return dev},set dev(v){dev=v},NEEDLE_MUL,NEEDLE_DMG,NPOP_T,NEEDLE_FUSE,NEEDLE_MAX,NEEDLE_BURST,needleStick,get fx(){return fx},SHOP_ENDLESS,rematchBoss,BIOMES,RED_EVERY,ASC_GROUND,AL,SLUG_PELLETS,SLUG_RANGE,FOX_GAP,TIGER_EVERY,TIGER_CRIT,ORCA_SPLIT,TRASH,CUB_REACH,cubFx,EXTRA_MUL,SCORP_FIRST,melee,SELL_CUT,ALL_BOSSES,endlessBossHp,bossHP,SPIT_V,PUFF_SPINE_CD,INK_BIG,drawShallowsFX,BADGER_HEAL,stripOneLine,CAT_COCOON,CAT_FLY,COCOON_HIT,CAT_WING,cocoon,BACKDROPS,BACKDROP_VEIL,drawWorld,TOP,CVH,drawFrame,quotaOf,shieldDrop,SHOP_MUL,shopMul,ammoDrop,DROP_CUT,dropMul,RELIC_POW,RELIC_TAX,beginStage,FIRST_DATE,SYNS,BOBA_SPD,vinylStep,VINYL_T,VINYL_CD,stripInfo,HAZ_TXT,shopBuy,sellList,sellPrice,sellOK,sellNav,removeItem,get shop(){return shop},get swap(){return swap},HAMMER_KNOCK,QUEEN_BEE_VX,OCT,WALK_MIN,groundSpd,GROUND_RAMP,get spd(){return spd},chimeStep,chimeNext,CHIME_STEP,CHIME_MAX,METRO_BEAT,METRO_WIN,onBeat,SPRING_HOP,get dams(){return dams},DAM_HP,DAM_FOOD,get eb(){return eb},BEAN_BOX,get bul(){return bul},shot,keys,endlessTier,endlessSp,say,SPR,SPR_ALIAS,iconOf,sprite,drawGirl,collIcon,drawSlotTok,get c(){return c},SFX_BASE,MUS_BASE,get mines(){return mines},get overTab(){return overTab},get overSel(){return overSel},OV_LIST_Y,OV_ROWH,hurt,endTap,OV_TAB_H,OV_TAB_Y,get nameTap(){return nameTap},get nameOpen(){return nameOpen},get menu(){return menu},MENU_ROWS,get OPT(){return OPT},get holdFire(){return holdFire},layout,get G(){return G},get st(){return st},set st(v){st=v},get en(){return en},get chest(){return chest},get slot(){return slot},get shop(){return shop},get setup(){return setup},
   MUS,SONG_IDS,WEAPONS,ITEMS,ACTIVES,addItem,addWeapon,applyRes,befriend,spawnBoss,bossNext,get mroom(){return mroom},MUS_TABS,saveRun,loadRun,continueRun,setRaw:v=>localStorage.setItem('fl-run',v),get bul(){return bul},get pk(){return pk},get lbv(){return lbv},LB,lbRuns,localRuns,setName,get NAME(){return NAME},boardOf,openBoard,LB_CATS,ASC,AL,unlockAsc,ascOpen,rollItem,tapMenu,SHOP,setChest:c=>{chest=c},TIERS,RAR_POW,rollTier,rollWeapon,openShop,get cn(){return cn},get coll(){return COLL},BOSS_ORDER,get dropped(){return dropped},hurt,equip,takePickup,finite,mk,feed,bearRage,BEAR_SPD,get snacks(){return snacks},CLOV,clovCard,openChest,chamTarget,finite,crownPals,shieldMax,ammoMax,clipEmpty,serpentBonus,dmgMul,goEndless,endBtns,get endSel(){return endSel},get SHIELD_MAX(){return shieldMax()},HEART_ROW,bossChest,get chestS(){return chest},beginStage,priceOf,devStage,neckOf,neckLane,NECK_MAX,spawn,FOES,BIOMES,octoUpd,polarUpd,BEAR,get inks(){return inks},groundSpd,tierOf,foeSpdMul,foeHpAdd,spawnGap,hbox,HIT_H,straightShot,biomeOf,bioTier,rollBiomes,BIOME_BOSSES,devBiome,TH,lob,get lobs(){return lobs},get rwaves(){return rwaves},get caveIn(){return caveIn},get dev(){return dev},shopMul,setChestRaw:c=>{chest=c},get slotS(){return slot},migClassic,setLS:(k,v)=>localStorage.setItem(k,v),copyTarget,get bfx(){return bfx},T4,RAM,T2,PANDA,T3,WOLF,CEN,get moon(){return moon},bioTier,get twister(){return twister},get abyss(){return abyss},updTier5,pushLane,abyssLights,T5,PHX,LEV,CHI,setBfx:v=>{bfx=v}};
 document.fonts?.load('8px "Press Start 2P"');
 const hot=window.claude?.hot;

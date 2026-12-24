@@ -144,31 +144,84 @@ test('the Bald Eagle runs its full cycle, steals an animal, and the animal can b
   assert.ok(T.P.own.includes(id), 'grabbed it back');
 });
 
-test('boss rush: gear card first, random unlimited animal and item, five bosses, new gear after each, then the ending', () => {
-  const { T, key, step } = boot();
-  step(2);
-  T.setup.mode = 2; key('Enter'); // hidden from the menu for now
-  assert.equal(T.st, 'gear', 'shows the gear card'); assert.ok(T.G.rushGear.w && T.G.rushGear.i);
-  step(30); assert.equal(T.st, 'gear', 'waits for you');
-  key('Enter');
-  assert.equal(T.st, 'play'); assert.equal(T.G.rush, 1);
-  assert.equal(T.P.own.length, 1); assert.ok(!T.finite(T.P.own[0])); assert.equal(T.P.list.length, 1);
-  const fought = [];
-  for (let n = 1; n <= 5; n++) {
-    let g = 0; while (!T.en.some(e => e.d.boss && !e.fed) && g++ < 400) step(1);
-    const b = T.en.find(e => e.d.boss && !e.fed); assert.ok(b, 'boss ' + n); fought.push(b.type);
-    T.befriend(b, true);
-    for (let i = 0; i < 60 && T.st === 'play'; i++) step(1);
-    if (T.st === 'swap') key('Enter');
-    if (n < 5) {
-      assert.equal(T.st, 'gear', 'gear card after fight ' + n); assert.equal(T.G.rushGear.after, b.d.name);
-      assert.equal(T.P.list.length, 1 + n);
-      key('Enter'); assert.equal(T.st, 'play');
+// opens the rainbow chest that is on the way or on screen
+function toChest({ T, step }) {
+  for (let i = 0; i < 900 && T.st === 'play'; i++) { T.P.hp = Math.max(T.P.hp, 1); T.P.inv = 5; if (T.chest && T.chest.x <= 260) { T.P.lane = T.P.from = T.P.to = T.chest.lane; T.P.y = LANES[T.chest.lane]; T.P.x = T.chest.x } step(1) }
+  assert.equal(T.st, 'rainbow', 'the rainbow chest opens'); step(25);
+}
+const rushBoss = ({ T, step }) => { let g = 0; while (!T.en.some(e => e.d.boss && !e.fed) && g++ < 900) { T.P.inv = 5; step(1) } const b = T.en.find(e => e.d.boss && !e.fed); assert.ok(b, 'a boss arrives'); return b };
+const rushStart = () => { const s = boot(); s.step(2); s.T.setup.mode = 2; s.key('Enter'); return s };
+const takeTwo = (s, a, b) => { const { T, key } = s; for (const i of [a, b]) s.tap(T.RB_CARD(i).x + 60, T.RB_CARD(i).y + 10); s.tap(T.RB_TAKE.x + 20, T.RB_TAKE.y + 8); for (let i = 0; i < 4 && T.st === 'swap'; i++) key('Enter') };
+const winRush = (T, b) => { T.befriend(b, true); if (!b.fed || b.type === 'firebird' && !b.day) { b.day = 1; b.fall = 0; b.fed = 0; T.befriend(b, true) } };
+
+test('boss rush: a rainbow chest before each fight, one boss from each tier in its own biome, five wins and the ending', () => {
+  const TIERS5 = [['eagle', 'queenbee', 'alleyraccoon'], ['redbeaver', 'giantpanda', 'gator'], ['octopus', 'wolfalpha', 'centipede'], ['polarbear', 'lion', 'ironram'], ['firebird', 'leviathan', 'chimera']];
+  const seen = new Set();
+  for (let run = 0; run < 8; run++) {
+    const s = rushStart(), { T, step } = s, starter = T.P.w;
+    assert.equal(T.st, 'play'); assert.equal(T.G.rush, 1); assert.deepEqual([...T.P.own], [starter], 'you start with your starter'); assert.ok(T.chest.rainbow);
+    step(120); assert.ok(!T.en.length && !(T.G.bossT > 0), 'nothing comes before the chest is opened');
+    for (let n = 1; n <= 5; n++) {
+      toChest(s);
+      const { res } = T.rain; assert.equal(res.length, 8); assert.deepEqual(res.map(r => r.type === 'weapon'), [1, 1, 1, 1, 0, 0, 0, 0].map(Boolean));
+      const had = T.P.own.length + T.P.list.length; takeTwo(s, 4, 5); assert.equal(T.st, 'play');
+      assert.ok(T.P.own.length + T.P.list.length + (T.P.act ? 1 : 0) > had, 'the picks are yours');
+      const b = rushBoss(s); assert.ok(TIERS5[n - 1].includes(b.type), 'fight ' + n + ': ' + b.type); seen.add(b.type);
+      assert.equal(T.G.stage, 5 * n); assert.ok(T.stripInfo()[0].startsWith('BOSS RUSH ' + n + '/5: '));
+      winRush(T, b);
+      if (n < 5) assert.ok(T.chest && T.chest.rainbow, 'a chest after fight ' + n); else assert.ok(!T.chest, 'no chest after the last one');
     }
+    for (let i = 0; i < 400 && T.st === 'play'; i++) step(1);
+    assert.equal(T.st, 'ending');
   }
-  assert.deepEqual(fought.sort(), ['alleyraccoon', 'eagle', 'gator', 'lion', 'queenbee']);
-  for (let i = 0; i < 300 && T.st === 'play'; i++) step(1);
-  assert.equal(T.st, 'ending');
+  assert.ok(seen.size > 9, 'the bosses change from run to run: ' + [...seen]);
+});
+
+test('rainbow chest: 4 animals and 4 items, a black one in each while they last, the rest red, nothing useless and nothing you own', () => {
+  const s = rushStart(), { T } = s, def = r => ({ weapon: T.WEAPONS, item: T.ITEMS, active: T.ACTIVES })[r.type].find(d => d.id === r.id);
+  for (let i = 0; i < 200; i++) {
+    const o = T.rushOffer(), g = o.slice(0, 4), it = o.slice(4); assert.equal(o.length, 8); assert.equal(new Set(o.map(r => r.id)).size, 8);
+    for (const l of [g, it]) assert.deepEqual(l.map(r => def(r).rar), [4, 3, 3, 3]);
+    assert.ok(!o.some(r => T.RUSH_NO_W.includes(r.id) || T.RUSH_NO_I.includes(r.id)));
+  }
+  for (const w of T.WEAPONS) if (w.rar === 4) T.P.own.push(w.id);
+  for (const w of T.ITEMS) if (w.rar === 4) T.addItem(w.id, true);
+  T.P.act = 'reindeer';
+  const o = T.rushOffer(); assert.ok(o.every(r => def(r).rar === 3)); assert.equal(o.length, 8);
+});
+
+test('rainbow chest: pick any 2 by keys or taps, put one back, and TAKE only works with 2', () => {
+  let s = rushStart(), { T, key, tap } = s; toChest(s);
+  key('Enter'); assert.deepEqual([...T.rain.sel], [0]);
+  key('d'); assert.equal(T.rain.cur, 4); key('s'); key('Enter'); assert.deepEqual([...T.rain.sel], [0, 5]);
+  assert.equal(T.rain.cur, 8, 'jumps to TAKE'); const want = [T.rain.res[0], T.rain.res[5]];
+  key('Enter'); assert.equal(T.st, 'play'); assert.ok(T.P.own.includes(want[0].id)); assert.ok(T.P.items.has(want[1].id) || T.P.act === want[1].id); assert.ok(T.G.bossT > 0);
+  s = rushStart(); ({ T, key, tap } = s); toChest(s);
+  const hit = i => tap(T.RB_CARD(i).x + 50, T.RB_CARD(i).y + 14), take = () => tap(T.RB_TAKE.x + 30, T.RB_TAKE.y + 8);
+  take(); assert.equal(T.st, 'rainbow'); hit(1); take(); assert.equal(T.st, 'rainbow', 'one is not enough');
+  hit(1); assert.equal(T.rain.sel.length, 0, 'put back'); hit(1); hit(2); hit(3); assert.deepEqual([...T.rain.sel], [2, 3], 'a third pick replaces the oldest');
+  const two = [2, 3].map(i => T.rain.res[i].id); take(); assert.ok(two.every(id => T.P.own.includes(id)), 'two animals');
+});
+
+test('rainbow chest: with full hands both animals still get their own swap screen', () => {
+  const s = rushStart(), { T, key } = s; for (const w of T.WEAPONS) if (T.P.own.length < 5 && w.rar === 0 && !T.P.own.includes(w.id)) T.P.own.push(w.id);
+  toChest(s); const ids = [0, 1].map(i => T.rain.res[i].id);
+  for (const i of [0, 1]) s.tap(T.RB_CARD(i).x + 60, T.RB_CARD(i).y + 10); s.tap(T.RB_TAKE.x + 20, T.RB_TAKE.y + 8);
+  assert.equal(T.st, 'swap'); key('Enter'); assert.equal(T.st, 'swap', 'the second one'); key('d'); key('Enter');
+  assert.equal(T.st, 'play'); assert.equal(T.P.own.length, 5); assert.ok(ids.some(id => T.P.own.includes(id))); assert.ok(T.G.bossT > 0);
+});
+
+test('boss rush: an ammo box every 20% of the boss food', () => {
+  const s = rushStart(), { T, step } = s; toChest(s); takeTwo(s, 4, 5); const b = rushBoss(s);
+  assert.deepEqual(T.bossDropList(b).filter(d => d[1] === 'brown').map(d => d[0]), [.8, .6, .4, .2]);
+  for (const [f, n] of [[.81, 0], [.79, 1], [.59, 2], [.39, 3], [.19, 4]]) { b.hp = b.max * f; T.P.lane = b.lane === 0 ? 4 : 0; const c0 = b.drops || 0; step(1); assert.equal(T.bossDropList(b).slice(0, b.drops).filter(d => d[1] === 'brown').length, n, 'at ' + f + ' (was ' + c0 + ')') }
+});
+
+test('boss rush: CONTINUE brings back the same chest, or the same boss', () => {
+  const s = rushStart(), { T } = s; T.G.lap = 3; toChest(s); const ids = T.rain.res.map(r => r.id).join();
+  const d = T.loadRun(); d.G.lap = 3; T.setRaw(JSON.stringify(d)); T.continueRun();
+  assert.equal(T.st, 'play'); assert.ok(T.chest.rainbow); assert.equal(T.G.stage, 15); toChest(s); assert.equal(T.rain.res.map(r => r.id).join(), ids);
+  takeTwo(s, 4, 5); const b = rushBoss(s).type; T.continueRun(); assert.equal(rushBoss(s).type, b); assert.equal(T.G.rush, 1);
 });
 
 test('ammo runs out, switches animal, and boxes refill', () => {
@@ -789,18 +842,10 @@ test('Pet Supply: one use, drops a green and a brown ammo box that refill when p
 });
 
 test('boss rush heals a heart and refills every animal after each fight', () => {
-  const { T, key, step } = boot();
-  step(2); T.setup.mode = 2; key('Enter');
-  key('Enter');
-  const fin = T.P.starter === 'archerfish' ? 'pigeon' : 'archerfish';
-  T.addWeapon(fin, 'play');
-  let g = 0; while (!T.en.some(e => e.d.boss && !e.fed) && g++ < 400) { T.P.inv = 5; step(1) }
-  T.P.ammo[fin] = 1;
-  T.G.bossHit = 1; // took a hit, so no max-heart bonus muddles the count
-  T.P.hp = 1; T.P.max = 4;
-  T.befriend(T.en.find(e => e.d.boss && !e.fed), true);
-  assert.ok(T.P.hp >= 3, '+1 heart (more if the new item is a heart item)');
-  assert.equal(T.P.ammo[fin], T.ammoMax(fin), 'ammo refilled');
+  const s = rushStart(), { T } = s; toChest(s); takeTwo(s, 4, 5);
+  const fin = 'archerfish'; T.addWeapon(fin, 'play');
+  const b = rushBoss(s); T.P.ammo[fin] = 1; T.G.bossHit = 1; T.P.max = 6; T.P.hp = 1; T.P.items.delete('bioband');
+  winRush(T, b); assert.equal(T.P.hp, 3, '+1 heart'); assert.equal(T.P.ammo[fin], T.ammoMax(fin));
 });
 
 test('continue run: checkpoints save the run, CONTINUE RUN restores it, a lost run clears it', () => {
@@ -964,24 +1009,9 @@ test('golden eagle pistol: instant hit, feeds 1 per coin held, costs a coin per 
   assert.notEqual(T.P.w, 'goldeagle', 'switches away with no coins');
 });
 
-test('boss rush has no coins, and never hands out coin or shop gear', () => {
-  for (let run = 0; run < 6; run++) {
-    const { T, key, step } = boot();
-    step(2); T.setup.mode = 2; key('Enter');
-    key('Enter');
-    const badW = ['goldeagle', 'luckycat', 'phoenix'], badI = ['magnet', 'sack', 'piggy', 'coupon', 'tipjar', 'clover', 'basket'];
-    for (let n = 1; n <= 4; n++) {
-      let g = 0; while (!T.en.some(e => e.d.boss && !e.fed) && g++ < 900) { if (T.st === 'swap' || T.st === 'gear') key('Enter'); T.P.inv = 5; T.P.hp = T.P.max; step(1) }
-      const boss = T.en.find(e => e.d.boss && !e.fed); assert.ok(boss, 'boss ' + n + ' arrived (state ' + T.st + ')');
-      boss.hp = boss.max = 1e6; for (let i = 0; i < 120; i++) { T.P.inv = 5; T.P.hp = T.P.max; step(1) }
-      T.befriend(boss, true);
-      if (T.st === 'swap') key('Enter');
-      if (T.st === 'gear') key('Enter');
-    }
-    assert.equal(T.cn.length, 0, 'no coins on the ground'); assert.equal(T.P.coins, 0);
-    assert.ok(!T.P.own.some(id => badW.includes(id)), 'no coin animals: ' + T.P.own);
-    assert.ok(![...T.P.items].some(id => badI.includes(id)), 'no coin items: ' + [...T.P.items]);
-  }
+test('boss rush has no coins', () => {
+  const s = rushStart(), { T, step } = s;
+  for (let n = 1; n <= 3; n++) { toChest(s); takeTwo(s, 0, 4); const b = rushBoss(s); for (let i = 0; i < 60; i++) { T.P.inv = 5; T.P.hp = T.P.max; step(1) } winRush(T, b); assert.equal(T.cn.length, 0); assert.equal(T.P.coins, 0) }
 });
 
 test('five rarities: chest colour sets the rarity, colour odds follow the floor (lap), rarer animals hit harder', () => {
@@ -1107,7 +1137,7 @@ test('leaderboard: a finished run is saved to its board, end screen opens it, ta
 
 test('boards are separate: appetite levels, daily (always appetite 0) and boss rush', () => {
   const { T, key, step } = boot();
-  assert.equal(T.LB_CATS().length, 14); assert.equal(T.boardOf({ classic: 1 }), 'classic');
+  assert.equal(T.LB_CATS().length, 15); assert.equal(T.boardOf({ classic: 1 }), 'classic');
   assert.equal(T.boardOf({ asc: 4 }), 'a4'); assert.equal(T.boardOf({ rush: 1 }), 'rush');
   assert.match(T.boardOf({ daily: 1, day: '20261217' }), /^daily-20261217$/);
   step(2); key('w'); key('d'); key('d'); key('d'); assert.equal(T.setup.asc, 3); T.setup.row = 2; T.setup.tile = 0; key('Enter'); assert.equal(T.st, 'mode'); key('d'); key('Enter'); assert.equal(T.st, 'title');
@@ -1794,7 +1824,7 @@ test('developer mode: only for DILANTICS, gives any animal or item, jumps to any
   // not offered under another name
   T.setName('ROGER'); T.setup.row = 2; T.setup.tile = 0; key('Enter'); assert.equal(T.st, 'mode'); for (let i = 0; i < 4; i++) key('d');
   assert.notEqual(T.setup.mode, 4);
-  T.setName('dilantics'); T.setup.mode = 0; for (let i = 0; i < 3; i++) key('d');
+  T.setName('dilantics'); T.setup.mode = 0; for (let i = 0; i < 4; i++) key('d');
   assert.equal(T.setup.mode, 4, 'any case works');
   key('Escape'); T.setup.row = 1; key('Enter');
   assert.equal(T.st, 'play'); assert.equal(T.G.dev, 1);
@@ -2828,7 +2858,7 @@ test('difficulty steps by set of 5: enemy speed, extra food and arrival rate onl
 
 test('classic mode: the game before biomes - no biome enemies or bosses, every boss random, the old per-stage ramp, its own leaderboard', () => {
   const { T, key, step } = boot();
-  step(3); key('x'); T.titleTile(0); for (let i = 0; i < 2; i++) key('d');
+  step(3); key('x'); T.titleTile(0); for (let i = 0; i < 3; i++) key('d');
   assert.equal(T.setup.mode, 3); key('Escape'); T.setup.row = 1; key('Enter');
   assert.equal(T.st, 'play'); assert.equal(T.G.classic, 1); assert.equal(T.G.dev, 0);
   assert.equal(T.boardOf(T.G), 'classic'); assert.ok(T.LB_CATS().some(c => c.k === 'classic'));
@@ -2842,10 +2872,10 @@ test('classic mode: the game before biomes - no biome enemies or bosses, every b
   assert.ok(bosses.has('gator') && !bosses.has('redbeaver'), 'the alligator is back in the random pool; no beaver');
 });
 
-test('boss rush is hidden from the mode list for now', () => {
+test('boss rush is in the mode list and on the leaderboard', () => {
   const { T, key, step } = boot();
   step(2); T.titleTile(0); const seen = new Set(); for (let i = 0; i < 8; i++) { key('d'); seen.add(T.setup.mode) }
-  assert.deepEqual([...seen].sort(), [0, 1, 3]); assert.ok(!T.LB_CATS().some(c => c.k === 'rush'));
+  assert.deepEqual([...seen].sort(), [0, 1, 2, 3]); assert.ok(T.LB_CATS().some(c => c.k === 'rush'));
 });
 
 
