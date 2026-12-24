@@ -854,7 +854,7 @@ test('music room: tabs and pages, every theme reachable, the Sky stage keeps its
   const seen = new Set();
   for (let t = 0; t < 3; t++) { const n = T.MUS_TABS[T.mroom.tab].ids().length; for (let i = 0; i < n; i++) { seen.add(T.SONG_IDS[T.MUS.pick]); key('s') } key('e') }
   assert.equal(seen.size, T.SONG_IDS.length, 'every theme is in a tab');
-  assert.deepEqual(T.MUS_TABS[2].ids(), ['boss', 'soar', 'prowl', 'howl', 'bayou', 'sting', 'whiteout', 'inkstorm', 'rootquake', 'phxnight', 'phxday', 'undertow', 'levribs', 'levclaws', 'levface', 'threeheads', 'comeapart']);
+  assert.deepEqual(T.MUS_TABS[2].ids(), ['boss', 'soar', 'prowl', 'howl', 'bayou', 'sting', 'whiteout', 'inkstorm', 'rootquake', 'phxnight', 'phxday', 'undertow', 'levribs', 'levclaws', 'levface', 'threeheads', 'comeapart', 'bamfist', 'alpha', 'legs', 'magnet']);
   key('d'); key('a');
   assert.equal(T.SONG_IDS.filter(id => id === 'sky').length, 1);
   key('Escape'); assert.equal(T.st, 'hub'); key('Escape'); assert.equal(T.st, 'title');
@@ -3666,7 +3666,7 @@ test('stages 1-5 are HILL COUNTRY on the morning farmland look; classic keeps th
   const { T } = startRun();
   T.st = 'play'; T.G.phase = 'fight';
   for (const s of [1, 2, 3, 4, 5]) { T.G.stage = s; const th = T.TH(); assert.equal(th.name, 'HILL COUNTRY'); assert.equal(th.bg, '#24485a', 'morning sky'); assert.equal(T.stripInfo()[0], 'STAGE ' + s + ': HILL COUNTRY') }
-  T.G.stage = 1; assert.notEqual(T.TH().song, (T.G.stage = 2, T.TH().song), 'music still changes each stage');
+  for (const s of [1, 5]) { T.G.stage = s; assert.equal(T.TH().song, 'hills', 'its own song') }
   T.G.classic = true; T.G.stage = 1; assert.equal(T.TH().name, 'TWILIGHT', 'classic unchanged'); T.G.classic = false;
   T.G.stage = 6; assert.notEqual(T.TH().name, 'HILL COUNTRY', 'stage 6 moves on to a biome');
 });
@@ -4756,7 +4756,36 @@ test('phoenix music: recorded night song, silence in the ash, then the screech a
     let k = 0; while (!b.day && k++ < 400) run(1); run(1); assert.deepEqual(log[2], ['start', D, 0], 'screech and sunrise from the very start'); assert.ok(b.fall);
     while (b.fall) run(1); T.toggleMusic(); run(2); assert.deepEqual(log[3], ['stop', D]); T.toggleMusic(); run(2); assert.deepEqual(log[4], ['start', D, T.TRACKS.phxday.body], 'switched back on: no second sunrise');
     T.feed(b, 1e6, { k: 'misc' }); run(30); assert.ok(b.fed); assert.deepEqual(log[5], ['stop', D]); assert.equal(log.length, 6); assert.notEqual(T.MUS.cur, 'phxday');
-    for (const t of Object.values(T.TRACKS)) assert.ok(t.a <= t.loop[0] && t.loop[0] < t.loop[1]);
+    for (const t of Object.values(T.TRACKS)) assert.ok(t.a < t.loop[1] && t.loop[0] < t.loop[1] && (t.body || 0) <= t.loop[0]);
+  } finally { globalThis.fetch = real }
+});
+
+test('picked songs: every menu, biome and boss has its recorded song, its file exists, and intros are 3.3 seconds at most', () => {
+  const { T } = startRun(), files = new Set(readdirSync(new URL('../audio/music/', import.meta.url)).map(f => 'audio/music/' + f));
+  const want = { alleyraccoon: 'howl', queenbee: 'sting', eagle: 'soar', redbeaver: 'rootquake', giantpanda: 'bamfist', gator: 'bayou', octopus: 'inkstorm', wolfalpha: 'alpha', centipede: 'legs', polarbear: 'whiteout', lion: 'prowl', ironram: 'magnet' };
+  for (const [b, s] of Object.entries(want)) assert.equal(T.FOES[b].song, s, b);
+  const songs = T.BIOMES.map(b => b.song); assert.equal(new Set(songs).size, 12, 'no two biomes share a song');
+  for (const id of [...Object.values(want), ...songs, 'manda', 'ending', 'shop', 'gameover', 'boss', 'rush', 'endless', 'hills']) {
+    const k = T.TRACKS[id]; assert.ok(k && files.has(k.file), id + ' has its file'); assert.ok(T.SONG_IDS.includes(id)); assert.ok((k.body || 0) <= 3.3, id);
+  }
+  assert.equal(files.size, 32);
+  T.G.phase = 'fight'; T.G.stage = 30; T.G.endless = 1; T.st = 'play'; T.G.bossT = 0; assert.equal(T.wantSong(), 'endless'); T.st = 'ending'; assert.equal(T.wantSong(), 'ending');
+});
+
+test('picked songs load in time: silence while a song is on its way, its short intro once, the chip song if it is missing, and old ones are let go', async () => {
+  const log = [], real = globalThis.fetch, wait = () => new Promise(r => setTimeout(r, 5)); let ok = true;
+  globalThis.fetch = async f => ({ ok, arrayBuffer: async () => f });
+  const param = () => ({ value: 0, setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {} });
+  const audio = { decodeAudioData: async f => ({ f }), createBufferSource: () => { const n = { connect: x => x, buffer: null, start(t, at) { if (n.buffer && /^audio\/music/.test(n.buffer.f)) log.push([n.buffer.f.slice(12, -4), at]) }, stop() {} }; return n }, createGain: () => ({ gain: param(), connect: x => x }) };
+  try {
+    const { T, step } = beaver(null, { audio }), b = T.en.find(e => e.d.boss), run = n => { for (let i = 0; i < n; i++) { T.P.inv = 9; T.P.fire = 99; if (b) b.atk = null; step(1) } };
+    run(1); assert.equal(T.MUS.cur, 'rootquake'); assert.equal(log.length, 0, 'quiet until it is there');
+    await wait(); run(2); assert.deepEqual(log, [['beaver', 0]], 'from the top, with its intro');
+    T.toggleMusic(); run(2); T.toggleMusic(); run(2); assert.deepEqual(log[1], ['beaver', T.TRACKS.rootquake.body], 'switched back on: no second intro');
+    for (const id of T.SONG_IDS) { T.st = 'music'; T.MUS.pick = T.SONG_IDS.indexOf(id); step(1); await wait(); step(1) }
+    assert.ok(Object.values(T.TRACKS).filter(k => k.buf).length <= 12, 'only a few songs stay unpacked');
+    ok = false; const s2 = beaver(null, { audio }); log.length = 0; s2.step(2); await wait(); for (let i = 0; i < 30; i++) { s2.T.P.inv = 9; s2.step(1) }
+    assert.equal(s2.T.MUS.cur, 'rootquake'); assert.ok(s2.T.MUS.pos > 0, 'the chip song plays when the file is missing'); assert.equal(log.length, 0);
   } finally { globalThis.fetch = real }
 });
 

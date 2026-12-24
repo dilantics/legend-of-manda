@@ -162,7 +162,7 @@ const FOES={
   wolverine:{name:'WOLVERINE',tip:'ANGRY AT HALF FOOD',w:16,h:9,hp:10,sp:[30,36],pts:70,col:'#48342c',from:99,wt:1.2},
   greatgreyowl:{name:'GREAT GREY OWL',tip:'SILENT DIAGONAL GLIDE',w:16,h:12,hp:4,sp:[50,50],pts:55,col:'#8a92a0',from:99,wt:1,ranged:1},
   wolfpup:{name:'WOLF PUP',tip:'RUNS IN WITH THE ALPHA',w:11,h:8,hp:2,sp:[95,110],pts:0,col:'#9aa4b4',from:99,wt:0},
-  wolfalpha:{name:'GREY WOLF ALPHA',tip:'HE FOLLOWS EVERY STEP YOU TAKE',w:42,h:26,art:[48,26,0],hp:160,sp:[40,40],pts:3000,col:'#a8b0ba',from:99,wt:0,boss:1,big:1,hl:4},
+  wolfalpha:{name:'GREY WOLF ALPHA',song:'alpha',tip:'HE FOLLOWS EVERY STEP YOU TAKE',w:42,h:26,art:[48,26,0],hp:160,sp:[40,40],pts:3000,col:'#a8b0ba',from:99,wt:0,boss:1,big:1,hl:4},
   // ---- Crystal Caverns (tier 3, stages 11-15; spec biomes/crystal-caverns.js) ----
   glowbeetle:{name:'GLOW BEETLE',tip:'GLOWS, PLODS',w:10,h:6,hp:2,sp:[26,32],pts:20,col:'#262438',from:99,wt:2},
   cavecricket:{name:'CAVE CRICKET',tip:'HOPS BETWEEN PLATFORMS',w:12,h:10,hp:3,sp:[40,46],pts:35,col:'#b8a4c8',from:99,wt:1.6},
@@ -173,7 +173,7 @@ const FOES={
   cavegecko:{name:'CAVE GECKO',tip:'DROPS FROM ABOVE',w:12,h:5,hp:3,sp:[40,46],pts:45,col:'#b8b4c8',from:99,wt:1.3},
   whipscorpion:{name:'WHIP SCORPION',tip:'SWEEPS ITS FEELERS',w:14,h:7,hp:5,sp:[34,40],pts:55,col:'#282236',from:99,wt:1.3},
   crystalbat:{name:'CRYSTAL BAT',tip:'SONIC RINGS',w:14,h:9,hp:4,sp:[40,48],pts:50,col:'#261e38',from:99,wt:1,ranged:1},
-  centipede:{name:'GIANT CENTIPEDE',tip:'LIKE SNAKE: EAT HIS CRYSTALS',aim:1,w:18,h:14,art:[24,20,0],hp:160,sp:[40,40],pts:3200,col:'#b83a44',from:99,wt:0,boss:1,big:1,hl:3},
+  centipede:{name:'GIANT CENTIPEDE',song:'legs',tip:'LIKE SNAKE: EAT HIS CRYSTALS',aim:1,w:18,h:14,art:[24,20,0],hp:160,sp:[40,40],pts:3200,col:'#b83a44',from:99,wt:0,boss:1,big:1,hl:3},
   // ---- Bamboo Grove (tier 2, stages 6-10; spec biomes/bamboo-grove.js, sprites from Roger's Gemini export) ----
   leafbeetle:{name:'LEAF BEETLE',tip:'SWARM IN THREES',w:8,h:6,hp:1,sp:[45,55],pts:10,col:'#46a858',from:99,wt:2.2},
   redpanda:{name:'RED PANDA',tip:'HOPS - BUT MAYBE NOT',w:14,h:10,hp:4,sp:[40,48],pts:40,col:'#c84a28',from:99,wt:1.8},
@@ -183,7 +183,7 @@ const FOES={
   muntjac: {name:'MUNTJAC',tip:'HOPS DOWN, THEN BACK UP',w:13,h:12,hp:5,sp:[46,54],pts:50,col:'#b45c3c',from:99,wt:1.3},
   civet:   {name:'CIVET',tip:'HIDES IN THE BAMBOO',w:16,h:8,hp:5,sp:[44,50],pts:50,col:'#c8bea8',from:99,wt:1.2},
   myna:    {name:'CRESTED MYNA',tip:'PECKS SEEDS DOWN ON YOU',w:11,h:9,hp:3,sp:[40,48],pts:45,col:'#22202c',from:99,wt:1,ranged:1},
-  giantpanda:{name:'GIANT PANDA',tip:'WATCH OUT, HE IS CLUMSY',w:40,h:28,art:[44,30,0],hp:160,sp:[40,40],pts:2400,col:'#f4f4f0',from:99,wt:0,boss:1,big:1,hl:4},
+  giantpanda:{name:'GIANT PANDA',song:'bamfist',tip:'WATCH OUT, HE IS CLUMSY',w:40,h:28,art:[44,30,0],hp:160,sp:[40,40],pts:2400,col:'#f4f4f0',from:99,wt:0,boss:1,big:1,hl:4},
   // ---- Mountain Peak (tier 4, stages 16-20; spec biomes/mountain-peak.js, sprites from Roger's Gemini export) ----
   pika:    {name:'PIKA',tip:'SCURRIES IN PAIRS',w:8,h:7,hp:2,sp:[45,55],pts:20,col:'#8f8072',from:99,wt:2.2},
   marmot:  {name:'MARMOT',tip:'POPS UP FROM ITS BURROW',w:12,h:11,hp:4,sp:[0,0],pts:40,col:'#a87c4a',from:99,wt:1.6},
@@ -204,7 +204,7 @@ const FOES={
   vulture: {name:'CINEREOUS VULTURE',tip:'DROPS BONES THAT STAY',w:20,h:10,hp:5,sp:[30,36],pts:70,col:'#383036',from:99,wt:1,ranged:1},
   rockwall:{name:'ROCK WALL',tip:'BLOCKS SHOTS - FEED IT TO BREAK',w:10,h:12,hp:3,sp:[0,0],pts:0,col:'#9c8276',from:99,wt:0},
   ironspike:{name:'IRON SPIKE',tip:'JUTS UP - FEED IT TO BREAK',w:8,h:14,hp:3,sp:[0,0],pts:0,col:'#6a5a58',from:99,wt:0},
-  ironram: {name:'IRONHORN RAM',tip:'RED PULLS, BLUE PUSHES',aim:1,w:44,h:28,art:[48,27,0],hp:160,sp:[40,40],pts:3600,col:'#5a5258',from:99,wt:0,boss:1,big:1,hl:4,song:'rootquake'},
+  ironram: {name:'IRONHORN RAM',tip:'RED PULLS, BLUE PUSHES',aim:1,w:44,h:28,art:[48,27,0],hp:160,sp:[40,40],pts:3600,col:'#5a5258',from:99,wt:0,boss:1,big:1,hl:4,song:'magnet'},
   // ---- Tier 5 biomes (stages 21-25), only spawn through BIOMES ----
   // Volcanic Caldera (boss: the Phoenix, id firebird - 'phoenix' is the Baby Phoenix animal)
   magmanewt:{name:'MAGMA NEWT',tip:'SMALL, LEAVES HOT EMBERS',w:10,h:6,hp:3,sp:[45,55],pts:40,col:'#ff7a24',from:99,wt:2},
@@ -246,7 +246,7 @@ const BIOMES=[
   {name:'REDWOOD BURROWS',song:'redwood',bg:'#1f1610',far:'#2e2017',plat:'#5a3a24',tick:'#a8703e',shadow:'#120c08',
    first:6,last:10,boss:'redbeaver',rangedCap:2,
    foes:{grub:1,dormouse:1,squirrel:1,wpecker:2,mole:2,badger:2,beetle:3,shrew:3,stickbug:4}},
-  {name:'BAMBOO GROVE',song:'forest',bg:'#10241a',far:'#1f4a2c',plat:'#4a7a3a',tick:'#b8e07a',shadow:'#08140e',
+  {name:'BAMBOO GROVE',song:'bamboo',bg:'#10241a',far:'#1f4a2c',plat:'#4a7a3a',tick:'#b8e07a',shadow:'#08140e',
    first:6,last:10,boss:'giantpanda',rangedCap:2,
    foes:{leafbeetle:1,redpanda:1,partridge:1,bamboorat:2,pangolin:2,muntjac:3,civet:3,myna:4}},
   {name:'WHISPERING MARSH',song:'marsh',bg:'#131d1d',far:'#1e2f2e',plat:'#354e43',tick:'#5a8a6e',shadow:'#0a1010',
@@ -255,19 +255,19 @@ const BIOMES=[
   {name:'CORAL SHALLOWS',song:'shallows',bg:'#0e2a36',far:'#163f4e',plat:'#2c6e78',tick:'#5cd6c8',shadow:'#07161d',
    first:11,last:15,boss:'octopus',rangedCap:2,
    foes:{crab:1,seaurchin:1,flyingfish:1,turtle:1,hermitcrab:2,pufferfish:3,morayeel:4,inksquid:4,pistolshrimp:4}},
-  {name:'NIGHT TAIGA',song:'polar',bg:'#101924',far:'#1d2e3d',plat:'#4d5e6b',tick:'#b8d0dc',shadow:'#080e16',
+  {name:'NIGHT TAIGA',song:'taiga',bg:'#101924',far:'#1d2e3d',plat:'#4d5e6b',tick:'#b8d0dc',shadow:'#080e16',
    first:11,last:15,boss:'wolfalpha',rangedCap:2,
    foes:{lemming:1,snowshoehare:1,shrike:1,pinemarten:2,capercaillie:2,lynx:3,wolverine:3,greatgreyowl:4}},
-  {name:'CRYSTAL CAVERNS',song:'redwood',bg:'#11101d',far:'#211e36',plat:'#3f3b54',tick:'#68f0e8',shadow:'#090812',
+  {name:'CRYSTAL CAVERNS',song:'crystal',bg:'#11101d',far:'#211e36',plat:'#3f3b54',tick:'#68f0e8',shadow:'#090812',
    first:11,last:15,boss:'centipede',rangedCap:2,
    foes:{glowbeetle:1,cavecricket:1,cavetetra:1,oilbird:2,crystal:2,pseudoscorpion:3,cavegecko:3,whipscorpion:3,crystalbat:4}},
   {name:'POLAR SHELF',song:'polar',bg:'#102638',far:'#3c6e91',plat:'#7da5c4',tick:'#dcecf7',shadow:'#0a1420',
    first:16,last:20,boss:'polarbear',rangedCap:2,
    foes:{emperorpenguin:1,krill:1,snowpetrel:1,weddellseal:2,narwhal:3,arcticfox:3,walruspup:4,southpolarskua:4}},
-  {name:'MOUNTAIN PEAK',song:'polar',bg:'#1a2230',far:'#2c384e',plat:'#6b7480',tick:'#dfe8f2',shadow:'#0e141e',
+  {name:'MOUNTAIN PEAK',song:'peak',bg:'#1a2230',far:'#2c384e',plat:'#6b7480',tick:'#dfe8f2',shadow:'#0e141e',
    first:16,last:20,boss:'lion',rangedCap:2,
    foes:{pika:1,marmot:1,alpinechough:1,ibex:2,snowcock:2,yak:3,goldeneagle:3,snowleopard:4}},
-  {name:'IRON BADLANDS',song:'caldera',bg:'#1b1416',far:'#302226',plat:'#4f373c',tick:'#c88a78',shadow:'#0d090b',
+  {name:'IRON BADLANDS',song:'badlands',bg:'#1b1416',far:'#302226',plat:'#4f373c',tick:'#c88a78',shadow:'#0d090b',
    first:16,last:20,boss:'ironram',rangedCap:2,
    foes:{barkscorpion:1,gilamonster:1,roadrunner:1,honeybadger:2,komodo:2,warthog:3,jackal:3,vulture:4}},
   {name:'VOLCANIC CALDERA',song:'caldera',bg:'#1c0d0d',far:'#4a1a12',plat:'#5a3a30',tick:'#ff7a2a',shadow:'#0c0606',
@@ -310,10 +310,10 @@ let sleighs=[];
 let dams=[],slams=[],P,G,bul,eb,en,pt,pk,hz,cn,mines,snacks,puddles,allies,fx,chest,slot,shop,swap,bag,setup,pausePage=0;
 try{best=+localStorage.getItem('fl-best')||0}catch(e){}
 const saveBest=()=>{try{localStorage.setItem('fl-best',best)}catch(e){}};
-// stages 1-5 are one fixed biome, HILL COUNTRY (Roger 2026-12-24; it was City Plains); its music still changes each stage.
+// stages 1-5 are one fixed biome, HILL COUNTRY (Roger 2026-12-24; it was City Plains) with its own song.
 // Classic and boss rush keep the old 8-palette rotation.
 const HILL_COUNTRY={name:'HILL COUNTRY',bg:'#24485a',far:'#2f5a50',plat:'#6b5232',tick:'#8fbf5a',shadow:'#16261c'};
-const TH=()=>(!G.rush&&biomeOf(G.stage))||(!G.rush&&!G.classic&&G.stage<=5?{...HILL_COUNTRY,song:STAGES[(G.stage-1)%STAGES.length].song}:STAGES[(G.stage-1)%STAGES.length]);
+const TH=()=>(!G.rush&&biomeOf(G.stage))||(!G.rush&&!G.classic&&G.stage<=5?{...HILL_COUNTRY,song:'hills'}:STAGES[(G.stage-1)%STAGES.length]);
 
 // ---------- sound: synthesized with Web Audio ----------
 let AC=null,master=null,noiseBuf=null,muted=false;
@@ -746,6 +746,42 @@ const SONGS={
 SONGS.phxday={...SONGS.phxnight,name:'DAWN BREAKS',use:'BOSS: PHOENIX - DAY'};
 SONGS.levribs={...SONGS.undertow,name:'HEARTBEAT',use:'BOSS: LEVIATHAN - THE RIBS'};SONGS.levclaws={...SONGS.undertow,name:'IT KNOWS',use:'BOSS: LEVIATHAN - THE CLAWS'};SONGS.levface={...SONGS.undertow,name:'NOWHERE LEFT',use:'BOSS: LEVIATHAN - THE FACE'};
 SONGS.comeapart={...SONGS.threeheads,name:'COME APART',use:'BOSS: CHIMERA - COME APART'};
+// the picked songs: name, where it plays, BPM, and for a new one the chip song that stands in when its file can't be loaded
+const PICKED={
+  manda:["MANDA'S THEME",'TITLE',150],
+  ending:['VICTORY PARADE','ENDING',146,'manda'],
+  shop:['TWO FOR A COIN','SHOP',120],
+  gameover:['TRY AGAIN TOMORROW','GAME OVER',84],
+  boss:['BIG AND HUNGRY','BOSS WARNINGS',156],
+  rush:['NEXT CONTENDER','BETWEEN BOSS RUSH FIGHTS',170,'boss'],
+  endless:['NO FINISH LINE','ENDLESS MODE',160,'volcano'],
+  hills:['LONG AFTERNOON','HILL COUNTRY',104,'forest'],
+  redwood:['DOWN IN THE BURROW','REDWOOD BURROWS',100],
+  bamboo:['GREEN STEPS','BAMBOO GROVE',120,'forest'],
+  marsh:['FIREFLY DANCE','WHISPERING MARSH',112],
+  shallows:['DRIFT','CORAL SHALLOWS',92],
+  taiga:['LONE PINES','NIGHT TAIGA',98,'polar'],
+  crystal:['ECHO CHAMBER','CRYSTAL CAVERNS',108,'redwood'],
+  polar:['WHITEOUT','POLAR SHELF',104],
+  peak:['THIN AIR','MOUNTAIN PEAK',110,'polar'],
+  badlands:['RUST TRAIN','IRON BADLANDS',108,'caldera'],
+  caldera:['THE FORGE','VOLCANIC CALDERA',100],
+  trench:['THE LURE','ABYSSAL TRENCH',88],
+  citadel:['ABOVE THE CLOUDS','SKYWARD CITADEL',138],
+  soar:['STARS AND SWOOPS','BOSS: BALD EAGLE',160],
+  howl:['GARBAGE TRUCK','BOSS: ALLEY RACCOON',118],
+  sting:['HER ROYAL WALTZ','BOSS: HORNET QUEEN',186],
+  rootquake:['HAMMER AND TAIL','BOSS: REDWOOD BEAVER',144],
+  bamfist:['BAMBOO FIST','BOSS: GIANT PANDA',152,'boss'],
+  bayou:['SWAMP STOMP','BOSS: ALLIGATOR',132],
+  inkstorm:['EIGHT ARMS','BOSS: GIANT OCTOPUS',154],
+  alpha:['ALPHA','BOSS: GREY WOLF ALPHA',164,'boss'],
+  legs:['A HUNDRED LEGS','BOSS: GIANT CENTIPEDE',168,'boss'],
+  whiteout:['AVALANCHE','BOSS: GIANT POLAR BEAR',140],
+  prowl:['POUNCE','BOSS: MOUNTAIN LION',156],
+  magnet:['MAGNET HORNS','BOSS: IRONHORN RAM',148,'rootquake'],
+};
+for(const id in PICKED){const[name,use,bpm,chip]=PICKED[id];SONGS[id]={...SONGS[chip||id],name,use,bpm}}
 const SONG_IDS=Object.keys(SONGS);
 // recorded songs (track:1): mp3 files next to the page, fetched when first needed. Until one is there (or if it can't load) the notes above play instead.
 // a = where the music starts, loop = [from, to] in seconds. Each file holds a little extra music past the loop, so the seam can't be heard
@@ -758,14 +794,47 @@ const TRACKS={
   levclaws:{file:'audio/leviathan-claws.mp3',a:0,loop:[4.8,30.4],body:3.2},
   levface:{file:'audio/leviathan-face.mp3',a:0,loop:[4.8,43.2],body:3.2},
   threeheads:{file:'audio/chimera-together.mp3',a:0,loop:[1.5,61.5]},
-  comeapart:{file:'audio/chimera-apart.mp3',a:0,loop:[7.5,55.5],body:6} // opens with the roar and the rip; the lion answers 1.5 s in
+  comeapart:{file:'audio/chimera-apart.mp3',a:0,loop:[7.5,55.5],body:6}, // opens with the roar and the rip; the lion answers 1.5 s in
+  // Roger's picks for every menu, biome and boss (2026-12-24). Intros are a few seconds at most and are not repeated
+  manda:{file:'audio/music/title.mp3',a:0,loop:[6.4, 44.8],body:3.2},
+  ending:{file:'audio/music/ending.mp3',a:0,loop:[3.28766, 55.89041]},
+  shop:{file:'audio/music/shop.mp3',a:0,loop:[4.0, 52.0]},
+  gameover:{file:'audio/music/game-over.mp3',a:0,loop:[2.14286, 36.42857]},
+  boss:{file:'audio/music/boss-incoming.mp3',a:0,loop:[3.07692, 27.69229]},
+  rush:{file:'audio/music/boss-rush.mp3',a:0,loop:[2.82354, 36.7059]},
+  endless:{file:'audio/music/endless.mp3',a:0,loop:[3.0, 51.0]},
+  hills:{file:'audio/music/hill-country.mp3',a:0,loop:[3.46154, 45.0]},
+  redwood:{file:'audio/music/redwood-burrows.mp3',a:0,loop:[2.4, 60.0]},
+  bamboo:{file:'audio/music/bamboo-grove.mp3',a:0,loop:[4.0, 52.0]},
+  marsh:{file:'audio/music/whispering-marsh.mp3',a:0,loop:[4.28571, 55.71429]},
+  shallows:{file:'audio/music/coral-shallows.mp3',a:0,loop:[1.95653, 48.91306]},
+  taiga:{file:'audio/music/night-taiga.mp3',a:0,loop:[2.44898, 61.22449]},
+  crystal:{file:'audio/music/crystal-caverns.mp3',a:0,loop:[4.44444, 57.77778]},
+  polar:{file:'audio/music/polar-shelf.mp3',a:0,loop:[4.61537, 41.53846]},
+  peak:{file:'audio/music/mountain-peak.mp3',a:0,loop:[4.36363, 56.72726]},
+  badlands:{file:'audio/music/iron-badlands.mp3',a:0,loop:[4.44444, 57.77778]},
+  caldera:{file:'audio/music/volcanic-caldera.mp3',a:19.2,loop:[7.2, 64.8]},
+  trench:{file:'audio/music/abyssal-trench.mp3',a:0,loop:[6.13636, 71.59091]},
+  citadel:{file:'audio/music/skyward-citadel.mp3',a:13.91304,loop:[5.21739, 60.86957]},
+  soar:{file:'audio/music/eagle.mp3',a:0,loop:[3.0, 51.0]},
+  howl:{file:'audio/music/raccoon.mp3',a:0,loop:[6.1017, 54.91526],body:2.0339},
+  sting:{file:'audio/music/hornet-queen.mp3',a:0,loop:[1.93549, 48.3871]},
+  rootquake:{file:'audio/music/beaver.mp3',a:0,loop:[5.0, 45.0],body:1.66667},
+  bamfist:{file:'audio/music/panda.mp3',a:0,loop:[4.73685, 42.63159],body:1.57896},
+  bayou:{file:'audio/music/alligator.mp3',a:0,loop:[5.45454, 49.09091],body:1.81819},
+  inkstorm:{file:'audio/music/octopus.mp3',a:0,loop:[4.67533, 42.07794],body:1.55844},
+  alpha:{file:'audio/music/wolf.mp3',a:0,loop:[5.85365, 40.9756],body:2.92683},
+  legs:{file:'audio/music/centipede.mp3',a:0,loop:[4.28571, 38.57143],body:1.42857},
+  whiteout:{file:'audio/music/polar-bear.mp3',a:0,loop:[5.14286, 46.28571],body:1.71429},
+  prowl:{file:'audio/music/mountain-lion.mp3',a:0,loop:[6.15385, 43.07692],body:3.07692},
+  magnet:{file:'audio/music/iron-ram.mp3',a:0,loop:[4.86488, 43.78379],body:1.62163},
 };
 const LEV_SONGS=['undertow','levribs','levclaws','levface'],TRACK_SETS={firebird:['phxnight','phxday'],leviathan:LEV_SONGS,chimera:['threeheads','comeapart']};
 const CHI_HUSH=.7; // the split: this long without music, so the lion's answer lands as the three jump apart
 const TRACK_VOL=1.25; // level next to the chip songs
 function trackLoad(id){
   const k=TRACKS[id];if(!k||k.buf||k.busy||!AC||!AC.decodeAudioData||k.retry>AC.currentTime)return;
-  k.busy=1;fetch(k.file).then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(b=>AC.decodeAudioData(b)).then(b=>{k.buf=b;k.busy=0}).catch(()=>{k.busy=0;k.retry=AC.currentTime+15});
+  k.busy=1;k.t0=AC.currentTime;fetch(k.file).then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(b=>AC.decodeAudioData(b)).then(b=>{k.buf=b;k.busy=0;k.used=AC.currentTime}).catch(()=>{k.busy=0;k.retry=AC.currentTime+15});
 }
 function trackStart(id,at){
   const k=TRACKS[id],n=AC.createBufferSource(),g=AC.createGain();
@@ -839,23 +908,44 @@ function wantSong(){
   if(st==='title'||st==='ward'||st==='mode'||st==='mods'||st==='hub'||st==='coll')return'manda';
   if(st==='music')return SONG_IDS[MUS.pick];
   if(st==='over')return'gameover';
-  if(st==='ending')return'manda';
+  if(st==='ending')return'ending';
   if(st==='shop')return'shop';
-  // each boss has its own theme; Big Appetite plays over the BOSS INCOMING warning and between Boss Rush fights
+  // each boss has its own theme; 'boss' plays over the BOSS INCOMING warning, 'rush' between Boss Rush fights
   if(G&&G.phase==='boss'){const b=en.find(e=>e.d.boss&&!e.fed);if(b&&b.type==='firebird')return b.day?'phxday':b.fall?'hush':'phxnight';
     if(b&&b.type==='leviathan')return LEV_SONGS[b.depth||0];if(b&&b.type==='chimera'&&(b.split||b.tear))return b.split||b.tear>CHI_HUSH?'comeapart':'hush';if(b&&b.d.song)return b.d.song}
-  if(G&&(G.phase==='boss'||G.bossT>0||G.forceBoss||G.rush))return'boss';
+  if(G&&G.rush)return'rush';
+  if(G&&(G.phase==='boss'||G.bossT>0||G.forceBoss))return'boss';
+  if(G&&G.endless)return'endless';
   return G?TH().song:'manda';
+}
+// the songs that can come next, so they are ready in time
+function trackSoon(){
+  if(!G||st==='title')return[];
+  const soon=[G.rush?'rush':G.endless?'endless':TH().song],bio=!G.rush&&!G.endless&&biomeOf(G.stage),near=G.bossT>0||G.forceBoss||G.phase==='boss';
+  if(G.stage%5===0||near)soon.push('boss');
+  if(G.forceBoss)soon.push(FOES[G.forceBoss].song);
+  else if(bio){if(G.stage%5===0||near)soon.push(FOES[bio.boss].song)}
+  else if(!G.endless&&!G.rush&&!G.classic&&G.stage===5&&G.phase!=='boss')for(const b of BOSS_POOL)if(!BIOME_BOSSES.has(b))soon.push(FOES[b].song);
+  return soon;
+}
+const TRACK_KEEP=4,TRACK_WAIT=4; // songs kept besides the ones needed soon; the longest silence (in seconds) while a song loads
+function trackDrop(keep){
+  const old=Object.keys(TRACKS).filter(id=>TRACKS[id].buf&&!keep.has(id)&&!(MUS.src&&MUS.src.id===id)).sort((a,b)=>TRACKS[b].used-TRACKS[a].used);
+  for(const id of old.slice(TRACK_KEEP))TRACKS[id].buf=null;
 }
 // recorded songs change at once with a short fade, not on the bar line. 'hush' = silence (the Phoenix in ash, the Chimera about to split). True = nothing for the chip player to do
 function trackTick(w){
-  const near=G&&!G.classic&&G.stage>=21&&TH().boss;for(const b in TRACK_SETS)if(b===near||TRACK_SETS[b].includes(w))for(const id of TRACK_SETS[b])trackLoad(id); // ready before the fight
-  const k=TRACKS[w];if(k)trackLoad(w);
+  const keep=new Set([w]);
+  const near=G&&!G.classic&&G.stage>=21&&TH().boss;for(const b in TRACK_SETS)if(b===near||TRACK_SETS[b].includes(w))for(const id of TRACK_SETS[b]){trackLoad(id);keep.add(id)} // ready before the fight
+  const k=TRACKS[w];if(k){trackLoad(w);k.used=AC.currentTime}
+  for(const id of trackSoon())if(TRACKS[id]){trackLoad(id);keep.add(id)}
+  trackDrop(keep);
   if(w==='hush'){if(MUS.cur!==w){trackStop(1.2);MUS.cur=w;MUS.want=null}return true}
   if(k&&k.buf){
-    if(!MUS.src||MUS.src.id!==w){const b=phx(),late=st!=='music'&&k.body&&(b?!b.fall:!MUS.cur||MUS.cur===w); // music switched back on (or loaded late) in the middle of a phase: skip its opening
-      trackStop(.25);startSong(w);trackStart(w,late?k.body:k.a)}
+    if(!MUS.src||MUS.src.id!==w){const b=phx(),late=st!=='music'&&k.body&&(b?!b.fall:!MUS.cur||MUS.cur===w&&MUS.wait!==w); // music switched back on (or loaded late) in the middle of a phase: skip its opening
+      trackStop(.25);startSong(w);trackStart(w,late?k.body:k.a);MUS.wait=null}
     return true}
+  if(k&&k.busy&&!k.retry&&AC.currentTime-k.t0<TRACK_WAIT){if(MUS.cur!==w||MUS.src){trackStop(.4);startSong(w)}MUS.wait=w;MUS.next=AC.currentTime+.05;return true}
   if(MUS.src||MUS.cur==='hush'){trackStop(.4);startSong(w);MUS.next=AC.currentTime+.3}
   return false;
 }
@@ -8533,7 +8623,7 @@ function drawGear(){
   if(muted){box(W-28,7,1,1,C.hp);for(let i=0;i<5;i++){box(W-28+i,7+i,1,1,C.hp);box(W-24-i,7+i,1,1,C.hp)}}
 }
 // ---------- music room: tabs and pages like the collection ----------
-const MUS_MAIN=['manda','shop','gameover'];
+const MUS_MAIN=['manda','ending','shop','gameover','endless','rush'];
 const MUS_TABS=[
   {name:'MAIN',ids:()=>MUS_MAIN.filter(id=>SONGS[id])},
   {name:'STAGES',ids:()=>SONG_IDS.filter(id=>!MUS_MAIN.includes(id)&&!SONGS[id].use.startsWith('BOSS'))},
@@ -8559,7 +8649,7 @@ function drawMusic(){
     if(playing)txt('NOW PLAYING',W-14,y+1,C.gold,8,'right');
     else if(sel&&MUS.on&&!muted)txt('UP NEXT',W-14,y+1,C.me,8,'right');
     txt(sg.use,42,y+10,C.dim);
-    txt(Math.round(15/sg.step)+' BPM - '+(sg.once?'PLAYS ONCE':'LOOPS'),42,y+19,C.dim);
+    txt((sg.bpm||Math.round(15/sg.step))+' BPM - '+(sg.once&&!TRACKS[id]?'PLAYS ONCE':'LOOPS'),42,y+19,C.dim);
   });
   box(6,194,60,14,C.dark);txt('< PREV',36,197,p>0?C.ink:C.dim,8,'center');
   box(W-66,194,60,14,C.dark);txt('NEXT >',W-36,197,p<pages-1?C.ink:C.dim,8,'center');
@@ -9316,7 +9406,7 @@ document.addEventListener('visibilitychange',()=>{if(AC&&MUS.src&&document.hidde
 
 newSetup();reset();wardSeed();
 // test hook: the automated tests (tests/game.test.mjs) set __MANDA_TEST__ to drive the game without a screen
-if(globalThis.__MANDA_TEST__)globalThis.__MANDA__={BOSS_ART,drawFoe,eaglePose,glassFx,drawGlassBreak,drawHeld,GLASS_T,HILL_COUNTRY,titleTile,ASC,MODS_BACK,TT,TILES,MD,HUB,HUB_BOX,HUB_BACK,openHub,get hub(){return hub},NO_MSG,get endMore(){return endMore},OV_BACK,OV_UP,OV_DN,playAgain,HATS,SHIRTS,get WARD(){return WARD},get ward(){return ward},WG,wardOpen,wardCheck,wardSeed,wardHint,wardCount,openWard,drawManda,bossDone,clearStage,get by(){return by},cred,fireW,histRuns,histList,fedTotals,syncRuns,histFetch,HIST,openHist,get hv(){return hv},HB,drawHist,overList,runEnd,TRACKS,CLIPS,BOSS_CLIPS,GAME_CLIPS,ATK_CLIPS,BIO_CLIPS,ATK,HIT_KIND,FOES,atkClip,ducks,clip,SHARED_CLIPS,clips,toggleMusic,DEV_KIT,DEV_BTN,devKit,reloadBar,SLOW_CD,CROWN,blinkOff,levi,dmgMul,serpentBonus,LEV_MADE,levHeadArt,levStripArt,levBodyArt,levCardArt,drawLeviathan,levSink,levAt,levSlow,levRaked,LEV_DEPTHS,PHX_ART,PHX_PAL,drawFirebird,WOLF_ART,iceLook,CHI,MOONS,chiMul,rewardText,chiFits,aimHead,chiParts,PHX,phxSafe,phxOrbs,phxLights,RAM,LION,lionSeen,biteAt,ICE,BEAR,iceBear,iceBreak,iceCrack,iceX,iceCol,aimed,aimHead,freeAim,cenWall,cenBody,cenInit,cenHunt,WOLF,armHit,wheelC,grabbed,trailAt,PANDA,pandaRoom,EYE,WAX,waxWalls,GATOR,get slams(){return slams},RED,redParts,redDams,trunkOn,RAC,racLids,BOSS_POOL,feed,get P(){return P},clearStage,MELEE_ANIM,SHOP_DELAY,ROLL_GRACE,OVEN_MUL,LLAMA_SPLASH,LLAMA_R,LLAMA_SLOW,WOLF_MARK,WOLF_RAMP,actFrac,drawButtons,setActive,ACTIVES,FREE_MISS,get collUI(){return coll},BOSS_TIER_ODDS,bossChest,bestList,BEST_SKIP,foeBiomes,BEST_RETIRED,drawColl,COLL_TABS,bestSprite,FALCON_DMG,WOLF_MAX,cdOf,RICO_VY,DUCK_KILLS,LOOP_CD,LOOP_DMG,LOOP_BONUS,LOOP_COL,ducks,devList,devPick,get dev(){return dev},set dev(v){dev=v},NEEDLE_MUL,NEEDLE_DMG,NPOP_T,NEEDLE_FUSE,NEEDLE_MAX,NEEDLE_BURST,needleStick,get fx(){return fx},SHOP_ENDLESS,rematchBoss,BIOMES,RED_EVERY,ASC_GROUND,AL,SLUG_PELLETS,SLUG_RANGE,FOX_GAP,TIGER_EVERY,TIGER_CRIT,ORCA_SPLIT,TRASH,CUB_REACH,cubFx,EXTRA_MUL,SCORP_FIRST,melee,SELL_CUT,ALL_BOSSES,endlessBossHp,bossHP,SPIT_V,PUFF_SPINE_CD,INK_BIG,drawShallowsFX,BADGER_HEAL,stripOneLine,CAT_COCOON,CAT_FLY,COCOON_HIT,CAT_WING,cocoon,BACKDROPS,BACKDROP_VEIL,drawWorld,TOP,CVH,drawFrame,quotaOf,shieldDrop,SHOP_MUL,shopMul,ammoDrop,DROP_CUT,dropMul,RELIC_POW,RELIC_TAX,beginStage,FIRST_DATE,SYNS,BOBA_SPD,vinylStep,VINYL_T,VINYL_CD,stripInfo,HAZ_TXT,shopBuy,sellList,sellPrice,sellOK,sellNav,removeItem,get shop(){return shop},get swap(){return swap},HAMMER_KNOCK,QUEEN_BEE_VX,OCT,WALK_MIN,groundSpd,GROUND_RAMP,get spd(){return spd},chimeStep,chimeNext,CHIME_STEP,CHIME_MAX,METRO_BEAT,METRO_WIN,onBeat,SPRING_HOP,get dams(){return dams},DAM_HP,DAM_FOOD,get eb(){return eb},BEAN_BOX,get bul(){return bul},shot,keys,endlessTier,endlessSp,say,SPR,SPR_ALIAS,iconOf,sprite,drawGirl,collIcon,drawSlotTok,get c(){return c},SFX_BASE,MUS_BASE,get mines(){return mines},get overTab(){return overTab},get overSel(){return overSel},OV_LIST_Y,OV_ROWH,hurt,endTap,OV_TAB_H,OV_TAB_Y,get nameTap(){return nameTap},get nameOpen(){return nameOpen},get menu(){return menu},MENU_ROWS,get OPT(){return OPT},get holdFire(){return holdFire},layout,get G(){return G},get st(){return st},set st(v){st=v},get en(){return en},get chest(){return chest},get slot(){return slot},get shop(){return shop},get setup(){return setup},
+if(globalThis.__MANDA_TEST__)globalThis.__MANDA__={wantSong,BOSS_ART,drawFoe,eaglePose,glassFx,drawGlassBreak,drawHeld,GLASS_T,HILL_COUNTRY,titleTile,ASC,MODS_BACK,TT,TILES,MD,HUB,HUB_BOX,HUB_BACK,openHub,get hub(){return hub},NO_MSG,get endMore(){return endMore},OV_BACK,OV_UP,OV_DN,playAgain,HATS,SHIRTS,get WARD(){return WARD},get ward(){return ward},WG,wardOpen,wardCheck,wardSeed,wardHint,wardCount,openWard,drawManda,bossDone,clearStage,get by(){return by},cred,fireW,histRuns,histList,fedTotals,syncRuns,histFetch,HIST,openHist,get hv(){return hv},HB,drawHist,overList,runEnd,TRACKS,CLIPS,BOSS_CLIPS,GAME_CLIPS,ATK_CLIPS,BIO_CLIPS,ATK,HIT_KIND,FOES,atkClip,ducks,clip,SHARED_CLIPS,clips,toggleMusic,DEV_KIT,DEV_BTN,devKit,reloadBar,SLOW_CD,CROWN,blinkOff,levi,dmgMul,serpentBonus,LEV_MADE,levHeadArt,levStripArt,levBodyArt,levCardArt,drawLeviathan,levSink,levAt,levSlow,levRaked,LEV_DEPTHS,PHX_ART,PHX_PAL,drawFirebird,WOLF_ART,iceLook,CHI,MOONS,chiMul,rewardText,chiFits,aimHead,chiParts,PHX,phxSafe,phxOrbs,phxLights,RAM,LION,lionSeen,biteAt,ICE,BEAR,iceBear,iceBreak,iceCrack,iceX,iceCol,aimed,aimHead,freeAim,cenWall,cenBody,cenInit,cenHunt,WOLF,armHit,wheelC,grabbed,trailAt,PANDA,pandaRoom,EYE,WAX,waxWalls,GATOR,get slams(){return slams},RED,redParts,redDams,trunkOn,RAC,racLids,BOSS_POOL,feed,get P(){return P},clearStage,MELEE_ANIM,SHOP_DELAY,ROLL_GRACE,OVEN_MUL,LLAMA_SPLASH,LLAMA_R,LLAMA_SLOW,WOLF_MARK,WOLF_RAMP,actFrac,drawButtons,setActive,ACTIVES,FREE_MISS,get collUI(){return coll},BOSS_TIER_ODDS,bossChest,bestList,BEST_SKIP,foeBiomes,BEST_RETIRED,drawColl,COLL_TABS,bestSprite,FALCON_DMG,WOLF_MAX,cdOf,RICO_VY,DUCK_KILLS,LOOP_CD,LOOP_DMG,LOOP_BONUS,LOOP_COL,ducks,devList,devPick,get dev(){return dev},set dev(v){dev=v},NEEDLE_MUL,NEEDLE_DMG,NPOP_T,NEEDLE_FUSE,NEEDLE_MAX,NEEDLE_BURST,needleStick,get fx(){return fx},SHOP_ENDLESS,rematchBoss,BIOMES,RED_EVERY,ASC_GROUND,AL,SLUG_PELLETS,SLUG_RANGE,FOX_GAP,TIGER_EVERY,TIGER_CRIT,ORCA_SPLIT,TRASH,CUB_REACH,cubFx,EXTRA_MUL,SCORP_FIRST,melee,SELL_CUT,ALL_BOSSES,endlessBossHp,bossHP,SPIT_V,PUFF_SPINE_CD,INK_BIG,drawShallowsFX,BADGER_HEAL,stripOneLine,CAT_COCOON,CAT_FLY,COCOON_HIT,CAT_WING,cocoon,BACKDROPS,BACKDROP_VEIL,drawWorld,TOP,CVH,drawFrame,quotaOf,shieldDrop,SHOP_MUL,shopMul,ammoDrop,DROP_CUT,dropMul,RELIC_POW,RELIC_TAX,beginStage,FIRST_DATE,SYNS,BOBA_SPD,vinylStep,VINYL_T,VINYL_CD,stripInfo,HAZ_TXT,shopBuy,sellList,sellPrice,sellOK,sellNav,removeItem,get shop(){return shop},get swap(){return swap},HAMMER_KNOCK,QUEEN_BEE_VX,OCT,WALK_MIN,groundSpd,GROUND_RAMP,get spd(){return spd},chimeStep,chimeNext,CHIME_STEP,CHIME_MAX,METRO_BEAT,METRO_WIN,onBeat,SPRING_HOP,get dams(){return dams},DAM_HP,DAM_FOOD,get eb(){return eb},BEAN_BOX,get bul(){return bul},shot,keys,endlessTier,endlessSp,say,SPR,SPR_ALIAS,iconOf,sprite,drawGirl,collIcon,drawSlotTok,get c(){return c},SFX_BASE,MUS_BASE,get mines(){return mines},get overTab(){return overTab},get overSel(){return overSel},OV_LIST_Y,OV_ROWH,hurt,endTap,OV_TAB_H,OV_TAB_Y,get nameTap(){return nameTap},get nameOpen(){return nameOpen},get menu(){return menu},MENU_ROWS,get OPT(){return OPT},get holdFire(){return holdFire},layout,get G(){return G},get st(){return st},set st(v){st=v},get en(){return en},get chest(){return chest},get slot(){return slot},get shop(){return shop},get setup(){return setup},
   MUS,SONG_IDS,WEAPONS,ITEMS,ACTIVES,addItem,addWeapon,applyRes,befriend,spawnBoss,bossNext,get mroom(){return mroom},MUS_TABS,saveRun,loadRun,continueRun,setRaw:v=>localStorage.setItem('fl-run',v),get bul(){return bul},get pk(){return pk},get lbv(){return lbv},LB,lbRuns,localRuns,setName,get NAME(){return NAME},boardOf,openBoard,LB_CATS,ASC,AL,unlockAsc,ascOpen,rollItem,tapMenu,SHOP,setChest:c=>{chest=c},TIERS,RAR_POW,rollTier,rollWeapon,openShop,get cn(){return cn},get coll(){return COLL},BOSS_ORDER,get dropped(){return dropped},hurt,equip,takePickup,finite,mk,feed,bearRage,BEAR_SPD,get snacks(){return snacks},CLOV,clovCard,openChest,chamTarget,finite,crownPals,shieldMax,ammoMax,clipEmpty,serpentBonus,dmgMul,goEndless,endBtns,get endSel(){return endSel},get SHIELD_MAX(){return shieldMax()},HEART_ROW,bossChest,get chestS(){return chest},beginStage,priceOf,devStage,neckOf,neckLane,NECK_MAX,spawn,FOES,BIOMES,octoUpd,polarUpd,BEAR,get inks(){return inks},groundSpd,tierOf,foeSpdMul,foeHpAdd,spawnGap,hbox,HIT_H,straightShot,biomeOf,bioTier,rollBiomes,BIOME_BOSSES,devBiome,TH,lob,get lobs(){return lobs},get rwaves(){return rwaves},get caveIn(){return caveIn},get dev(){return dev},shopMul,setChestRaw:c=>{chest=c},get slotS(){return slot},migClassic,setLS:(k,v)=>localStorage.setItem(k,v),copyTarget,get bfx(){return bfx},T4,RAM,T2,PANDA,T3,WOLF,CEN,get moon(){return moon},bioTier,get twister(){return twister},get abyss(){return abyss},updTier5,pushLane,abyssLights,T5,PHX,LEV,CHI,setBfx:v=>{bfx=v}};
 document.fonts?.load('8px "Press Start 2P"');
 const hot=window.claude?.hot;
