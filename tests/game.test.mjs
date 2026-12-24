@@ -3,7 +3,7 @@
 // Run with: npm test   (Node 22 or newer, no installs needed)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const code = html.slice(html.lastIndexOf('<script>') + 8, html.lastIndexOf('</script>'));
@@ -1128,6 +1128,24 @@ test('title taps: starter arrows, appetite - and +, the four buttons, MODE scree
   for (const [i, st] of [[1, 'hub'], [2, 'ward'], [3, 'lboard']]) { tap(...mid(T.TT.tile(i))); assert.equal(T.st, st); step(1); T.st = 'title' }
   tap(...mid(T.TT.name())); assert.equal(T.nameTap, 1, 'the name opens on the click'); click(); assert.equal(T.nameTap, 0);
   tap(...mid(T.TT.play)); assert.equal(T.st, 'play'); assert.equal(T.G.asc, 1, 'plays at the picked appetite');
+});
+
+test('appetite list: the scroll button shows from appetite 2 up, and lists every rule that is on', () => {
+  const { T, step, tap, key } = boot(), texts = [], f0 = T.c.fillText;
+  step(2); T.c.fillText = s => texts.push(String(s));
+  for (const n of [0, 1]) { T.setup.asc = n; tap(...mid(T.TT.mods)); assert.equal(T.st, 'title', 'no list at appetite ' + n) }
+  T.setup.asc = 0; tap(...mid(T.TT.more)); tap(...mid(T.TT.more)); assert.equal(T.setup.asc, 2, 'the scroll never steals a tap on +');
+  for (let n = 2; n <= 10; n++) {
+    T.setup.asc = n; tap(...mid(T.TT.mods)); assert.equal(T.st, 'mods');
+    texts.length = 0; step(1); const seen = texts.join('|');
+    for (let i = 1; i <= 10; i++) assert.equal(seen.includes(T.ASC[i]), i <= n, 'appetite ' + n + ', rule ' + i);
+    tap(5, 100); assert.equal(T.st, 'mods', 'only BACK closes it');
+    tap(...mid(T.MODS_BACK)); assert.equal(T.st, 'title'); assert.equal(T.setup.asc, n);
+  }
+  T.setup.row = 3; key('s'); assert.equal(T.setup.row, 4); key('Enter'); assert.equal(T.st, 'mods'); key('Escape'); assert.equal(T.st, 'title');
+  key('s'); assert.equal(T.setup.row, 1); key('w'); assert.equal(T.setup.row, 4); key('d'); assert.equal(T.setup.asc, 0);
+  key('s'); assert.equal(T.setup.row, 1, 'keys skip the button when it is hidden');
+  T.setup.asc = 5; T.setup.mode = 1; tap(...mid(T.TT.mods)); assert.equal(T.st, 'title', 'daily runs have no appetite, so no list'); T.c.fillText = f0;
 });
 
 test('collection front page: pick animals, items, bestiary or music, and BACK returns to it', () => {
@@ -4727,7 +4745,7 @@ test('phoenix music: recorded night song, silence in the ash, then the screech a
   const log = [], bufs = [], real = globalThis.fetch, wait = () => new Promise(r => setTimeout(r, 5));
   globalThis.fetch = async f => ({ ok: true, arrayBuffer: async () => f });
   const param = () => ({ value: 0, setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {} });
-  const audio = { decodeAudioData: async f => (/phoenix/.test(f) && bufs.push(f), { f }), createBufferSource: () => { const n = { connect: x => x, buffer: null, start(t, at) { if (n.buffer && /phoenix/.test(n.buffer.f)) log.push(['start', n.buffer.f, at]) }, stop() { if (n.buffer && /phoenix/.test(n.buffer.f)) log.push(['stop', n.buffer.f]) } }; return n },
+  const audio = { decodeAudioData: async f => (/^audio\/phoenix/.test(f) && bufs.push(f), { f }), createBufferSource: () => { const n = { connect: x => x, buffer: null, start(t, at) { if (n.buffer && /^audio\/phoenix/.test(n.buffer.f)) log.push(['start', n.buffer.f, at]) }, stop() { if (n.buffer && /^audio\/phoenix/.test(n.buffer.f)) log.push(['stop', n.buffer.f]) } }; return n },
     createGain: () => ({ gain: param(), connect: x => x }) };
   const N = 'audio/phoenix-night.mp3', D = 'audio/phoenix-day.mp3';
   try {
@@ -4743,7 +4761,7 @@ test('phoenix music: recorded night song, silence in the ash, then the screech a
 });
 
 test('Leviathan and Chimera music: a song per depth, and the split swaps songs after a short silence', async () => {
-  const log = [], bufs = [], real = globalThis.fetch, wait = () => new Promise(r => setTimeout(r, 5)), re = /leviathan|chimera|phoenix/;
+  const log = [], bufs = [], real = globalThis.fetch, wait = () => new Promise(r => setTimeout(r, 5)), re = /^audio\/(leviathan|chimera|phoenix)/;
   globalThis.fetch = async f => ({ ok: true, arrayBuffer: async () => f });
   const param = () => ({ value: 0, setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {} });
   const audio = { decodeAudioData: async f => (re.test(f) && bufs.push(f), { f }), createBufferSource: () => { const n = { connect: x => x, buffer: null, start(t, at) { if (n.buffer && re.test(n.buffer.f)) log.push([n.buffer.f.slice(6, -4), at]) }, stop() {} }; return n }, createGain: () => ({ gain: param(), connect: x => x }) };
@@ -4772,7 +4790,7 @@ test('boss sounds: Roger\'s picks play at the right moments, the loop stops, and
   try {
     const s = beaver(null, { audio }), { T, b } = s, run = n => s.tick(n);
     assert.ok(T.feed(b, 1, { k: 'misc' })); assert.deepEqual(took(), [], 'no files yet: the notes play');
-    await wait(); assert.deepEqual(Object.keys(T.clips.buf).sort(), [...T.SHARED_CLIPS].sort(), 'the shared ones, and no other boss\'s');
+    await wait(); const own = new Set([...Object.keys(T.GAME_CLIPS), ...Object.keys(T.ATK_CLIPS), ...Object.keys(T.BOSS_CLIPS.redbeaver)]); assert.deepEqual(Object.keys(T.clips.buf).filter(x => !own.has(x)).sort(), [...T.SHARED_CLIPS].sort(), 'the shared ones and his own, and no other boss\'s'); for (const id in T.BOSS_CLIPS.redbeaver) assert.ok(T.clips.buf[id], id);
     run(2); took(); run(10); T.feed(b, 1, { k: 'misc' }); assert.deepEqual(took(), ['hit']);
     T.feed(b, 1, { k: 'misc' }); assert.deepEqual(took(), [], 'two hits in the same instant are one sound');
     b.atk = { id: 'a1', t: 0 }; run(1); assert.deepEqual(took(), ['ping']);
@@ -4819,6 +4837,101 @@ test('the Eagle, the Raccoon and the Hornet Queen play their own sounds, and the
     all('queenbee'); assert.equal(count('hornet-wax-splat'), 4); assert.equal(count('hornet-wax-hardens'), 1); assert.equal(count('hornet-scream'), 1); assert.ok(count('hornet-curtain') >= 3);
     assert.equal(count('hornet-chase-loop'), count('stop hornet-chase-loop')); s.T.befriend(s.b, true); s.step(1); assert.ok(log.includes('stop hornet-hover-loop'), 'quiet once she is a friend');
   } finally { globalThis.fetch = real }
+});
+
+// a page whose recorded sounds "play" into a list: name, or "stop name"
+const soundLog = () => { const log = [], param = () => ({ value: 0, setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {} }), name = n => n.buffer && /sfx\/([\w-]+)/.exec(n.buffer.f || '')?.[1];
+  return { log, fetch: async f => ({ ok: true, arrayBuffer: async () => f }), audio: { decodeAudioData: async f => ({ f }), createGain: () => ({ gain: param(), connect: x => x }), createBufferSource: () => { const n = { connect: x => x, buffer: null, start() { if (name(n)) log.push(name(n)) }, stop() { if (name(n)) log.push('stop ' + name(n)) } }; return n } } } };
+const settle = () => new Promise(r => setTimeout(r, 5));
+const BOSS_HOME = { redbeaver: [10, 'REDWOOD BURROWS'], giantpanda: [10, 'BAMBOO GROVE'], gator: [10, 'WHISPERING MARSH'], octopus: [15, 'CORAL SHALLOWS'], wolfalpha: [15, 'NIGHT TAIGA'], centipede: [15, 'CRYSTAL CAVERNS'], polarbear: [20, 'POLAR SHELF'], lion: [20, 'MOUNTAIN PEAK'], ironram: [20, 'IRON BADLANDS'], firebird: [25, 'VOLCANIC CALDERA'], leviathan: [25, 'ABYSSAL TRENCH'], chimera: [25, 'SKYWARD CITADEL'] };
+for (const type of Object.keys(BOSS_HOME)) test('every sound picked for ' + type + ' plays in its fight, and its loops stop', async () => {
+  const real = globalThis.fetch, { log, fetch, audio } = soundLog(); globalThis.fetch = fetch;
+  try {
+    const s = beaver(null, { audio }), { T, step } = s, [stage, biome] = BOSS_HOME[type];
+    T.en.length = 0; T.G.stage = stage; T.G.lap = stage / 5; T.G.bio[stage - 4] = biome; T.G.bossT = 2; step(2); await settle();
+    for (const id in T.BOSS_CLIPS[type]) assert.ok(T.clips.buf[id], id + ' is ready before the boss comes');
+    T.G.bossT = 0; T.spawnBoss(type); const b = T.en.find(e => e.d.boss); log.length = 0;
+    let dir = 1, k = 0; const put = l => { T.P.lane = T.P.from = T.P.to = l; T.P.jt = 1; T.P.y = LANES[l] };
+    const tick = () => { k++; T.P.hp = T.P.max; T.P.inv = 5; T.P.fire = 9; const a = b.atk;
+      if (a && a.ph === 'held' && a.arm) T.feed(a.arm, 1e6, { k: 'misc' }); // out of the sucker arm
+      else if (type === 'octopus') { if (a && a.id === 'a1') { T.P.inv = k % 60 < 30 ? 0 : 5 } if (a && a.ph === 'hide') put(b.lane) }
+      if (type === 'redbeaver') { const d = T.en.find(o => o.type === 'logdam' && !o.hidden); if (!a && d && k % 200 === 0) T.feed(d, 1e6, { k: 'misc' }); if (b.fixing && b.fixing.ph === 'fix' && b.fixing.t < 1) T.feed(b, b.bar * .06, { k: 'misc' }) }
+      if (type === 'centipede' && a && a.ph === 'split' && k % 50 === 0) { const m = T.en.find(o => o.type === 'minipede' && !o.dead); if (m) T.feed(m, 1e6, { k: 'misc' }) }
+      if (type === 'chimera' && a && a.id === 'a3' && a.ph === 'go' && a.head != null) { T.P.inv = 0; put(a.head) }
+      if (type !== 'octopus' && k % 7 === 0 && !(type === 'lion' && !a)) { T.P.x += dir * 6; if (T.P.x > 270) dir = -1; if (T.P.x < 40) dir = 1 }
+      if (type === 'lion' && !a) { T.P.vdir = 0; T.P.face = (k % 300 < 200 ? -1 : 1) * (b.x + b.w / 2 > T.P.x + 4 ? 1 : -1) }
+      step(1) };
+    b.gap = 99; for (let i = 0; i < 700 && !(b.x <= b.home + 1); i++) tick(); for (let i = 0; i < 30; i++) tick();
+    const depths = type === 'leviathan' ? [.9, .7, .45, .2] : type === 'firebird' ? [.9, .0001] : type === 'chimera' ? [.9, .45] : type === 'gator' ? [.9, .4] : [.9];
+    for (const hp of depths) {
+      if (type === 'firebird' && hp < .5) T.feed(b, 1e6, { k: 'misc' }); else b.hp = b.max * hp;
+      for (let i = 0; i < 500; i++) { b.gap = Math.max(b.gap, 5); tick() }
+      for (const id of ['a1', 'a2', 'a3', 'r1']) { b.daze = 0; for (let i = 0; i < 900 && (b.fixing || b.ih || b.leap || b.pc || b.fall || b.tear); i++) { b.gap = 5; tick() } if (type === 'chimera' && T.P.own.length < 2) T.P.own.push('archerfish'); b.queue = []; b.atk = { id, t: 0 }; b.crouch = b.crouch && 0; for (let i = 0; i < 2400 && b.atk; i++) tick(); assert.ok(!b.atk, id + ' ends'); for (let i = 0; i < 90; i++) { b.gap = 9; tick() } } }
+    for (let i = 0; i < 500; i++) { b.gap = 9; b.daze = 0; tick() }
+    T.befriend(b, true); step(2);
+    const count = x => log.filter(y => y === x).length;
+    assert.deepEqual(Object.keys(T.BOSS_CLIPS[type]).filter(id => !log.includes(id)), [], 'never played');
+    if (type !== 'redbeaver') assert.equal(count('safe'), 0, 'no green platform in this fight, so no chime for one');
+    for (const id in T.BOSS_CLIPS[type]) if (id.endsWith('-loop')) assert.equal(count(id), count('stop ' + id), id + ' stops');
+  } finally { globalThis.fetch = real }
+});
+
+// a run with sound, on an empty stage of a biome
+const soundRun = async (stage = 1, biome) => { const real = globalThis.fetch, { log, fetch, audio } = soundLog(); globalThis.fetch = fetch; const { T, key, step } = boot({ audio });
+  step(2); key('Enter'); T.st = 'play'; T.G.stage = stage; if (biome) T.G.bio[stage - stage % 5 + 1] = biome; T.G.phase = 'fight'; T.G.quota = 9999; T.G.rapidAt = 0; const calm = () => { T.P.hp = T.P.max; T.P.inv = 5; T.P.fire = 9 };
+  calm(); step(2); await settle(); step(1); T.en.length = 0; log.length = 0; return { T, key, step, log, calm, done: () => { globalThis.fetch = real } } };
+
+test('every recorded sound has its file, a loudness, and belongs to something in the game', () => {
+  const { T } = boot(), files = readdirSync(new URL('../audio/sfx/', import.meta.url)).map(x => x.slice(0, -4)).sort();
+  assert.deepEqual(files, Object.keys(T.CLIPS).sort()); for (const id in T.CLIPS) assert.ok(T.CLIPS[id] > 0 && T.CLIPS[id] <= .6, id);
+  for (const id in T.ATK) assert.ok(T.WEAPONS.some(w => w.id === id), id); for (const t in T.HIT_KIND) assert.ok(T.FOES[t], t);
+  for (const id in T.ATK_CLIPS) assert.ok(T.CLIPS[id] <= .22 || id === 'own-glassfrog', id + ' stays quiet');
+  // the ones Roger picked nothing for keep the old notes
+  for (const id of ['mrfreeze', 'pelican', 'axolotl', 'pufferfish', 'deserteagle']) assert.equal(T.atkClip(id), undefined, id);
+});
+
+test('every animal attacks with its own sound, the Caterpillar and the Glass Frog by their form, and copiers with the copied one', async () => {
+  const s = await soundRun(), { T, step, log, calm } = s;
+  try {
+    const heard = async (id, on) => { T.P.own = [id]; T.P.w = id; T.P.lane = T.P.from = T.P.to = 2; T.P.jt = 1; T.P.y = LANES[2]; T.P.x = 60; if (on) on(); calm(); step(8); await settle(); log.length = 0; T.P.fire = 9; T.fireW(id); step(1); return log.slice() };
+    for (const id in T.ATK) assert.ok((await heard(id)).includes(T.ATK[id]), id);
+    for (const id of ['mrfreeze', 'pelican', 'axolotl', 'pufferfish', 'deserteagle']) assert.deepEqual((await heard(id)).filter(x => T.ATK_CLIPS[x]), [], id);
+    for (const [n, c] of [[0, 'own-caterpillar'], [5, 'own-cocoon'], [99, 'own-butterfly']]) { let k = n; if (n === 5) for (k = 0; k < 99; k++) { T.G.catN = k; if (T.atkClip('caterpillar') === 'own-cocoon') break } T.G.catN = k; assert.ok((await heard('caterpillar')).includes(c), c) }
+    T.G.glass = { bites: 0, broken: 0 }; assert.ok((await heard('glassfrog')).includes('own-glassfrog-whole')); T.P.inv = 0; T.P.shield = 0; T.hurt('X'); assert.ok(log.includes('own-glassfrog')); assert.ok((await heard('glassfrog')).includes('own-glassfrog-broken'));
+    T.G.hermit = 'goat'; assert.ok((await heard('hermit')).includes('com-goat'));
+    T.G.owlC = 5; assert.ok((await heard('owl', () => { T.G.owlC = 5 })).includes('own-owl'));
+    await heard('anglerfish'); step(40); assert.ok(log.includes('stop atk-beam-loop'), 'the hum ends with the beam');
+  } finally { s.done() }
+});
+
+test('the enemies: a hit sounds like the kind of animal, armour blocks, and the special ones have their own sound', async () => {
+  const seen = new Set();
+  for (const [stage, biome] of [[1], [6, 'REDWOOD BURROWS'], [6, 'BAMBOO GROVE'], [6, 'WHISPERING MARSH'], [11, 'CORAL SHALLOWS'], [11, 'NIGHT TAIGA'], [11, 'CRYSTAL CAVERNS'], [16, 'POLAR SHELF'], [16, 'MOUNTAIN PEAK'], [16, 'IRON BADLANDS'], [21, 'VOLCANIC CALDERA'], [21, 'ABYSSAL TRENCH'], [21, 'SKYWARD CITADEL']]) {
+    const s = await soundRun(stage, biome), { T, step, log, calm } = s;
+    try {
+      const foes = biome ? Object.keys(T.BIOMES.find(b => b.name === biome).foes) : ['bunny', 'turtle', 'llama', 'boar', 'skunk', 'mole', 'bee', 'giraffe', 'bear', 'bird'];
+      for (const f of foes) { log.length = 0; T.en.length = 0; T.mk(f, 2, 320); const e = T.en[0]; e.hp = e.max = 1e4; T.P.lane = T.P.from = T.P.to = 2; T.P.jt = 1; T.P.y = LANES[2]; T.P.x = 90; T.G.spawnT = 99;
+        for (let i = 0; i < 420 && !e.dead; i++) { calm(); T.P.lane = e.lane; T.P.y = LANES[e.lane]; if (f === 'snowleopard' && !e.ph) { T.P.lane = Math.min(4, e.lane + 1); T.P.y = LANES[T.P.lane] } for (const o of T.en.slice(1)) o.dead = 1; if (i === 200) T.feed(e, 1, { k: 'misc' }); if (i === 260 && f === 'wolverine') e.hp = 1; step(1) }
+        log.forEach(x => seen.add(x)) }
+      T.en.length = 0; T.mk(foes[0], 2, 200); const e = T.en[0]; step(8); log.length = 0; calm(); T.feed(e, .1, { k: 'misc' }); if (!log.includes('foe-block')) assert.ok(log.includes(T.HIT_KIND[foes[0]]), foes[0] + ': ' + log);
+    } finally { s.done() } }
+  const { T } = boot(); assert.deepEqual(Object.keys(T.GAME_CLIPS).filter(x => /^(foe|kin|sp)-/.test(x) && !seen.has(x) && !['foe-hit', 'sp-crystal'].includes(x)), []);
+});
+
+test('rounds, boxes, shields, chests, the shop and the warnings play the sounds he picked; biome backgrounds only in the last three', async () => {
+  let s = await soundRun(), { T, step, key, log, calm } = s; const took = () => log.splice(0);
+  try {
+    T.beginStage(); assert.ok(took().includes('run-start')); T.P.jt = 1; T.takePickup({ kind: 'brown', lane: 2, x: 60 }); assert.ok(took().includes('get-ammo'));
+    T.P.shield = 0; T.takePickup({ kind: 'shield', lane: 2, x: 60 }); assert.ok(took().includes('run-shield-on')); T.P.inv = 0; T.hurt('X'); assert.deepEqual(took().filter(x => x !== 'hurt'), ['run-shield-break']);
+    T.addWeapon('owl', 'play'); const a = took(); assert.ok(a.includes('big-new-animal') && a.includes('get-swap'), String(a));
+    calm(); step(1); T.P.ammo.owl = T.ammoMax('owl'); step(1); took(); T.P.ammo.owl = 1; step(1); assert.ok(took().includes('big-ammo-low')); step(5); assert.ok(!took().includes('big-ammo-low'), 'once');
+    T.P.hp = 2; T.P.max = 6; T.P.inv = 5; step(1); assert.ok(took().includes('big-heart-loop')); T.P.hp = 6; step(1); assert.ok(took().includes('stop big-heart-loop'));
+    T.applyRes({ type: 'supply', id: 'half' }, 'play'); assert.ok(took().includes('run-heal'));
+    T.setChest({ x: 60, lane: 2, kind: 'item', tier: 2 }); T.openChest(); assert.ok(took().includes('get-chest')); T.slotS.res = [{ type: 'weapon', id: T.WEAPONS.find(w => w.rar === 4).id }]; step(130); const c = took(); assert.ok(c.includes('get-reel-tick') && c.includes('big-legendary') && !c.includes('get-prize'), String(c));
+    T.st = 'play'; T.P.act = null; T.G.phase = 'fight'; T.G.stage = 5; T.G.bio[6] = 'BAMBOO GROVE'; T.beginStage(); const d = took(); assert.ok(d.includes('big-biome') && !d.includes('run-start')); step(3); assert.ok(!took().some(x => x.startsWith('bio-')));
+    T.P.shield = 0; T.P.hp = 1; T.P.inv = 0; T.G.score = 1e9; T.hurt('X'); const o = took(); assert.ok(o.includes('run-over') && o.includes('big-best'), String(o));
+  } finally { s.done() }
+  s = await soundRun(21, 'VOLCANIC CALDERA'); try { s.step(1); await settle(); s.step(2); assert.ok(s.T.clips.loops['bio-caldera-loop']); s.T.st = 'pause'; s.step(1); assert.ok(!s.T.clips.loops['bio-caldera-loop']) } finally { s.done() }
 });
 
 test('phoenix: at night the dark freezes her unless she is near a light; by day the sun burns her unless she is in the shade', () => {
@@ -5429,6 +5542,23 @@ test('mama duck and the cocoon move themselves: the held animal is drawn once, a
   T.P.mfx.length = 0; assert.equal(count(), idle, 'and full again after');
 });
 
+test('glass frog: whole, breaking and broken each look different (Roger 2026-12-24)', () => {
+  const { T, step } = startRun();
+  T.addWeapon('glassfrog', 'shop'); T.st = 'play'; T.G.quota = 1e9; T.equip('glassfrog'); T.en.length = 0; T.P.mfx.length = 0; T.P.shield = 0; T.P.inv = 0; T.G.acorn = 1; T.P.hp = T.P.max;
+  const drawn = f => { const n = [], o = T.c.fillRect; T.c.fillRect = (...a) => n.push([T.c.fillStyle, ...a]); f(); T.c.fillRect = o; return n };
+  const attack = () => { T.P.mfx.length = 0; T.WEAPONS.find(w => w.id === 'glassfrog').fire(); return T.P.mfx.map(m => m.style) };
+  assert.deepEqual([...attack()], ['glass']);
+  assert.equal(drawn(T.drawGlassBreak).length, 0, 'nothing flies while it is whole');
+  T.P.inv = 0; T.hurt(null);
+  assert.equal(T.G.glass.broken, 1);
+  assert.ok(drawn(T.drawGlassBreak).length > 12, 'pieces fly when it breaks');
+  assert.deepEqual([...attack()], ['shard']);
+  for (let i = 0; i < 90; i++) { T.P.inv = 9; step(1) }
+  assert.equal(drawn(T.drawGlassBreak).length, 0, 'and they are gone after a moment');
+  assert.equal(T.SPR.glassfrog_broken.r.length, 10);
+  for (const r of T.SPR.glassfrog_broken.r) { assert.equal(r.length, 16); for (const ch of r) assert.ok(ch === '.' || T.SPR.glassfrog_broken.p[ch], ch) }
+});
+
 // ---------- stats: feeds per animal, run history, Supabase runs table (Roger 2026-12-24) ----------
 const statsRun = () => { const o = startRun(); o.T.setName('TESTER'); o.T.G.quota = 1e9; o.T.G.phase = 'fight'; o.T.en.length = 0; return o };
 const prey = (T, hp = .01, x = 60) => { T.mk('bunny', T.P.lane, x); const e = T.en[T.en.length - 1]; e.hp = hp; e.sp = 0; return e };
@@ -5592,4 +5722,27 @@ test('Skyward Citadel: every platform is a bank of cloud, on all its stages and 
   const lanes = () => { rects = []; T.P.inv = 9; T.P.hp = T.P.max; step(1); return LANES.filter(y => rects.some(q => q[1] === y && q[2] === 384 && q[4] === '#ffffff')).length };
   for (const bio of ['SKYWARD CITADEL', 'VOLCANIC CALDERA']) for (const st of [21, 22, 23, 24, 25]) { T.G.stage = st; T.G.bio[21] = bio; assert.equal(lanes(), bio === 'SKYWARD CITADEL' ? 5 : 0, bio + ' ' + st) }
   T.G.bio[21] = 'SKYWARD CITADEL'; T.G.stage = 25; T.en.length = 0; T.G.phase = 'boss'; T.spawnBoss('chimera'); assert.equal(lanes(), 5);
+  assert.ok(html.includes("baked('clouds',W+CLOUD_N,7,paintClouds)"), 'thin: 7 px in all (Roger 2026-12-24)');
+});
+
+test('boss art: every pose is clean pixel rows, and every attack pose of every boss draws, both ways round', () => {
+  let rects = []; const ctx = new Proxy({}, { get: (o, k) => k === 'fillRect' ? (x, y, w, h) => rects.push([x, y, w, h, o.fillStyle]) : k in o ? o[k] : () => ({}), set: (o, k, v) => (o[k] = v, true) });
+  const { T, step } = boot({ ctx }); step(2);
+  for (const [id, A] of Object.entries(T.BOSS_ART)) for (const [k, a] of Object.entries(A.f)) {
+    assert.ok(a.r.every(r => r.length === a.r[0].length), id + ' ' + k + ' rows are one width');
+    assert.ok(a.r.every(r => [...r].every(ch => ch === '.' || /^#[0-9a-f]{6}$/i.test(A.p[ch]))), id + ' ' + k + ' only uses its own colours');
+  }
+  const S = { eagle: [{}, { atk: { id: 'a1', ph: 'hold', t: 1 } }, { atk: { id: 'a2', t: .5 } }, { atk: { id: 'a2', t: 2 } }, { fly: 1 }, { atk: { id: 'r1', t: .5 } }, { swoop: 1 }],
+    lion: [{}, { crouch: 1, tail: 1 }, { crouch: 1, tail: -1 }, { rub: 1 }, { swoop: 1 }, { swoop: 1, atk: { ph: 'run' } }, { rage: 1 }],
+    alleyraccoon: [{}, { pose: 'lid', atk: { id: 'a1' } }, { pose: 'lid', atk: { id: 'a3' } }, { pose: 'light' }, { pose: 'run' }, { pose: 'slip' }, { daze: 1, atk: { id: 'a3' } }],
+    gator: [{}, { roll: 1 }, { roll: 1, swoop: 1 }, { swipe: 1 }, { atk: { id: 'a1', ph: 'sink' } }, { rage: 1 }], queenbee: [{}, { atk: { id: 'r1', t: 1 } }],
+    redbeaver: [{}, { pose: 'build' }, { pose: 'chew' }, { daze: 1 }], giantpanda: [{}, { tuck: 1 }, { hang: 1 }, { hang: 1, slip: 1 }, { puff: .2 }, { puff: 1 }, { achoo: 1 }, { shove: 1 }],
+    octopus: [{}, { reach: 1 }, { wheel: 1 }], wolfalpha: [{}, { crouch: 1 }, { lunge: 1 }, { howl: 1 }, { rage: 1 }], centipede: [{}, { spit: 1 }, { climb: 1 }, { segs: [0, 1, 2, 3].map(i => ({ x: 120 + i * 10, y: 120, i, v: i % 2 })) }],
+    polarbear: [{}, { rear: 1 }, { rear: 1, roar: 1 }, { charge: 1 }, { rage: 1 }], ironram: [{}, { rear: 1 }, { charge: 1 }, { pol: 1 }, { pol: -1 }], chimera: [{}, { goat: 1 }, { snake: 1 }, { roar: 1 }, { storm: 1 }, { split: 1 }, { rage: 1 }], chipart: [{ kind: 'goat' }, { kind: 'snake' }] };
+  assert.deepEqual(T.ALL_BOSSES.filter(id => !S[id]).sort(), ['firebird', 'leviathan'], 'every boss but the Phoenix and the Leviathan uses this art');
+  for (const [id, list] of Object.entries(S)) for (const st of list) for (const face of [0, 1]) for (const flash of [0, 1]) for (let i = 0; i < 12; i++) {
+    const d = T.FOES[id]; rects = [];
+    T.drawFoe({ type: id, d, lane: 2, x: 100, y: 120, w: d.w, h: d.h, hp: 9, max: 9, hop: 0, dot: [], face, flash, t: i * .11, ...st });
+    assert.ok(rects.length > 5 && rects.every(q => q.slice(0, 4).every(Number.isInteger) && typeof q[4] === 'string'), id + ' ' + JSON.stringify(st) + ' draws on whole pixels');
+  }
 });
