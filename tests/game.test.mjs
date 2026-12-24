@@ -4857,6 +4857,8 @@ for (const type of Object.keys(BOSS_HOME)) test('every sound picked for ' + type
       else if (type === 'octopus') { if (a && a.id === 'a1') { T.P.inv = k % 60 < 30 ? 0 : 5 } if (a && a.ph === 'hide') put(b.lane) }
       if (type === 'redbeaver') { const d = T.en.find(o => o.type === 'logdam' && !o.hidden); if (!a && d && k % 200 === 0) T.feed(d, 1e6, { k: 'misc' }); if (b.fixing && b.fixing.ph === 'fix' && b.fixing.t < 1) T.feed(b, b.bar * .06, { k: 'misc' }) }
       if (type === 'centipede' && a && a.ph === 'split' && k % 50 === 0) { const m = T.en.find(o => o.type === 'minipede' && !o.dead); if (m) T.feed(m, 1e6, { k: 'misc' }) }
+      if (type === 'wolfalpha' && a && a.id === 'r1' && a.ph === 'moon' && a.pt > 5) T.P.x = a.bx < 150 ? a.bx + 100 : a.bx - 100; // a second out of the moonlight, so it gets freezing
+      if (type === 'centipede' && b.shed) b.biteCd = 1; // no biting his own tail before the skin comes off (that would end the attack)
       if (type === 'chimera' && a && a.id === 'a3' && a.ph === 'go' && a.head != null) { T.P.inv = 0; put(a.head) }
       if (type !== 'octopus' && k % 7 === 0 && !(type === 'lion' && !a)) { T.P.x += dir * 6; if (T.P.x > 270) dir = -1; if (T.P.x < 40) dir = 1 }
       if (type === 'lion' && !a) { T.P.vdir = 0; T.P.face = (k % 300 < 200 ? -1 : 1) * (b.x + b.w / 2 > T.P.x + 4 ? 1 : -1) }
