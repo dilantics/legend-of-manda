@@ -30,6 +30,7 @@ jobs:
           cp index.html site/index.html
           # the online leaderboard settings (yours, not in the zip) ship with the site when present
           if [ -f supabase-config.js ]; then cp supabase-config.js site/supabase-config.js; fi
+          if [ -d audio ]; then cp -r audio site/audio; fi
           touch site/.nojekyll
       - uses: actions/upload-pages-artifact@v3
         with:
