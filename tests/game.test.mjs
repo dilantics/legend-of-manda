@@ -292,7 +292,7 @@ test('the Mountain Lion runs pounce, stalk, scent pounce and night hunt, and a c
     if (seen.size === 4 && !b.atk) break;
   }
   assert.deepEqual([...seen].sort(), ['a1', 'a2', 'a3', 'r1']);
-  assert.ok(hidden > 0, 'climbs out of sight for the Ledge Drop');
+  assert.equal(hidden, 0, 'always in sight since Snowballs took the Ledge Drop\'s place');
   assert.equal(dazed, 0, 'no ultimate daze (Roger 2026-12-23)');
 });
 
@@ -326,7 +326,7 @@ function bossCycle(T, step, id, extra) {
   return { b, seen };
 }
 
-// ---- Alley Raccoon (Roger 2026-12-22): City Plains boss in place of the Coyote Pack Leader ----
+// ---- Alley Raccoon (Roger 2026-12-22): Hill Country boss in place of the Coyote Pack Leader ----
 function raccoon(atk, food = 1) { // the raccoon at home, about to start one attack, with Manda holding fire
   const { T, key, step } = boot();
   step(2); key('Enter');
@@ -3457,29 +3457,28 @@ test('taller canvas: messages sit in their own slot above the picture, never ove
   ctx.fillText = ot; ctx.setTransform = os;
 });
 
-test('biome backdrops: each of the 7 live biomes draws its own backdrop behind the lanes; stages 1-5 and classic keep the towers', () => {
+test('biome backdrops: every live biome and Hill Country draws its own backdrop behind the lanes; classic keeps the towers', () => {
   const { T } = startRun();
   T.st = 'play';
-  assert.deepEqual(Object.keys(T.BACKDROPS).sort(), T.BIOMES.map(b => b.name).sort(), 'one backdrop per live biome, no shelved ones');
+  assert.deepEqual(Object.keys(T.BACKDROPS).sort(), T.BIOMES.map(b => b.name).concat('HILL COUNTRY').sort(), 'one backdrop per live biome plus Hill Country, no shelved ones');
   assert.ok(T.BACKDROP_VEIL > .2 && T.BACKDROP_VEIL < .6, 'backdrop is washed back so animals stand out');
   const ctx = T.c, old = ctx.fillRect; let rects = [];
   ctx.fillRect = (x, y, w, h) => rects.push([x, y, w, h, ctx.fillStyle, ctx.globalAlpha]);
   const draw = () => { rects = []; T.drawWorld(); return rects };
-  for (const b of T.BIOMES) {
+  for (const b of [...T.BIOMES, { name: 'HILL COUNTRY', first: 1, plat: '#6b5232' }]) {
     T.G.stage = b.first; T.G.bio = { ...(T.G.bio || {}), [b.first]: b.name };
     assert.equal(T.TH().name, b.name);
     let called = 0; const fn = T.BACKDROPS[b.name]; T.BACKDROPS[b.name] = (...a) => { called++; return fn(...a) };
     const r = draw(); T.BACKDROPS[b.name] = fn;
     assert.equal(called, 1, b.name + ' backdrop drawn');
-    const plat = r.findIndex(q => q[1] === 56 && q[2] === 384 && q[4] === b.plat);
+    const plat = r.findIndex(q => q[1] === 56 && q[2] === 384 && q[4] === (b.name === 'SKYWARD CITADEL' ? '#ffffff' : b.plat)); // the Citadel's are clouds
     assert.ok(plat > 0, b.name + ': lanes drawn after (on top of) the backdrop');
     assert.ok(r.every(q => q.slice(0, 4).every(Number.isFinite)), b.name + ': no broken numbers');
     assert.equal(ctx.globalAlpha, 1, b.name + ': alpha put back');
   }
-  // stage 1 and classic: no backdrop, the old towers
+  // classic: no backdrop, the old towers, on stages 1-5 too
   for (const fn of Object.keys(T.BACKDROPS)) { const f = T.BACKDROPS[fn]; T.BACKDROPS[fn] = () => assert.fail('no backdrop for ' + fn) ; T.BACKDROPS['_' + fn] = f }
-  T.G.stage = 1; draw();
-  T.G.classic = true; T.G.stage = 7; draw(); T.G.classic = false;
+  T.G.classic = true; T.G.stage = 1; draw(); T.G.stage = 7; draw(); T.G.classic = false;
   for (const fn of Object.keys(T.BACKDROPS)) if (fn[0] === '_') { T.BACKDROPS[fn.slice(1)] = T.BACKDROPS[fn]; delete T.BACKDROPS[fn] }
   ctx.fillRect = old;
 });
@@ -3645,13 +3644,13 @@ test('biome hazards start on each biome\'s first stage, never in the boss fight'
   assert.ok(!seen(16, 'POLAR SHELF', 20, 'boss'), 'not in the boss fight');
 });
 
-test('stages 1-5 are CITY PLAINS on the green city look; classic keeps the old rotation', () => {
+test('stages 1-5 are HILL COUNTRY on the morning farmland look; classic keeps the old rotation', () => {
   const { T } = startRun();
   T.st = 'play'; T.G.phase = 'fight';
-  for (const s of [1, 2, 3, 4, 5]) { T.G.stage = s; const th = T.TH(); assert.equal(th.name, 'CITY PLAINS'); assert.equal(th.bg, '#12201a', 'green city background'); assert.equal(T.stripInfo()[0], 'STAGE ' + s + ': CITY PLAINS') }
+  for (const s of [1, 2, 3, 4, 5]) { T.G.stage = s; const th = T.TH(); assert.equal(th.name, 'HILL COUNTRY'); assert.equal(th.bg, '#24485a', 'morning sky'); assert.equal(T.stripInfo()[0], 'STAGE ' + s + ': HILL COUNTRY') }
   T.G.stage = 1; assert.notEqual(T.TH().song, (T.G.stage = 2, T.TH().song), 'music still changes each stage');
   T.G.classic = true; T.G.stage = 1; assert.equal(T.TH().name, 'TWILIGHT', 'classic unchanged'); T.G.classic = false;
-  T.G.stage = 6; assert.notEqual(T.TH().name, 'CITY PLAINS', 'stage 6 moves on to a biome');
+  T.G.stage = 6; assert.notEqual(T.TH().name, 'HILL COUNTRY', 'stage 6 moves on to a biome');
 });
 
 test('coral shallows: a fully puffed pufferfish fires a spine at llama spit speed when hit; the ink squid blob is drawn 2x', () => {
@@ -4478,6 +4477,38 @@ test('frame cost: sprites, platforms and bamboo are baked once, then stamped', (
   assert.equal(pc.n.canvases, made, 'nothing is baked again on later frames');
 });
 
+test('frame cost: the Hill Country hills are baked once, then slid along', () => {
+  const pc = paintCounter(), { T, key, step, heal } = boot(pc);
+  step(2); for (const k of ['s', 's', 's', 's', 's', 's', 'Enter']) key(k);
+  T.G.stage = 1; T.G.quota = 1e9; T.P.act = 'picnic';
+  for (let i = 0; i < 30; i++) { heal(); step(1) }
+  const made = pc.n.canvases;
+  T.en.length = 0; pc.n.screenRects = 0; step(1);
+  assert.ok(pc.n.screenRects < 190, 'an empty hill stage draws few boxes, got ' + pc.n.screenRects);
+  for (let i = 0; i < 60; i++) { heal(); T.en.length = 0; step(1) }
+  assert.ok(pc.n.canvases - made <= 2, 'the hills are not baked again');
+});
+
+test('biome backdrops stay calm: the scenery stands still during a stage, nothing travels sideways, and a frame stays cheap', () => {
+  const pc = paintCounter(), { T, key, step } = boot(pc);
+  step(2); for (const k of ['s', 's', 's', 's', 's', 's', 'Enter']) key(k);
+  for (const b of [{ name: 'HILL COUNTRY', first: 1 }, ...T.BIOMES]) {
+    T.G.stage = b.first; if (b.first > 1) T.G.bio[b.first] = b.name;
+    const views = new Set(), fn = T.BACKDROPS[b.name];
+    T.BACKDROPS[b.name] = (th, view, t) => { views.add(view); fn(th, view, t) };
+    step(1); T.G.t += 1; for (let i = 0; i < 20; i++) step(1);
+    T.BACKDROPS[b.name] = fn;
+    assert.equal(views.size, 1, b.name + ': the view does not slide while you play');
+    // the same boxes a few seconds apart: swaying and turning is fine, travelling is not
+    const at = t => { const o = [], c = T.c, f = c.fillRect, d = c.drawImage; c.fillRect = (x, y, w) => o.push(x + w / 2); c.drawImage = (g, x) => o.push(x); fn(T.TH(), 800, t); c.fillRect = f; c.drawImage = d; return o };
+    const p = at(10), q = at(14);
+    assert.equal(p.length, q.length, b.name);
+    const off = x => x < -8 || x > 392; // specks change ends out of sight
+    p.forEach((x, i) => assert.ok(Math.abs(x - q[i]) <= 24 || (off(x) && off(q[i])), b.name + ': box ' + i + ' travelled ' + (q[i] - x) + ' px'));
+    assert.ok(p.length < 400, b.name + ': ' + p.length + ' draws');
+  }
+});
+
 test('frame cost: the Abyssal Trench reuses one light instead of making gradients every frame', () => {
   const pc = paintCounter(), { T, key, step, heal } = boot(pc);
   step(2); key('Enter');
@@ -4602,13 +4633,14 @@ test("Cat's Game: 6 paw slams that follow her; there is always a way out by walk
   assert.equal(tot, 0, 'hits over ' + runs + ' runs: ' + tot);
 });
 
-test('Ledge Drop: he drops down the pebbles to her platform; step aside, then turn to face him and he backs off', () => {
-  for (const lane of [0, 2, 4]) for (const x of [60, 160, 280]) for (const turn of [1, 0]) {
-    const s = lionFight(lane, x, 'a3'), { T, b, key } = s; let hits = 0, held = null, falls = 0, was = ''; const hold = d => { if (held === d) return; if (held) key(held, 1); held = d; if (d) key(d) };
-    for (let i = 0; i < 1500 && b.atk; i++) { const a = b.atk; if (a.ph === 'fall' && was !== 'fall') falls++; was = a.ph;
-      if (a.ph === 'lock' && a.pt < .3 || a.ph === 'fall') hold(a.x > 160 ? 'a' : 'd'); else if (a.ph === 'turn' && turn && a.pt < .2 && !T.lionSeen(b)) hold(b.x + 20 > T.P.x + 4 ? 'd' : 'a'); else hold(null);
-      hits += frame(s) }
-    hold(null); assert.equal(falls, 3); if (turn) assert.equal(hits, 0, lane + ' ' + x); else assert.ok(hits >= 1, 'with her back turned he pounces') }
+test('Snowballs: 9 pushes, most at her platform; a hop is always enough, standing still is not, and there is never a ball on both sides of her', () => {
+  for (let lane = 0; lane < 5; lane++) for (const x of [6, 120, 250]) for (const dodge of [1, 0]) {
+    const s = lionFight(lane, x, 'a3'), { T, b, key } = s; let hits = 0, seen = -1, pushes = 0, pair = 0;
+    for (let i = 0; i < 1500 && b.atk; i++) { const a = b.atk, B = a.balls || [], l = T.P.lane, px = T.P.x + 4; assert.ok(!b.hidden, 'he can be fed all the way through');
+      if (a.k !== seen && B.length) { seen = a.k; pushes++; const n = B.filter(q => q.k === a.k - 1); assert.ok(n.every(q => q.w > .5), 'shown first'); if (n.length > 1) { pair++; const m = n[0].lane, o = m * 2 - n[1].lane; assert.ok(Math.abs(n[1].lane - m) === 1 && o >= 0 && o < 5, 'the other side is open') } }
+      const eta = q => Math.min(9, ...B.filter(z => z.lane === q && z.x > px - 16).map(z => Math.max(0, z.w) + Math.max(0, z.x - 13 - px) / T.LION.ballV)); // seconds until a ball reaches her there
+      if (dodge && T.P.jt >= 1 && eta(l) < .32) { const c = [l - 1, l + 1].filter(q => q >= 0 && q < 5).sort((p, q) => eta(q) - eta(p))[0]; key(c < l ? 'w' : 's') } hits += frame(s) }
+    assert.ok(!b.atk && pushes === 9 && !b.swoop, lane + ' ' + x + ' ' + pushes); if (dodge) assert.equal(hits, 0, 'lane ' + lane + ' x ' + x); else { assert.ok(hits > 0); if (lane > 0 && lane < 4) assert.ok(pair >= 3) } }
 });
 
 test('The Chase: she must keep running from the avalanche; the boulders always leave a gap one platform away at most, and each hit lets him gain', () => {
@@ -4855,9 +4887,9 @@ test('Sunfall: 3 flashes; the shade under the rock on a platform that does not b
     go(0); assert.equal(k, 3); assert.equal(hits, 0, 'run ' + n); const q = phxFight(1, n % 5, 4 + n * 28, 'r1'); let h = 0; for (let i = 0; i < 900 && q.b.atk; i++) h += frame(q); assert.ok(h >= 3) }
 });
 
-test('the bestiary shows where each animal lives: its biome(s), City Plains, Endless or Retired', () => {
+test('the bestiary shows where each animal lives: its biome(s), Hill Country, Endless or Retired', () => {
   const { T } = boot();
-  const names = new Set(T.BIOMES.map(b => b.name).concat(['CITY PLAINS', 'ENDLESS', 'RETIRED']));
+  const names = new Set(T.BIOMES.map(b => b.name).concat(['HILL COUNTRY', 'ENDLESS', 'RETIRED']));
   for (const d of T.bestList()) {
     const b = T.foeBiomes(d.id);
     assert.ok(b.length >= 1, d.id + ' has a biome');
@@ -4866,7 +4898,7 @@ test('the bestiary shows where each animal lives: its biome(s), City Plains, End
   }
   assert.deepEqual(T.foeBiomes('turtle'), ['WHISPERING MARSH', 'CORAL SHALLOWS']);
   assert.deepEqual(T.foeBiomes('lion'), ['MOUNTAIN PEAK']);
-  assert.deepEqual(T.foeBiomes('bunny'), ['CITY PLAINS']);
+  assert.deepEqual(T.foeBiomes('bunny'), ['HILL COUNTRY']);
   assert.deepEqual(T.foeBiomes('giraffe'), ['ENDLESS']);
   assert.deepEqual(T.foeBiomes('kraken'), ['RETIRED']);
   // drawn on the row under the tip, only once the animal is known
@@ -5011,7 +5043,7 @@ test('polar bear ice: a small crack at once, another look after 1 s, loose piece
   const s = bearFight(2, 100), { T, b } = s, c = T.iceCol(104), q = b.ice[2][c]; for (const r of b.ice) for (const o of r) o.st = 0; frame(s); const seen = [T.iceLook(q)]; let t = 0; const at = {}; at[seen[0]] = 0;
   for (let i = 0; i < 400 && seen.length < 6; i++) { frame(s); t += 1 / 60; const k = T.iceLook(q); if (k !== seen[seen.length - 1]) { seen.push(k); at[k] = t } if (k === 'gone') { s.at(4, 300) } if (seen.includes('gone') && k === 'whole') break }
   assert.deepEqual(seen, ['crack', 'split', 'loose', 'gone', 'whole']); assert.ok(Math.abs(at.split - 1) < .1 && Math.abs(at.gone - 2) < .1 && at.whole - at.gone > 2.8, JSON.stringify(at));
-  assert.ok(html.includes("if(!ice&&!sun)for(const y of L)"), 'the normal platforms stay out of the ice fight');
+  assert.ok(html.includes("if(!ice&&!sun&&!cloudy)for(const y of L)"), 'the normal platforms stay out of the ice fight');
 });
 
 test('Breathing Hole: the bear leaves by the right edge and is not on screen until the attack is over', () => {
@@ -5497,6 +5529,7 @@ test('wardrobe: every boss has a hat and a shirt, and the art stays inside its b
   for (const [n, list] of [['hat', T.HATS], ['shirt', T.SHIRTS]]) {
     assert.deepEqual(list.filter(d => d.boss).map(d => d.id).sort(), [...bosses].sort(), 'one ' + n + ' per live boss');
     assert.equal(new Set(list.map(d => d.id)).size, list.length);
+    assert.ok(list.length <= T.WG.n * 5, 'they all fit in the grid');
     for (const d of list) {
       assert.ok(d.name.length <= 16, d.name); assert.ok(T.wardHint(d).length <= 46, T.wardHint(d));
       for (const r of d.art ? d.art.split(',') : []) {
@@ -5511,7 +5544,7 @@ test('wardrobe: every boss has a hat and a shirt, and the art stays inside its b
 test('wardrobe: looks unlock from bosses and milestones, but not in dev runs', () => {
   const { T, key, step } = boot();
   step(2); T.setup.row = 1; T.setup.col = 1; key('Enter'); assert.equal(T.st, 'play');
-  assert.equal(T.wardCount(), 3, 'one free hat and two free shirts');
+  assert.equal(T.wardCount(), 7, 'one free hat and six free shirts');
   const hat = id => T.HATS.find(d => d.id === id), shirt = id => T.SHIRTS.find(d => d.id === id);
   const beat = (id, stage) => { T.G.stage = stage; T.mk(id, 2, 200); T.bossDone(T.en.find(e => e.type === id)); };
   T.G.dev = 1; beat('gator', 10); assert.equal(T.wardOpen(hat('gator')), false, 'dev runs unlock nothing');
@@ -5543,4 +5576,20 @@ test('wardrobe: old wins and scores on this device count the first time', () => 
   for (const id of ['crown', 'straw', 'beanie']) assert.ok(T.wardOpen(T.HATS.find(d => d.id === id)), id);
   assert.ok(T.wardOpen(T.SHIRTS.find(d => d.id === 'royal')));
   assert.ok(!T.wardOpen(T.HATS.find(d => d.id === 'chimera')), 'which bosses those were is not known');
+});
+
+test('Polar Bear: every section is an iceberg that looks different whole, cracked, split and loose, and its pieces fall and fade when it breaks', () => {
+  let rects = []; const ctx = new Proxy({}, { get: (o, k) => k === 'fillRect' ? (x, y, w, h) => rects.push([x, y, w, h, o.fillStyle, o.globalAlpha]) : k in o ? o[k] : () => ({}), set: (o, k, v) => (o[k] = v, true) });
+  const { T, key, step } = boot({ ctx }); step(2); for (const k of ['s', 's', 's', 's', 's', 's', 'Enter']) key(k); T.st = 'play'; T.en.length = 0; T.G.phase = 'boss'; T.G.stage = 20; T.G.lap = 4; T.G.bio[16] = 'POLAR SHELF'; T.spawnBoss('polarbear'); const b = T.en.find(e => e.d.boss); b.x = b.home || 338; b.gap = 99; for (let i = 0; i < 90 && !b.ice; i++) step(1); b.in = 1;
+  const look = (st, t) => { for (const r of b.ice) for (const q of r) { q.st = 0; q.t = 0 } b.ice[1][4].st = st; b.ice[1][4].t = t; T.P.inv = 9; b.gap = 99; rects = []; step(1); return rects.filter(q => q[0] >= 133 && q[0] + q[2] <= 164 && q[1] >= 91 && q[1] <= 118 && q[3] <= 18 && q[2] <= 3) };
+  const dark = q => q.filter(z => z[4] === '#0c2744').length, whole = look(0, 0), crack = look(1, 1.9), split = look(1, .8), fall = look(2, T.ICE.back - .2), gone = look(2, 1);
+  assert.equal(dark(whole), 0); assert.ok(whole.length > 60, 'an iceberg ' + whole.length); assert.ok(dark(crack) > 15, 'the first crack shows at once ' + dark(crack)); const tall = q => new Set(q.filter(z => z[4] === '#0c2744' && z[1] > 102).map(z => z[0])).size; assert.ok(tall(split) >= 5 && tall(crack) <= 2, 'split right through in 4 pieces ' + tall(split) + ' ' + tall(crack)); assert.ok(fall.some(q => q[5] < .9 && q[5] > .3), 'pieces fade'); assert.ok(gone.filter(q => ['#ffffff', '#e6f6ff', '#17507e', '#0c2744'].includes(q[4])).length < 5, 'then a hole ' + gone.length);
+});
+
+test('Skyward Citadel: every platform is a bank of cloud, on all its stages and in the boss fight, and nowhere else', () => {
+  let rects = []; const ctx = new Proxy({}, { get: (o, k) => k === 'fillRect' ? (x, y, w, h) => rects.push([x, y, w, h, o.fillStyle]) : k in o ? o[k] : () => ({}), set: (o, k, v) => (o[k] = v, true) });
+  const { T, key, step } = boot({ ctx }); step(2); for (const k of ['s', 's', 's', 's', 's', 's', 'Enter']) key(k); T.st = 'play'; T.G.lap = 5;
+  const lanes = () => { rects = []; T.P.inv = 9; T.P.hp = T.P.max; step(1); return LANES.filter(y => rects.some(q => q[1] === y && q[2] === 384 && q[4] === '#ffffff')).length };
+  for (const bio of ['SKYWARD CITADEL', 'VOLCANIC CALDERA']) for (const st of [21, 22, 23, 24, 25]) { T.G.stage = st; T.G.bio[21] = bio; assert.equal(lanes(), bio === 'SKYWARD CITADEL' ? 5 : 0, bio + ' ' + st) }
+  T.G.bio[21] = 'SKYWARD CITADEL'; T.G.stage = 25; T.en.length = 0; T.G.phase = 'boss'; T.spawnBoss('chimera'); assert.equal(lanes(), 5);
 });

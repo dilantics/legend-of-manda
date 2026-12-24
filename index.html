@@ -310,10 +310,10 @@ let sleighs=[];
 let dams=[],slams=[],P,G,bul,eb,en,pt,pk,hz,cn,mines,snacks,puddles,allies,fx,chest,slot,shop,swap,bag,setup,pausePage=0;
 try{best=+localStorage.getItem('fl-best')||0}catch(e){}
 const saveBest=()=>{try{localStorage.setItem('fl-best',best)}catch(e){}};
-// stages 1-5 are one fixed biome, CITY PLAINS, on the green city look (Roger 2026-12-21); its music still changes each stage.
+// stages 1-5 are one fixed biome, HILL COUNTRY (Roger 2026-12-24; it was City Plains); its music still changes each stage.
 // Classic and boss rush keep the old 8-palette rotation.
-const CITY_PLAINS={...STAGES[1],name:'CITY PLAINS'};
-const TH=()=>(!G.rush&&biomeOf(G.stage))||(!G.rush&&!G.classic&&G.stage<=5?{...CITY_PLAINS,song:STAGES[(G.stage-1)%STAGES.length].song}:STAGES[(G.stage-1)%STAGES.length]);
+const HILL_COUNTRY={name:'HILL COUNTRY',bg:'#24485a',far:'#2f5a50',plat:'#6b5232',tick:'#8fbf5a',shadow:'#16261c'};
+const TH=()=>(!G.rush&&biomeOf(G.stage))||(!G.rush&&!G.classic&&G.stage<=5?{...HILL_COUNTRY,song:STAGES[(G.stage-1)%STAGES.length].song}:STAGES[(G.stage-1)%STAGES.length]);
 
 // ---------- sound: synthesized with Web Audio ----------
 let AC=null,master=null,noiseBuf=null,muted=false;
@@ -2603,7 +2603,7 @@ const LION={home:300,creep:150,near:62,pounceV:460,reach:160,rest:.6,hop:.22,bac
   stalkT:5.5,rockT:.8,rocksW:84,rocksPast:22,rocksWarn:1.05, // (warning .75 -> 1.05 s, Roger 2026-12-23) rock slides on her while he stalks: the way out is on the side away from him
   tail:[.8,.7,.95,.9],swap:.42,sweepV:760, // Read the Tail: from the 3rd time on he flicks it one way first, then the other
   paws:6,pawAim:.4,pawLock:.55,pawR:32, // Cat's Game
-  drops:3,peb:.5,pebLock:.5,fallV:620,fallR:16,turn:.42, // Ledge Drop
+  balls:9,ballR:12,ballV:235,ballWarn:.6,ballGap:[.85,.75,.65], // Snowballs
   chaseT:8.5,wind:42,jaw:34,gain:34,rockV:200,rockGap:.85}; // The Chase
 const lionBoss=()=>en.find(e=>e.type==='lion'&&!e.fed);
 const lionMid=e=>e.x+e.w/2-(P.x+4);
@@ -2695,21 +2695,20 @@ function lionUpd(e,dt){
       else if(a.ph==='out'&&a.pt<=0){a.paws=[];lionEnd(e);return}
       for(const m of a.paws){m.t+=dt;for(let l=m.l0;l<=m.l1;l++)if(onLane(l,m.x,LION.pawR+2))hurt(e)}}
   }else if(a.id==='a3'){
-    // E, LEDGE DROP: he climbs out of sight. Pebbles fall above her, stop following, and he drops down that line to her platform.
-    // Then he turns on her: facing him makes him back off, else he pounces. 3 times
-    const up=()=>{a.ph='up';a.pt=.35;a.sy=e.y;e.swoop=1;e.crouch=0;sfx('pounce')};
-    if(!a.ph){a.k=0;say('LEDGE DROP','WATCH THE PEBBLES, THEN TURN ROUND',C.hp);up()}
-    if(a.ph==='up'){e.y=a.sy+(-10-a.sy)*clamp(1-a.pt/.35,0,1);if(a.pt<=0){e.hidden=1;a.ph='peb';a.pt=LION.peb}}
-    else if(a.ph==='peb'){a.x=P.x+4;if(a.pt<=0){a.ph='lock';a.pt=LION.pebLock;a.lane=at();sfx('hiss')}}
-    else if(a.ph==='lock'){if(a.pt<=0){a.ph='fall';e.hidden=0;e.x=a.x-e.w/2;e.y=4;a.cr=0}}
-    else if(a.ph==='fall'){e.y=Math.min(L[a.lane],e.y+LION.fallV*dt);e.lane=laneAt(e.y);
-      while(a.cr<a.lane&&e.y>=L[a.cr]){burst(a.x,L[a.cr]-2,'#a88a6a',6);a.cr++}
-      if(Math.abs(P.x+4-a.x)<LION.fallR+3&&P.y>e.y-e.h&&P.y-18<e.y)hurt(e);
-      if(e.y>=L[a.lane]){e.lane=a.lane;e.x=clamp(e.x,2,W-e.w-4);shake=Math.max(shake,.2);sfx('thud');a.ph='turn';a.pt=LION.turn;e.crouch=1;e.face=lionMid(e)>0?-1:1;e.swoop=1}}
-    else if(a.ph==='turn'){e.face=lionMid(e)>0?-1:1;if(a.pt<=0){e.crouch=0;
-      if(lionSeen(e)){e.caught=.5;sfx('tink');a.ph='rest';a.pt=.35}else{a.ph='pounce';a.p={dir:e.face,d:0};sfx('lunge')}}}
-    else if(a.ph==='pounce'){if(lionPounce(e,a.p,dt)){a.ph='rest';a.pt=.35}}
-    else if(a.ph==='rest'&&a.pt<=0){e.caught=0;if(++a.k<LION.drops)up();else lionEnd(e)}
+    // E, SNOWBALLS (Roger 2026-12-24, instead of Ledge Drop: one plain attack in a busy fight). From the right edge he bats big snowballs down her
+    // platform, 9 of them, a little quicker every 3. Every other one brings a second ball on one platform next to hers, so the other side is always free.
+    // Each sits at the edge for .6 s first. He stays there, in reach of her food, and which way she faces doesn't matter
+    if(!a.ph){a.ph='get';a.k=0;a.balls=[];say('SNOWBALLS','HOP OUT OF THEIR WAY',C.hp);lionLeap(e,W-e.w-6,at(),.4)}
+    if(a.ph==='get'){if(lionAir(e,dt)){a.ph='roll';a.pt=.15}}
+    else{e.face=-1;e.crouch=0;
+      if(e.leap&&lionAir(e,dt))e.leap=null;
+      if(a.ph==='roll'&&a.pt<=0&&!e.leap){if(a.k>=LION.balls)a.ph='out';else{
+        const l=at(),n=a.k%2?pick([l-1,l+1].filter(q=>q>=0&&q<5&&(l+l-q>=0&&l+l-q<5))):null; // never a second one on the top or bottom platform: there is only one way out
+        for(const q of n==null?[l]:[l,n])a.balls.push({lane:q,x:W-LION.ballR-2,w:LION.ballWarn,t:0,k:a.k});
+        if(e.lane!==l){lionLeap(e,W-e.w-6,l,.25,12);e.face=-1}a.pt=LION.ballGap[Math.floor(a.k/3)];a.k++;sfx('windup')}}
+      for(const b of a.balls){if(b.w>0){if((b.w-=dt)<=0)sfx('roll')}else{b.x-=LION.ballV*dt;b.t+=dt;if(onLane(b.lane,b.x,LION.ballR+1))hurt('A SNOWBALL')}}
+      a.balls=a.balls.filter(b=>b.x>-LION.ballR-4);
+      if(a.ph==='out'&&!a.balls.length)lionEnd(e)}
   }else{
     // R, THE CHASE: an avalanche comes down behind her with him in front of it. She has to keep running right while boulders roll at her.
     // Each boulder that hits her lets him gain ground
@@ -2805,7 +2804,7 @@ function coyoteUpd(e,dt){
     else if(a.ph==='pack'){a.pt-=dt;if(a.pt<=0&&!a.sent){a.sent=1;for(let l=0;l<5;l++)if(l!==a.safe){mk('pup',l,W+4+rnd(0,10));en[en.length-1].sp=240}sfx('bark')}if(a.sent&&a.pt<=-1.2)bossEnd(e)}
   }
 }
-// ---------- THE ALLEY RACCOON (id alleyraccoon): City Plains boss, designed with Roger 2026-12-22 ----------
+// ---------- THE ALLEY RACCOON (id alleyraccoon): Hill Country boss, designed with Roger 2026-12-22 ----------
 // peels, falling trash and bouncing bags live on the boss itself (e.rac), so they vanish with it
 const RAC={gap:3,
   lidWarn:.8,lidV:[170,235,300,340],lidBack:340,lidNeed:[1,2,3],lidWin:3,lidThrows:3,lidHold:.35,lidWall:.45,lidDaze:2,
@@ -5342,20 +5341,33 @@ function polarUpd(e,dt){
     else if(a.ph==='dash'){e.x-=BEAR.dashV*dt;if(e.x<-e.w-6){a.k++;a.ph='wait';a.pt=a.k===2?.6:BEAR.eyesAt;e.hidden=1;e.swoop=1;e.charge=0;e.x=e.home}}
   }
 }
-// the thin ice itself, in place of the platforms
-// Roger 2026-12-23: thin blue ice. A step leaves a small crack, after 1 s it runs right across, and just before 2 s the section is in loose, shaking
-// pieces. A broken section is not drawn at all until it is back
+// the thin ice itself, in place of the platforms: every section is a small iceberg with snow on top (Roger 2026-12-24)
+// A step cracks it down from the top at once, after 1 s it is split into 4 pieces, just before 2 s they shake loose, and when it breaks they tumble
+// down and fade. Then there is nothing there until it is back
 const iceLook=q=>q.st===2?'gone':q.st!==1?'whole':q.t>ICE.crack/2?'crack':q.t>ICE.loose?'split':'loose';
+const BERG_CUT=[0,8,15,23,31],BERG_H=17,BERG_FALL=.55; // where it splits, how tall one is, seconds the pieces take to fall
+function paintBerg(b,v,look,i0,i1,w){ // columns i0 to i1 of iceberg number v
+  const n=w-1,p=7+v*4,q=(p+15)%n,pale=look!=='whole'&&look!=='crack';
+  for(let x=i0;x<i1;x++){
+    const d=Math.max(4,Math.round(Math.min(Math.max(7,16-Math.abs(x-p)*.85,13-Math.abs(x-q)*1.1),6+Math.min(x,n-x)*2.2))),snow=3+((x*7+v*5)%9<3?2:0)+((x*7+v*5)%9===0?1:0);
+    b(x,0,1,1,'#ffffff');b(x,1,1,Math.min(d,snow),'#e6f6ff');
+    if(d>snow+1)b(x,snow+1,1,d-snow-1,x<p-1||(x>q-6&&x<q)?(pale?'#c2e6fa':'#9cd8f8'):(pale?'#9ccdec':'#62b4e8'));
+    if(d>9)b(x,9,1,d-9,pale?'#74aed8':'#3a8ccc');b(x,d,1,1,'#17507e')}
+  const D='#0c2744',line=(pts,wd)=>{for(let i=1;i<pts.length;i++){const[a,e]=pts[i-1],[f,g]=pts[i];for(let k=0;k<=8;k++){const x=Math.round(a+(f-a)*k/8),y=Math.round(e+(g-e)*k/8);if(x>=i0&&x<i1-1)b(x,y,wd,1,D)}}};
+  if(look==='crack'){b(13,0,5,1,D);b(14,1,3,1,D);line([[15,1],[12,4],[17,7],[14,11]],2);line([[12,4],[6,3],[3,5]],1);line([[17,7],[23,5],[27,6]],1)} // one crack from the top, with two arms
+  if(pale)for(const x of[i0,i1-1])if(x>0&&x<n)for(let y=0;y<13;y++)b(x,y,1,1,y%5===2?'#2c6a9c':D) // broken edges
+}
+function drawBerg(x,y,v,look,w=31){
+  if(look==='whole'||look==='crack'){blit('berg:'+v+look+w,w,BERG_H+1,x,y,b=>paintBerg(b,v,look,0,w,w));return}
+  for(let i=0;i<4;i++)bergPiece(x,y,v,i)}
+const bergPiece=(x,y,v,i)=>{const a=BERG_CUT[i],z=BERG_CUT[i+1]-(i<3?1:0);blit('bergbit:'+v+i,z-a,BERG_H+1,x+a,y,b=>paintBerg((bx,...o)=>b(bx-a,...o),v,'split',a,z,31))};
 function drawIce(e){
-  const D='#0e2c4c',tile=(x,y,w,m)=>{box(x,y,w,1,'#e2f8ff');box(x,y+1,w,2,m);box(x,y+3,w,1,'#1f6cb0')};
   for(let l=0;l<5;l++){const y=L[l];
-    for(let c=0;c<ICE.cols;c++){const x=c*ICE.w+1,w=ICE.w-2,k=iceLook(e.ice[l][c]);
-      if(k==='gone')continue;
-      if(k==='loose'){for(let i=0;i<4;i++)tile(x+i*8,y+R(Math.sin(blink*46+i*2.3+c))+(i%2),6,'#c4e4f4');continue} // 4 loose pieces
-      tile(x,y,w,k==='split'?'#94d0f0':'#46a8ea');
-      if(k==='crack'){const m=x+14;box(m,y,1,2,D);box(m+1,y+1,2,1,D);box(m-2,y+2,2,1,D);box(m-1,y-1,1,1,'#ffffff')}
-      if(k==='split'){for(const [dx,h] of[[4,3],[11,4],[17,4],[25,3]]){box(x+dx,y,1,h,D);box(x+dx+1,y+1,2,1,D);box(x+dx-2,y+2,2,1,D)}box(x+7,y+1,4,1,D);box(x+19,y+2,6,1,D);for(const dx of[6,15,22])box(x+dx,y-1,2,1,'#ffffff')}}
-    const x0=ICE.cols*ICE.w;box(x0,y,W-x0,6,'#3a6a94');box(x0,y,W-x0,4,'#d8ecf8');box(x0,y,W-x0,1,'#fff')} // his ledge is solid
+    for(let c=0;c<ICE.cols;c++){const x=c*ICE.w+1,o=e.ice[l][c],k=iceLook(o),v=(l*3+c*2)%5;
+      if(k==='gone'){const t=ICE.back-o.t;if(t>=0&&t<BERG_FALL){const f=t/BERG_FALL;c2a(1-f);for(let i=0;i<4;i++)bergPiece(x+R((i-1.5)*f*7),y+R(f*f*(26+i%2*10)),v,i);c2a(1)}continue}
+      if(k==='loose'){for(let i=0;i<4;i++)bergPiece(x+R((i-1.5)*.9),y+R(Math.sin(blink*30+i*2.3+c)),v,i);continue} // 4 loose pieces
+      drawBerg(x,y,v,k)}
+    drawBerg(ICE.cols*ICE.w,y,4,'whole',W-ICE.cols*ICE.w)} // his ledge is solid
 }
 const c2a=v=>{c.globalAlpha=v};
 function drawSpikes(){box(0,H-3,W,3,'#4a1420');for(let x=0;x<W;x+=8){const h=9+(x*7%5);for(let i=0;i<h;i++){const w=Math.max(1,R(7*(1-i/h)));box(x+4-(w>>1),H-1-i,w,1,i>h-4?'#ff5a5a':i%3?'#bce0f4':'#ffffff')}}}
@@ -5647,17 +5659,21 @@ function drawQueenFx(){
     }
   }
 }
+// a big snowball: it swells at the edge, then rolls left; its dents turn with it
+function drawSnowball(b){const k=b.w>0?.55+.45*(1-b.w/LION.ballWarn):1,q=R(LION.ballR*k),x=R(b.x),y=R(L[b.lane]-q+1),t=-b.t*LION.ballV/LION.ballR;
+  for(let j=-q;j<=q;j++){const w=R(Math.sqrt(q*q-j*j));box(x-w-1,y+j,w*2+3,1,'#3a5a7a')}
+  for(let j=1-q;j<q;j++){const w=R(Math.sqrt((q-1)*(q-1)-j*j));box(x-w,y+j,w*2+1,1,j<-q*.35?'#ffffff':j<q*.45?'#e4f0fa':'#b4cee4')}
+  for(const[o,d]of[[0,.55],[2.1,.6],[4.2,.5]])box(R(x+Math.cos(t+o)*q*d)-1,R(y+Math.sin(t+o)*q*d)-1,3,2,'#8fb0cc')
+}
 function drawLionFx(){
   const e=lionBoss();if(!e||!e.in)return;const on=Math.floor(blink*8)%2,a=e.atk,g=(x,y,w,h,col,al)=>{c.globalAlpha=al;box(R(x),R(y),R(w),R(h),col);c.globalAlpha=1};
   const f=P.face||1,seen=lionSeen(e),mx=R(e.x+e.w/2),ty=R(e.y-e.h);
   // what she sees: a fan of light on the side she faces
-  if(!a||a.id==='a3')for(let i=0;i<7;i++){const w=12+i*7;g(f>0?P.x+12+i*14:P.x-4-i*14-14,P.y-9-w/2,14,w,'#fff4c0',.12-i*.014)}
-  if(!e.hidden&&!e.leap&&(!a||(a.id==='a3'&&a.ph==='turn'))){
+  if(!a)for(let i=0;i<7;i++){const w=12+i*7;g(f>0?P.x+12+i*14:P.x-4-i*14-14,P.y-9-w/2,14,w,'#fff4c0',.12-i*.014)}
+  if(!e.hidden&&!e.leap&&!a){
     if(seen){box(mx-5,ty-12,10,5,'#fff');box(mx-6,ty-11,12,3,'#fff');box(mx-1,ty-12,3,5,D0)} // an open eye: he is watched, and frozen
     else if(e.crouch)txt('!!',mx,ty-14,on?'#fff':C.hp,8,'center');else if(e.creep)txt('!',mx,ty-14,C.hp,8,'center')}
   if(!a&&e.crouch&&!seen)g(P.x+4-e.w/2,L[P.lane]-20,e.w,20,C.hp,.16+.16*on);if(e.pc&&e.pc.ph==='fly'&&e.leap)g(e.leap.x,L[e.leap.lane]-20,e.w,20,C.hp,.3+.16*on); // where he will land
-  const p=a&&a.id==='a3'&&a.ph==='turn'&&!seen?{x:e.x,dir:e.face,lane:e.lane}:null;
-  if(p)g(p.dir>0?p.x+e.w:p.x-LION.reach,L[p.lane]-16,LION.reach,14,C.hp,.16+.16*on);
   if(e.slide){const s=e.slide,x0=Math.max(0,s.x),w=Math.min(W,s.x+s.w)-x0;if(!s.go){g(x0,TOP,w,H-TOP,C.hp,.1+.1*on);for(let i=0;i<7;i++)box(R(x0+4+(i*11)%(w-6)),R(TOP+((s.t*150+i*37)%60)),2,2,'#a8a0a0')}
     else for(let i=0;i<18;i++){const y=TOP+((s.t*520+i*53)%(H-TOP)),x=x0+((i*23)%Math.max(1,w-12));box(R(x),R(y),12,10,'#6a6470');box(R(x)+1,R(y),8,4,'#9a94a0')}}
   if(!a)return;
@@ -5672,8 +5688,7 @@ function drawLionFx(){
     for(const m of a.paws||[])paw(m,1);
     if(a.ph==='aim'){const l=a.l==null?P.lane:a.l;g(P.x+4-LION.pawR,L[l]-4,64,4,'#000',.45);g(P.x+4-20,L[l]-6,40,2,'#000',.35)}
     if(a.mk){const m=a.mk;for(let l=m.l0;l<=m.l1;l++){g(m.x-LION.pawR,L[l]-18,64,18,C.hp,.2+.2*on);g(m.x-LION.pawR,L[l]-4,64,4,'#000',.6)}}}
-  if(a.id==='a3'&&(a.ph==='peb'||a.ph==='lock')){const lk=a.ph==='lock';g(a.x-LION.fallR,TOP,LION.fallR*2,H-TOP-(H-L[lk?a.lane:P.lane]),lk?C.hp:'#d8c0a0',lk?.18+.14*on:.1);
-    for(let i=0;i<8;i++)box(R(a.x-14+((i*11)%28)),R(TOP+((blink*180+i*41)%(P.y-TOP))),i%3?2:3,i%3?2:3,i%2?'#a88a6a':'#d8c0a0')}
+  if(a.id==='a3'){for(const b of a.balls||[])if(b.w>0)g(0,L[b.lane]-16,W,14,C.hp,.16);for(const b of a.balls||[])drawSnowball(b)} // the platforms it will roll down are red, steady
   if(a.id==='r1'&&a.jaw>-10){const x=a.jaw-26; // the avalanche right behind him
     for(let l=0;l<11;l++){const y=TOP+l*18,b=R(x+Math.sin(blink*9+l*1.7)*6);box(0,y,Math.max(0,b),18,'#dfe8f4');box(Math.max(0,b-8),y+3,Math.max(0,Math.min(b,16)),12,'#fff');if((l+Math.floor(blink*10))%3===0)box(b+4,y+6,4,4,'#fff')}
     for(const r of a.rocks){const y=L[r.lane],k=Math.floor(r.x/8)%2;box(R(r.x)-8,y-14,16,14,'#4a4650');box(R(r.x)-9,y-11,18,8,'#4a4650');box(R(r.x)-7,y-13,14,11,'#7a7480');box(R(r.x)-(k?5:0),y-11,5,4,'#a8a0a8');box(R(r.x)+(k?1:-5),y-6,3,2,'#4a4650')}
@@ -6465,6 +6480,10 @@ const HATS=[
 const SHIRTS=[
   {id:'',name:'WHITE SHIRT',art:'1 -11 7 6 #f4f4f4,1 -6 7 1 #cfcfde'},
   {id:'hearts',name:'HEART SHIRT',art:'1 -11 7 6 #d8303e,1 -10 1 2 #ffffff,3 -10 1 2 #ffffff,2 -9 1 2 #ffffff,5 -9 1 2 #ffffff,7 -9 1 2 #ffffff,6 -8 1 2 #ffffff'},
+  {id:'purple',name:'PURPLE STRIPES',art:'1 -11 7 6 #9a4ae0,2 -11 1 6 #17131f,4 -11 1 6 #17131f,6 -11 1 6 #17131f'},
+  {id:'suit',name:'SUIT + BLUE TIE',art:'1 -11 7 6 #3b3e50,3 -11 3 2 #ffffff,3 -9 1 1 #ffffff,5 -9 1 1 #ffffff,4 -11 1 5 #2f7be8,1 -11 1 6 #2b2d3c,2 -5 2 5 #3b3e50,5 -5 2 5 #3b3e50,2 -1 2 1 #14111f,5 -1 2 1 #14111f'},
+  {id:'stitch',name:'GREEN STITCHES',art:'1 -11 7 6 #1d5a34,2 -11 1 1 #86dc92,2 -9 1 1 #86dc92,2 -7 1 1 #86dc92'},
+  {id:'longhorn',name:'LONGHORN SHIRT',art:'1 -11 7 6 #bf5700,1 -11 1 1 #ffffff,7 -11 1 1 #ffffff,1 -10 7 1 #ffffff,3 -9 3 1 #ffffff,3 -8 3 1 #ffffff,4 -7 1 1 #ffffff'},
   {id:'stripes',name:'RED STRIPES',art:'1 -11 7 6 #f4f4f4,1 -10 7 1 #d83a4a,1 -8 7 1 #d83a4a,1 -6 7 1 #d83a4a'},
   {id:'flannel',name:'FLANNEL',hint:'BEAT A STAGE 10 BOSS',need:()=>WARD.tb>=10,art:'1 -11 7 6 #b8323a,2 -11 1 6 #5a1420,5 -11 1 6 #5a1420,1 -9 7 1 #5a1420,1 -6 7 1 #5a1420'},
   {id:'ranger',name:'RANGER SHIRT',hint:'BEAT A STAGE 15 BOSS',need:()=>WARD.tb>=15,art:'1 -11 7 6 #c8b070,1 -6 7 1 #5a3a1c,3 -11 3 1 #3f8a4a,5 -9 2 2 #e8d8a0'},
@@ -6513,7 +6532,7 @@ function wardSeed(){
   WARD.st=Math.max(WARD.st,...rs.map(r=>+r.stage||0));
   WARD.tb=Math.max(WARD.tb,WARD.w?25:0,WARD.st?Math.floor((WARD.st-1)/5)*5:0);
   const g=G;G=null;wardCheck();G=g; // quietly
-  if(WARD.got.length>3){WARD.nw=1;saveWard()}
+  if(wardAll().some(d=>d.id&&(d.boss||d.need)&&wardOpen(d))){WARD.nw=1;saveWard()}
 }
 // dev runs unlock nothing
 function wardBoss(id){if(G.dev)return;WARD.f++;if(HATD[id]&&!WARD.b.includes(id))WARD.b.push(id);if(!G.rush){WARD.tb=Math.max(WARD.tb,G.stage);WARD.st=Math.max(WARD.st,G.stage)}wardCheck()}
@@ -7368,131 +7387,55 @@ function drawBossFx(){
   }
   if(dropped.length&&on){const d=dropped[0];box(0,22,W,11,'rgba(80,10,20,.85)');txt('^ GRAB YOUR '+WD[d.id].name+' ON THE TOP PLATFORM ^',W/2,24,C.gold,8,'center')}
 }
-// ---- biome backdrops (Roger's Gemini export, biomes/all-biome-backdrops.js): two parallax layers behind the lanes.
-// Only the 7 live biomes; stages 1-5, classic and boss rush keep the old towers. Drawn inside the picture (TOP offset already set).
-// 1. Redwood Burrows (redwood) — Stages 6-10, Boss: rootmaw
-function backdrop_redwood(T, scroll, blink) {
-  const farS = scroll * 0.15, nearS = scroll * 0.35;
-  // Far layer: towering distant redwood trunks with subtle bark shadow
-  for (let i = 0; i < 8; i++) {
-    const x = R(((i * 60 - farS) % 480 + 480) % 480 - 40);
-    const w = 20 + (i * 11) % 14;
-    box(x, 0, w, H, T.far);
-    box(x + w - 4, 0, 4, H, T.shadow);
-  }
-  // Near layer: thicker foreground trunks with burrow hollows & root flares
-  for (let i = 0; i < 5; i++) {
-    const x = R(((i * 96 - nearS) % 480 + 480) % 480 - 48);
-    const w = 26 + (i * 7) % 12;
-    box(x, 0, w, H, '#241810');
-    box(x + 2, 0, 3, H, T.far); // faint bark ridge
-    // Burrow hollow opening low in the trunk (away from top HUD)
-    const hy = 132 + (i % 2) * 36;
-    box(x + 6, hy, w - 12, 14, T.shadow);
-    box(x + 8, hy - 2, w - 16, 2, T.shadow);
-    // Root flare at bottom
-    box(x - 6, H - 14, w + 12, 14, '#241810');
-    // Hanging vine swaying gently
-    const sway = R(Math.sin(blink * 1.4 + i) * 1.5);
-    box(x + w + 2 + sway, 18, 2, 22 + (i % 3) * 8, '#3a2a1c');
-  }
-  // Subtle drifting pollen / sawdust motes
-  c.fillStyle = T.tick;
-  c.globalAlpha = 0.25;
-  for (let i = 0; i < 10; i++) {
-    const mx = R(((i * 53 - farS * 0.6) % 480 + 480) % 480 - 20);
-    const my = R(24 + ((i * 29 + blink * 6) % 160));
-    c.fillRect(mx, my, 2, 2);
-  }
-  c.globalAlpha = 1;
+// ---- biome backdrops: baked scenery behind the lanes. Classic and boss rush keep the old towers. Drawn inside the picture (TOP offset already set).
+// Every live biome has one, and stages 1-5 are the hills; classic and boss rush keep the old towers. Drawn inside the picture (TOP offset already set).
+// 0. Hill Country — stages 1-5, boss: alleyraccoon. Rolling hills and farmland (Roger 2026-12-24).
+// Each layer is one 480 px loop baked once, then slid along; only the clouds, windmill sails and drifting seeds move on their own.
+const HILL_COL={sky:['#24485a','#2c566a','#386678','#487884'],sun:'#f0dc9a',cloud:'#7fa4ac',far:'#3a6a62',farRim:'#447a6c',mid:'#3c7044',midRim:'#5a9450',wheat:'#a08c44',crop:'#2e5c38',hedge:'#24482c',near:'#2a5a34',nearRim:'#4c8840',barn:'#96382c',barnDoor:'#33201c',roof:'#4a3430',silo:'#a8a090',trim:'#e0d8c0',fence:'#8a6c48',hay:'#c09a48',hayDark:'#8a6a2c',sheep:'#a4ac98',furrow:'#234e2e'};
+const HILLY=(x,b,a1,a2,p)=>{const k=Math.PI*2*x/480;return R(b+Math.sin(k*2+p)*a1+Math.sin(k*3+p*2.3)*a2+Math.sin(k*5+p)*1.5)};
+const HILL_FAR=x=>HILLY(x,84,9,6,.6),HILL_MID=x=>HILLY(x,116,11,6,2.4),HILL_NEAR=x=>HILLY(x,158,9,5,4.1);
+const HILL_MILLS=[[176,.4],[404,1.1]]; // windmills on the middle hills: x, turn offset
+function hillLayer(b,f,top,body,rim){for(let x=0;x<480;x+=2){const y=f(x);b(x,y,2,H-y,body);b(x,y,2,2,rim)}}
+function hillTree(b,x,y,s,dark,lit){b(x-1,y-4,2,5,'#2c2018');b(x-s,y-4-s,s*2,s,dark);b(x-s+1,y-6-s,s*2-2,2,dark);b(x-s+1,y-4-s,s-1,2,lit)}
+function hillFarArt(b,K){
+  hillLayer(b,HILL_FAR,0,K.far,K.farRim);
+  for(let i=0;i<16;i++){const x=(i*61+17)%470+5,y=HILL_FAR(x);b(x-2,y-3,5,4,K.farRim);b(x-1,y-4,3,1,K.farRim)} // a far tree line
 }
-
-// 2. Whispering Marsh (marsh) — Stages 6-10, Boss: gator
-function backdrop_marsh(T, scroll, blink) {
-  const farS = scroll * 0.15, nearS = scroll * 0.35;
-  // Far layer: misty cypress silhouettes
-  for (let i = 0; i < 8; i++) {
-    const x = R(((i * 60 - farS) % 480 + 480) % 480 - 40);
-    const w = 12 + (i * 5) % 10;
-    const h = 120 + (i * 29) % 50;
-    box(x, H - h, w, h, T.far);
-    box(x - 10, H - h, w + 20, 8, T.far); // flat canopy
-    box(x - 6, H - h + 8, 2, 14, T.far);  // hanging moss
-    box(x + w + 4, H - h + 8, 2, 18, T.far);
+function hillMidArt(b,K){
+  hillLayer(b,HILL_MID,0,K.mid,K.midRim);
+  // patchwork fields that follow the slope, each with its own crop rows and a hedge on its edge
+  const F=[[10,70,K.wheat,1],[130,56,K.crop,0],[196,62,K.wheat,0],[262,54,K.crop,1],[372,76,K.wheat,1]];
+  for(const[fx,fw,col,v]of F){
+    for(let x=fx;x<fx+fw;x+=2){const y=HILL_MID(x)+9;b(x,y,2,24,col);if(v?((x-fx)%8<2):0)b(x,y,2,24,K.mid);if(!v)for(let r=4;r<24;r+=5)b(x,y+r,2,1,K.mid);b(x,y-1,2,1,K.hedge);b(x,y+24,2,1,K.hedge)}
+    for(const x of[fx-2,fx+fw]){const y=HILL_MID(x)+7;b(x,y,2,28,K.hedge)}
   }
-  // Low mist band across the lower bayou
-  c.globalAlpha = 0.22;
-  box(0, 140, W, 24, T.far);
-  box(0, 174, W, 22, T.plat);
-  c.globalAlpha = 1;
-  // Near layer: buttressed trunks & cattail reeds swaying
-  for (let i = 0; i < 6; i++) {
-    const x = R(((i * 80 - nearS) % 480 + 480) % 480 - 30);
-    const sway = R(Math.sin(blink * 1.8 + i * 1.3) * 1.5);
-    // Reed clump
-    box(x + sway, 168, 2, 32, T.shadow);
-    box(x - 1 + sway, 164, 4, 7, '#253831'); // cattail head
-    box(x + 8 - sway, 174, 2, 26, T.shadow);
-    box(x + 7 - sway, 170, 4, 6, '#253831');
-    // Occasional cypress stump shadow
-    if (i % 2 === 0) {
-      box(x + 28, 128, 14, 72, T.shadow);
-      box(x + 24, 184, 22, 16, T.shadow);
-    }
-  }
-  // Subtle drifting fireflies
-  for (let i = 0; i < 8; i++) {
-    const pulse = 0.15 + 0.35 * (0.5 + 0.5 * Math.sin(blink * 2.5 + i * 2.1));
-    const fx = R(((i * 67 - farS * 0.5) % 480 + 480) % 480 - 20);
-    const fy = R(40 + ((i * 37 + Math.sin(blink + i) * 8) % 140));
-    c.globalAlpha = pulse;
-    box(fx, fy, 2, 2, '#9ee09e');
-  }
-  c.globalAlpha = 1;
+  // a red barn with its silo
+  {const x=226,y=HILL_MID(238)+3;b(x+25,y-20,7,20,K.silo);b(x+26,y-22,5,2,K.roof);b(x,y-12,24,13,K.barn);b(x+2,y-15,20,3,K.roof);b(x+5,y-18,14,3,K.roof);b(x+9,y-8,6,9,K.barnDoor);b(x+11,y-14,2,2,K.trim);b(x+9,y-9,6,1,K.trim)}
+  for(const[x]of HILL_MILLS){const y=HILL_MID(x)+3;b(x-4,y-8,8,8,K.silo);b(x-3,y-18,6,10,K.silo);b(x-3,y-21,6,3,K.roof);b(x-1,y-4,2,4,K.barnDoor)}
+  for(const x of[52,100,150,284,300,446])hillTree(b,x,HILL_MID(x)+2,5,K.hedge,K.midRim);
 }
-
-// 3. Coral Shallows (shallows) — Stages 11-15, Boss: octopus
-function backdrop_shallows(T, scroll, blink) {
-  const farS = scroll * 0.15, nearS = scroll * 0.35;
-  // Soft sunlit caustic rays slanting down from the top
-  c.globalAlpha = 0.08;
-  for (let i = 0; i < 5; i++) {
-    const rx = R(((i * 96 - farS * 0.4) % 480 + 480) % 480 - 40);
-    for (let s = 0; s < 6; s++) {
-      box(rx + s * 6, s * 30, 18 - s, 30, T.tick);
-    }
-  }
-  c.globalAlpha = 1;
-  // Far layer: rounded coral reef domes & sea pillars
-  for (let i = 0; i < 8; i++) {
-    const x = R(((i * 60 - farS) % 480 + 480) % 480 - 40);
-    const h = 48 + (i * 23) % 64;
-    const w = 22 + (i * 9) % 16;
-    box(x, H - h, w, h, T.far);
-    box(x + 4, H - h - 6, w - 8, 6, T.far);
-  }
-  // Near layer: branching staghorn coral & swaying kelp
-  for (let i = 0; i < 6; i++) {
-    const x = R(((i * 80 - nearS) % 480 + 480) % 480 - 30);
-    const sway = R(Math.sin(blink * 2.0 + i) * 2);
-    // Kelp frond
-    for (let k = 0; k < 5; k++) {
-      box(x + R(sway * (k / 4)), H - 20 - k * 14, 3, 14, T.shadow);
-    }
-    // Staghorn silhouette
-    box(x + 32, H - 46, 6, 46, '#0b222c');
-    box(x + 26, H - 36, 6, 12, '#0b222c');
-    box(x + 38, H - 40, 6, 14, '#0b222c');
-  }
-  // Rising tiny bubbles
-  c.fillStyle = T.tick;
-  c.globalAlpha = 0.25;
-  for (let i = 0; i < 10; i++) {
-    const bx = R(((i * 51 - nearS * 0.3) % 480 + 480) % 480 - 20);
-    const by = R(H - ((blink * 18 + i * 27) % H));
-    c.fillRect(bx, by, 2, 2);
-  }
-  c.globalAlpha = 1;
+function hillNearArt(b,K){
+  hillLayer(b,HILL_NEAR,0,K.near,K.nearRim);
+  for(let i=0;i<30;i++){const x=(i*37+11)%478,y=HILL_NEAR(x)+8+(i*13)%30;b(x,y,2,1,K.nearRim);b(x+1,y-1,1,1,K.nearRim)} // grass tufts
+  for(let x=0;x<200;x+=12){const y=HILL_NEAR(x);b(x,y-8,2,9,K.fence);if(x<192)for(let s=0;s<12;s+=2){const q=HILL_NEAR(x+s);b(x+s,q-7,2,1,K.fence);b(x+s,q-4,2,1,K.fence)}} // rail fence
+  for(const x of[238,256,404]){const y=HILL_NEAR(x)+2;b(x+2,y-9,6,9,K.hay);b(x+1,y-8,8,7,K.hay);b(x,y-6,10,4,K.hay);b(x+3,y-6,4,4,K.hayDark);b(x+4,y-5,2,2,K.hay)} // round bales
+  for(let q=0;q<4;q++)for(let x=0;x<480;x+=2)b(x,HILL_NEAR(x)+18+q*8+q*q,2,1+(q>1),K.furrow); // ploughed rows that follow the slope
+  for(const x of[306,322,366]){const y=HILL_NEAR(x)+1;b(x,y-4,5,3,K.sheep);b(x-1,y-4,2,2,K.barnDoor);b(x+1,y-1,1,1,K.barnDoor);b(x+4,y-1,1,1,K.barnDoor)} // tiny far-off sheep, too small to mistake for a hungry animal
+  for(const x of[220,448])hillTree(b,x,HILL_NEAR(x)+2,8,K.hedge,K.nearRim);
+}
+function backdrop_hills(T,scroll,blink){
+  const K=HILL_COL,wrap=(x,s)=>((x-s)%480+480)%480;
+  for(let i=0;i<4;i++)box(0,20+i*22,W,H,K.sky[i]); // sky, paler toward the hills
+  box(290,30,14,14,K.sun);box(288,33,18,8,K.sun);box(293,27,8,20,K.sun);
+  for(let i=0;i<5;i++){const x=R(wrap(i*96+(i%2)*30,scroll*.06))-50,y=26+(i*17)%34;box(x,y,34,4,K.cloud);box(x+6,y-3,18,3,K.cloud);box(x+11,y-5,8,2,K.cloud)}
+  const lay=(id,art,s,top)=>{const o=R(((scroll*s)%480+480)%480),g=baked('hills:'+id,480,H,b=>art(b,K));
+    for(const x of[-o,480-o])if(x<W){if(g)c.drawImage(g,x,0,480,H);else art((a,y,w,h,col)=>{if(x+a<W&&x+a+w>0)box(x+a,y,w,h,col)},K)}};
+  lay('far',hillFarArt,.1);lay('mid',hillMidArt,.2);
+  for(const[mx,p]of HILL_MILLS){const x=R(wrap(mx+40,R(scroll*.2)))-40,y=HILL_MID(mx)-16,a=blink*.35+p; // slow, dim sails
+    c.globalAlpha=BD_DIM;
+    for(let q=0;q<4;q++)for(let r=2;r<13;r+=2)box(R(x+Math.cos(a+q*Math.PI/2)*r)-1,R(y+Math.sin(a+q*Math.PI/2)*r)-1,2,2,K.trim);c.globalAlpha=1}
+  lay('near',hillNearArt,.35);
+  c.globalAlpha=.3;for(let i=0;i<8;i++)box(R(wrap(i*61,scroll*.3))-20,R(40+(i*37)%130+Math.sin(blink*.5+i)*5),1,1,K.trim);c.globalAlpha=1; // dandelion seeds
 }
 
 // 4. Polar Shelf (polar) — Stages 16-20, Boss: polarbear
@@ -7620,275 +7563,305 @@ function drawT3FX(p,x,y,f){
   else if(p.kind==='safe'){c.globalAlpha=.28+(fl?.1:0);box(0,y-16,W,14,'#58ff9a');c.globalAlpha=1;box(0,y-2,W,2,fl?'#d8ffe8':'#58ff9a');box(W/2-14,y-12,28,3,'#d8ffe8')}
 }
 // ---------- backdrops ----------
-function backdrop_taiga(T, scroll, blink){
-  const farS=scroll*0.15,nearS=scroll*0.35;
-  for(let i=0;i<24;i++){const sx=(i*53+7)%W,sy=(i*37)%86;if((i+Math.floor(blink*2))%5)box(sx,sy,1,1,T.tick)}
-  c.globalAlpha=.1;box(0,36,W,10,'#38b878');box(0,46,W,6,'#58a8d8');c.globalAlpha=1;
-  const mc=moon>0?'#ff6a52':'#e6edf6';box(306,20,10,10,mc);box(304,22,14,6,mc);box(308,18,6,14,mc);
-  const pine=(x,base,h,col,tip)=>{box(x+h*.22,base-4,3,4,col);for(let k=0;k<5;k++){const w=R(h*.18+k*h*.13),y0=base-h+R(k*h*.18);box(x+R(h*.3)-R(w/2),y0,w,R(h*.2)+2,col)}if(tip)box(x+R(h*.3)-1,base-h,2,3,tip)};
-  for(let i=0;i<8;i++){const x=R(((i*64-farS)%512+512)%512-40);pine(x,H-26,86+(i*13)%22,T.far,null)}
-  for(let i=0;i<6;i++){const x=R(((i*86-nearS)%516+516)%516-40);pine(x,H,118+(i*17)%26,T.shadow,'#2a3c4c')}
-  for(let i=0;i<26;i++){const sx=R(((i*29+blink*(14+i%4*6))%(W+8))),sy=R((i*47+blink*(26+i%3*8))%H);c.globalAlpha=.55;box(sx,sy,1,1,'#ffffff')}
-  c.globalAlpha=1;
-  if(moon>0){c.globalAlpha=.2*moon;box(0,0,W,H,'#ff1a30');c.globalAlpha=1}
+// ---- livelier biome backdrops (Roger 2026-12-24). Every biome: a banded sky, then three 480 px loops of scenery (far, mid, near) that are
+// painted once (baked) and stand still during a stage (bdView; each stage shows another stretch of them), then a few small slow things that move on their own. Movers stay dim, small and slow, so nothing reads as an
+// animal, a shot or a pickup; drawWorld's wash of sky colour goes over all of it.
+const BD_DIM=.6; // strength of everything that is not baked scenery (Roger 2026-12-24: movers must be very dim, and nothing may travel sideways)
+const bdWrap=x=>((x%480)+480)%480,bdOff=(s,scroll)=>R(bdWrap(scroll*s));
+const bdX=(x,s,scroll)=>bdWrap(x+60-bdOff(s,scroll))-60; // where a spot on a loop is on screen now
+function bdLayer(id,s,scroll,art){
+  const o=bdOff(s,scroll),wb=b=>(x,y,w,h,col)=>{x=R(x);y=R(y);w=R(w);h=R(h);if(w<1||h<1)return;b(x,y,w,h,col);if(x+w>480)b(x-480,y,w,h,col);if(x<0)b(x+480,y,w,h,col)}; // art over the seam is drawn on both ends
+  const g=baked('bd:'+id,480,H,b=>art(wb(b)));
+  c.globalAlpha=1;for(const x of[-o,480-o])if(x<W){if(g)c.drawImage(g,x,0);else art(wb((a,y,w,h,col)=>{if(x+a<W&&x+a+w>0)box(x+a,y,w,h,col)}))}
+  c.globalAlpha=BD_DIM;
 }
-function backdrop_caverns(T, scroll, blink) { // Roger's Gemini backdrop
-  const farS = scroll * 0.15, nearS = scroll * 0.35;
-  for (let i = 0; i < 8; i++) {
-    const x = R(((i * 60 - farS) % 480 + 480) % 480 - 40);
-    const th = 28 + (i * 17) % 34, bh = 38 + (i * 23) % 42;
-    box(x, 0, 22, th, T.far); box(x + 5, th, 12, 10, T.far);
-    box(x + 14, H - bh, 24, bh, T.far); box(x + 20, H - bh - 10, 12, 10, T.far);
-  }
-  for (let i = 0; i < 5; i++) {
-    const x = R(((i * 96 - nearS) % 480 + 480) % 480 - 32);
-    box(x, 0, 16, H, T.shadow); box(x + 2, 0, 4, H, T.far);
-  }
-  for (let i = 0; i < 6; i++) {
-    const cx = R(((i * 80 - farS * 0.8) % 480 + 480) % 480 - 24);
-    const cy = R(H - 26 - (i % 3) * 36);
-    const col = (i % 2 === 0) ? '#68f0e8' : '#d868ff';
-    c.globalAlpha = 0.3 + 0.3 * (0.5 + 0.5 * Math.sin(blink * 2.2 + i * 1.4));
-    box(cx, cy, 6, 14, col); box(cx - 4, cy + 5, 4, 9, col); box(cx + 6, cy + 4, 4, 10, col);
-  }
-  c.globalAlpha = 0.45;
-  for (let i = 0; i < 10; i++) {
-    const gx = R(((i * 49 - nearS * 0.4 + Math.sin(blink * 1.6 + i) * 5) % 480 + 480) % 480 - 20);
-    const gy = R(24 + ((i * 31 + blink * 8) % 164));
-    box(gx, gy, 2, 2, '#68f0e8');
-  }
-  c.globalAlpha = 1;
+function bdSky(id,cols,h=H){ // colour bands from top to bottom
+  const n=cols.length,bh=Math.ceil(h/n);
+  c.globalAlpha=1;blit('bd:sky:'+id,W,H,0,0,b=>{for(let i=0;i<n;i++)b(0,i*bh,W,i===n-1?H-i*bh:bh,cols[i])});
+  c.globalAlpha=BD_DIM;
 }
-function backdrop_bamboo(T, scroll, blink){
-  const farS=scroll*0.15,nearS=scroll*0.35;
-  c.globalAlpha=0.12;
-  for(let i=0;i<4;i++){
-    const lx=R(((i*112-farS*0.4)%480+480)%480-40);
-    for(let s=0;s<6;s++)box(lx+s*5,s*36,16-s,36,T.tick);
-  }
-  c.globalAlpha=1;
-  for(let i=0;i<10;i++){
-    const x=R(((i*48-farS)%480+480)%480-32);
-    const w=6+(i%3)*2;
-    blit('bamboo-far:'+i,w+12,H,x-6,0,b=>{ // a stalk with its rings and leaves
-      b(6,0,w,H,T.far);
-      for(let jy=18;jy<H;jy+=18)b(5,jy,w+2,2,T.plat);
-      if(i%2===0){b(0,28+(i%3)*18,8,3,T.far);b(w+4,54+(i%2)*24,8,3,T.far)}});
-  }
-  for(let i=0;i<6;i++){
-    const x=R(((i*80-nearS)%480+480)%480-32);
-    const w=10+(i%2)*4;
-    blit('bamboo-near:'+i,w+2,H,x-1,0,b=>{b(1,0,w,H,T.shadow);for(let jy=18;jy<H;jy+=18)b(0,jy,w+2,2,'#163020')});
-    const sway=R(Math.sin(blink*1.6+i)*2);
-    box(x+w+sway,40+(i%3)*28,10,3,T.shadow);
-  }
+const bdView=()=>G.stage*430; // where along the loops this stage stands; used in place of the scroll
+const bdHill=(x,b,a1,a2,p)=>{const k=Math.PI*2*x/480;return R(b+Math.sin(k*2+p)*a1+Math.sin(k*3+p*2.3)*a2+Math.sin(k*7+p)*1.5)};
+function bdLand(b,f,body,rim,rh=2){for(let x=0;x<480;x+=2){const y=f(x);b(x,y,2,H-y,body);if(rim)b(x,y,2,rh,rim)}}
+function bdPeaks(b,peaks,base,body,lit,snow){ // pointed mountains: [x, height, half width]; lit on the left, snow on top
+  for(let x=0;x<480;x+=2){let y=base,q=null,e=0;for(const p of peaks){const d=((x-p[0]+720)%480)-240,v=base-p[1]*(1-Math.abs(d)/p[2]);if(v<y){y=v;q=p;e=d}}
+    y=R(y);b(x,y,2,H-y,body);if(!q)continue;const up=(base-y)/q[1];
+    if(e<0&&lit)b(x,y,2,R(6+q[1]*.35*up),lit);if(snow&&up>.6)b(x,y,2,R((up-.6)*q[1]*.8)+2+((x>>1)%3)*2,snow)}
 }
-function backdrop_peak(T, scroll, blink) {
-  const farS = scroll * 0.15, nearS = scroll * 0.35;
-  for (let i = 0; i < 6; i++) {
-    const x = R(((i * 80 - farS) % 480 + 480) % 480 - 40);
-    const h = 76 + (i * 37) % 68;
-    box(x, H - h, 56, h, T.far);
-    box(x + 12, H - h - 18, 32, 18, T.far);
-    box(x + 22, H - h - 30, 12, 12, T.far);
-    c.globalAlpha = 0.22;
-    box(x + 22, H - h - 30, 12, 4, T.tick);
-    box(x + 14, H - h - 18, 12, 3, T.tick);
-    c.globalAlpha = 1;
-  }
-  for (let i = 0; i < 6; i++) {
-    const x = R(((i * 80 - nearS) % 480 + 480) % 480 - 30);
-    const h = 44 + (i * 23) % 42;
-    box(x, H - h, 26, h, T.shadow);
-    box(x + 6, H - h - 10, 14, 10, T.shadow);
-  }
-  c.fillStyle = T.tick;
-  c.globalAlpha = 0.28;
-  for (let i = 0; i < 12; i++) {
-    const sx = R(((i * 41 - blink * 34 - farS * 0.5) % 480 + 480) % 480 - 20);
-    const sy = R((i * 27 + blink * 18) % H);
-    c.fillRect(sx, sy, 3, 1);
-  }
-  c.globalAlpha = 1;
-}
-function backdrop_badlands(T, scroll, blink) {
-  const farS = scroll * 0.15, nearS = scroll * 0.35;
-  // Far layer: eroded shale ridges & sharp sawtooth crags
-  for (let i = 0; i < 8; i++) {
-    const x = R(((i * 60 - farS) % 480 + 480) % 480 - 40);
-    const h = 56 + (i * 41) % 66;
-    const w = 36 + (i * 7) % 16;
-    box(x, H - h, w, h, T.far);
-    box(x + 6, H - h - 12, w - 12, 12, T.far);
-    box(x + 12, H - h - 20, 10, 8, T.far);
-  }
-  // Low dust haze across mid-lower arena
-  c.globalAlpha = 0.16;
-  box(0, H - 72, W, 38, T.tick);
-  c.globalAlpha = 1;
-  // Near layer: slender shale hoodoo pillars
-  for (let i = 0; i < 6; i++) {
-    const x = R(((i * 80 - nearS) % 480 + 480) % 480 - 24);
-    const h = 42 + (i * 23) % 38;
-    box(x + 4, H - h, 10, h, T.shadow);
-    box(x, H - h - 6, 18, 6, '#261a1d'); // overhanging caprock
-  }
-  // Sparse drifting ash/iron grit
-  c.fillStyle = T.tick;
-  c.globalAlpha = 0.28;
-  for (let i = 0; i < 10; i++) {
-    const ax = R(((i * 47 - blink * 26 - farS * 0.5) % 480 + 480) % 480 - 20);
-    const ay = R(32 + ((i * 29) % 160));
-    c.fillRect(ax, ay, 2, 2);
-  }
-  c.globalAlpha = 1;
-}
-function backdrop_polar(T, scroll, blink) {
-  const farS = scroll * 0.15, nearS = scroll * 0.35;
-  // Subtle calm aurora ribbon in upper sky
-  c.globalAlpha = 0.12;
-  for (let i = 0; i < 12; i++) {
-    const ax = i * 34;
-    const ay = R(10 + Math.sin(blink * 0.9 + i * 0.7) * 5);
-    box(ax, ay, 36, 6, '#7fe0d8');
-  }
-  c.globalAlpha = 1;
-  // Far layer: stepped glacier mountains
-  for (let i = 0; i < 6; i++) {
-    const x = R(((i * 80 - farS) % 480 + 480) % 480 - 40);
-    const h = 64 + (i * 31) % 60;
-    box(x, H - h, 54, h, T.far);
-    box(x + 10, H - h - 14, 34, 14, T.far);
-    box(x + 18, H - h - 22, 18, 8, T.far);
-    // Faint ice-cap rim
-    c.globalAlpha = 0.25;
-    box(x + 18, H - h - 22, 18, 3, T.tick);
-    c.globalAlpha = 1;
-  }
-  // Near layer: angular pack-ice ridges & shadow crevices
-  for (let i = 0; i < 6; i++) {
-    const x = R(((i * 80 - nearS) % 480 + 480) % 480 - 40);
-    const h = 34 + (i * 19) % 36;
-    box(x, H - h, 42, h, '#244864');
-    box(x + 28, H - h, 14, h, T.shadow);
-  }
-  // Drifting snow flurries (wind blowing left)
-  c.fillStyle = T.tick;
-  c.globalAlpha = 0.35;
-  for (let i = 0; i < 14; i++) {
-    const sx = R(((i * 37 - blink * 28 - farS * 0.5) % 480 + 480) % 480 - 20);
-    const sy = R((i * 23 + blink * 14) % H);
-    c.fillRect(sx, sy, 2, 2);
-  }
-  c.globalAlpha = 1;
+function bdPine(b,x,base,h,col,tip){b(x-1,base-4,3,5,col);for(let k=0;k<5;k++){const w=h*.12+k*h*.11;b(x-w/2,base-h+k*h*.18,w,h*.2+1,col);if(tip)b(x-w/2,base-h+k*h*.18,w/2,1,tip)}}
+function bdCloud(b,x,y,w,col,top){b(x,y,w,4,col);b(x+w*.15,y-3,w*.55,3,col);b(x+w*.3,y-5,w*.25,2,top||col)}
+function bdMotes(n,scroll,blink,o){c.globalAlpha=BD_DIM*(o.a); // drifting specks: leaves, snow, embers, bubbles
+  for(let i=0;i<n;i++){const q=1+(i%3)*.25,x=bdWrap(i*(480/n)+(i*37)%23+blink*o.vx*q-scroll*.25+Math.sin(blink*(o.ws||.7)+i*1.9)*(o.wob||0))-20,y=(((i*61+blink*o.vy*q)%H)+H)%H;box(R(x),R(y),o.w||1,o.h||1,o.cols?o.cols[i%o.cols.length]:o.col)}
+  c.globalAlpha=BD_DIM}
+function bdSmoke(x,y,blink,col,o={}){const n=o.n||5,up=o.up||28; // soft puffs that rise, spread and fade
+  for(let k=0;k<n;k++){const t=(blink*(o.v||.09)+k/n)%1,s=R((o.s||2)+t*(o.g||5));c.globalAlpha=BD_DIM*((o.a||.4)*(1-t)*Math.min(1,t*6));box(R(x+t*(o.dx==null?2:o.dx)+Math.sin(blink*.6+k*2)*1.5-s/2),R(y-t*up-s),s,s,col)}
+  c.globalAlpha=BD_DIM}
+function bdGlow(x,y,w,h,col,blink,p,a=.55,b=.25){c.globalAlpha=BD_DIM*(a+b*Math.sin(blink*.8+p));box(x,y,w,h,col);c.globalAlpha=BD_DIM}
+function bdStrand(x,y,len,col,blink,p,amp=3,w=2,up=0){const n=Math.ceil(len/6);for(let k=0;k<n;k++)box(R(x+Math.sin(blink*.7+p-k*.35)*amp*.6*((k+1)/n)),up?y-(k+1)*6:y+k*6,w,6,col)} // hangs from y, or grows up from it
+function bdFlag(x,y,w,h,col,blink,p){for(let k=0;k<w;k+=2)box(x+k,R(y+Math.sin(blink*1.8+p-k*.5)*Math.min(1.4,k*.25)),2,h,col)}
+
+// 1. Redwood Burrows: a warm old forest with lived-in trunks. Moves: light shafts, hanging vines, bridge lanterns, falling leaves
+const RW_TR=[[18,34],[96,28],[166,36],[250,30],[322,34],[408,30]];
+const RW_WIN=[[29,104],[180,140],[262,70],[334,106],[418,142]];
+const RW_ROPE=x=>{const s=x<166?[124,166,112]:[352,408,76],t=(x-s[0])/(s[1]-s[0]);return s[2]+R(Math.sin(t*Math.PI)*7)};
+function backdrop_redwood(T,scroll,blink){
+  bdSky('redwood',['#38281a','#48331d','#5a4022','#5e4425','#49341f','#33241a']);
+  bdLayer('rw1',.1,scroll,b=>{for(let i=0;i<17;i++){const x=i*28+(i*11)%13,w=8+(i*7)%9;b(x,0,w,H,'#3e2b1a');b(x,0,2,H,'#563c22');if(i%3===0){b(x+w,40+i*5,9,3,'#3e2b1a');b(x+w+6,36+i*5,8,4,'#3c4020')}}bdLand(b,x=>bdHill(x,184,4,3,1),'#33301a','#454220')});
+  for(let i=0;i<4;i++){const x=bdX(i*120+30,.06,scroll);c.globalAlpha=BD_DIM*(.09+.05*Math.sin(blink*.35+i*1.7));for(let s=0;s<9;s++)box(x+s*7,s*22,20+s,22,'#ffcf80')}
+  c.globalAlpha=BD_DIM;
+  bdLayer('rw2',.2,scroll,b=>{
+    for(let i=0;i<RW_TR.length;i++){const[x,w]=RW_TR[i];b(x,0,w,H,'#2e1e14');b(x,0,3,H,'#573922');for(let k=0;k<13;k++)b(x+6+(k*7+i*5)%(w-10),(k*17+i*9)%200,2,14+(k*5)%12,k%2?'#3b281a':'#24170f');
+      b(x-4,182,w+8,40,'#2e1e14');b(x-8,194,w+16,30,'#2e1e14');
+      for(let k=0;k<3;k++){const y=46+k*44+(i*13)%20;b(x+w,y,6,2,'#8a5836');b(x+w,y+2,4,1,'#4e3020')}} // shelf mushrooms
+    for(const[x,y]of RW_WIN){b(x-2,y-2,12,15,'#5a3c24');b(x,y-4,8,2,'#5a3c24');b(x,y,8,13,'#160e09')} // round front doors
+    for(const[a,z]of[[124,166],[352,408]])for(let x=a;x<z;x+=2){const y=RW_ROPE(x);b(x,y,2,2,x%6<4?'#6e4a2c':'#3a2616');b(x,y-9,2,1,'#5a3e26');if(x%12<2)b(x,y-9,1,9,'#5a3e26')} // rope bridges
+  });
+  for(let i=0;i<RW_WIN.length;i++){const[wx,wy]=RW_WIN[i],x=bdX(wx,.2,scroll);bdGlow(x+1,wy+1,6,6,'#ffb850',blink,i*2,.6,.18);box(x+4,wy+1,1,6,'#3a2616')}
+  for(const lx of[145,380]){const x=bdX(lx,.2,scroll),y=RW_ROPE(lx)+2,s=R(Math.sin(blink*.9+lx)*1.5);box(x,y,1,4,'#5a3e26');box(x-1+s,y+4,4,5,'#5a3e26');bdGlow(x+s,y+5,2,3,'#ffd070',blink,lx,.75,.15)}
+  bdLayer('rw3',.35,scroll,b=>{const f=x=>bdHill(x,187,5,3,2.6);bdLand(b,f,'#1d150d','#3a3a1c');
+    for(let i=0;i<16;i++){const x=i*30+(i*13)%17,y=f(bdWrap(x));for(let k=0;k<5;k++){b(x+k*2,y-3-k*2,2,3,'#465024');b(x-k*2,y-3-k*2,2,3,'#38431e')}b(x+10,y-5+0,2,4,'#465024')} // ferns
+    for(const x of[70,214,356,440]){const y=f(x);b(x,y-5,3,6,'#8c7050');b(x-4,y-8,11,4,'#94482e');b(x-2,y-10,7,2,'#94482e');b(x-2,y-7,2,1,'#c89a70');b(x+7,y-3,2,4,'#8c7050');b(x+5,y-5,6,2,'#94482e')}});
+  for(let i=0;i<6;i++)bdStrand(bdX(i*80+44,.35,scroll),0,24+(i*17)%28,i%2?'#3f4a22':'#34401e',blink,i*1.4,3);
+  bdMotes(9,scroll,blink,{a:.5,vx:0,vy:7,wob:2,w:2,h:1,cols:['#c8803a','#a0602c','#8c8a3c']});
 }
 
-// 5. Volcanic Caldera (caldera) — Stages 21-25, Boss: firebird
-function backdrop_caldera(T, scroll, blink) {
-  const farS = scroll * 0.15, nearS = scroll * 0.35;
-  const glow = 0.14 + 0.08 * Math.sin(blink * 2.2);
-  // Subtle magma haze near the bottom horizon
-  c.globalAlpha = glow;
-  box(0, H - 56, W, 56, '#ff5a1a');
-  c.globalAlpha = 1;
-  // Far layer: jagged caldera spires
-  for (let i = 0; i < 8; i++) {
-    const x = R(((i * 60 - farS) % 480 + 480) % 480 - 40);
-    const h = 58 + (i * 37) % 72;
-    const w = 34 + (i * 9) % 18;
-    box(x, H - h, w, h, T.far);
-    box(x + 8, H - h - 12, w - 16, 12, T.far);
-  }
-  // Near layer: dark basalt pillars with thin pulsing lava cracks
-  for (let i = 0; i < 6; i++) {
-    const x = R(((i * 80 - nearS) % 480 + 480) % 480 - 36);
-    const h = 42 + (i * 29) % 48;
-    box(x, H - h, 26, h, T.shadow);
-    box(x + 6, H - h - 8, 14, 8, T.shadow);
-    // Faint vertical magma fissure
-    c.globalAlpha = 0.35 + 0.2 * Math.sin(blink * 3 + i);
-    box(x + 12, H - h + 10, 2, h - 16, T.tick);
-    c.globalAlpha = 1;
-  }
-  // Rising ember sparks
-  c.fillStyle = T.tick;
-  c.globalAlpha = 0.45;
-  for (let i = 0; i < 12; i++) {
-    const ex = R(((i * 43 - farS * 0.5 + Math.sin(blink * 2 + i) * 6) % 480 + 480) % 480 - 20);
-    const ey = R(H - ((blink * 22 + i * 29) % H));
-    c.fillRect(ex, ey, 2, 2);
-  }
-  c.globalAlpha = 1;
+// 2. Bamboo Grove: misty hills behind a garden. Moves: swaying canes, lantern glow and swing, mist, tipping water spout, falling leaves
+const BB_LAN=[[70,58],[222,94],[330,60],[436,92]];
+function backdrop_bamboo(T,scroll,blink){
+  bdSky('bamboo',['#1e4634','#265440','#33664a','#417654','#33664a','#234c36']);
+  bdLayer('bb1',.1,scroll,b=>{bdPeaks(b,[[60,62,90],[210,84,100],[370,68,110]],150,'#2f6046','#3a7052');
+    for(let i=0;i<26;i++){const x=i*18+(i*7)%9,t=20+(i*31)%46;b(x,t,3,H-t,'#2d5c3e');for(let y=t+12;y<H;y+=16)b(x,y,3,1,'#42794f')}});
+  for(let i=0;i<4;i++){const x=R(bdWrap(i*120+70-scroll*.13))-90;c.globalAlpha=BD_DIM*(.13+.07*Math.sin(blink*.3+i*1.8));box(x,98+(i%3)*30,96,7,'#b8e0c0');box(x+14,95+(i%3)*30,58,3,'#b8e0c0')}
+  c.globalAlpha=BD_DIM;
+  bdLayer('bb2',.2,scroll,b=>{const f=x=>bdHill(x,160,7,4,.9);bdLand(b,f,'#244e30','#3f7844');
+    {const x=126,y=f(150)+4;b(x+6,y-14,36,15,'#5a3428');b(x+10,y-11,6,12,'#2a1a18');b(x+31,y-11,6,12,'#2a1a18');b(x+20,y-12,8,13,'#8a5a38');b(x-2,y-18,52,4,'#24382e');b(x-5,y-20,5,3,'#24382e');b(x+48,y-20,5,3,'#24382e');b(x+4,y-21,40,3,'#2f483a');b(x+12,y-31,24,10,'#5a3428');b(x+15,y-28,5,6,'#2a1a18');b(x+28,y-28,5,6,'#2a1a18');b(x+4,y-35,40,4,'#24382e');b(x+1,y-37,5,3,'#24382e');b(x+42,y-37,5,3,'#24382e');b(x+11,y-38,26,3,'#2f483a');b(x+23,y-46,2,8,'#24382e')} // a tea house
+    for(const x of[250,384]){const y=f(x)+3;b(x+3,y-9,5,10,'#5f7466');b(x,y-15,11,6,'#6c8272');b(x+3,y-14,5,4,'#1e2c22');b(x-2,y-18,15,3,'#54685a');b(x+3,y-20,5,2,'#54685a')} // stone lamps
+    for(let i=0;i<9;i++){const x=i*54+(i*17)%19;if(x>116&&x<186)continue;b(x,0,6,H,'#2c6038');b(x,0,1,H,'#4a8a4c');for(let y=(i*9)%20;y<H;y+=22)b(x-1,y,8,2,'#4f8a48')}});
+  for(const lx of[250,384]){const y=bdHill(lx,160,7,4,.9)+3;bdGlow(bdX(lx,.2,scroll)+3,y-14,5,4,'#ffc860',blink,lx,.6,.2)}
+  {const x=bdX(131,.2,scroll),y=bdHill(150,160,7,4,.9)+4;bdGlow(x+11,y-25,3,5,'#ffc060',blink,1,.5,.15);bdGlow(x+24,y-25,3,5,'#ffc060',blink,2,.5,.15)}
+  for(let i=0;i<5;i++){const x=bdX(i*96+22,.28,scroll);for(let k=0;k<18;k++){const v=k>8?(k+i)%3:2; // one stamped piece per joint: bare, leaves right or leaves left
+    blit('bd:cane:'+v,32,12,x-12+R(Math.sin(blink*.6+i*1.3)*k*k*.009),H-(k+1)*12,b=>{b(12,0,7,12,'#1c4428');b(12,0,2,12,'#2f6438');b(11,0,9,1,'#3c7440');if(v===0){b(19,3,9,2,'#2f6a38');b(23,5,7,2,'#2f6a38')}if(v===1){b(3,4,9,2,'#2f6a38');b(0,6,7,2,'#2f6a38')}})}}
+  for(let i=0;i<BB_LAN.length;i++){const[lx,ly]=BB_LAN[i],x=bdX(lx,.28,scroll),s=Math.sin(blink*.8+i*1.7)*2;box(x,0,1,ly-40,'#1c3c28');box(x+R(s*.5),ly-40,1,8,'#1c3c28');const q=x+R(s);box(q-3,ly-32,7,9,'#8c3c2c');box(q-2,ly-33,5,11,'#8c3c2c');bdGlow(q-1,ly-31,3,7,'#ffb458',blink,i*1.6,.5,.18)}
+  bdLayer('bb3',.35,scroll,b=>{const f=x=>bdHill(x,190,4,2,4);bdLand(b,f,'#173822','#34683a');
+    for(let i=0;i<20;i++){const x=i*24+(i*7)%11,y=f(bdWrap(x));b(x,y-6,1,7,'#3c7440');b(x+2,y-9,1,10,'#34683a');b(x+4,y-5,1,6,'#3c7440')}
+    for(const x of[90,300]){const y=f(x)+2;b(x-6,y-6,20,8,'#4c6054');b(x-3,y-9,13,3,'#5c7264');b(x+20,y-16,3,18,'#3c7440');b(x+15,y-3,14,5,'#4c6054')}}); // rocks and the post of a water spout
+  for(const px of[90,300]){const x=bdX(px+21,.35,scroll),y=bdHill(px,190,4,2,4)-12,t=(blink*.14+px*.003)%1,d=t>.86?Math.sin((t-.86)/.14*Math.PI):0; // the spout fills slowly, tips, and swings back
+    for(let k=-4;k<6;k++)box(x+k*2,R(y-k*(.7-d*1.3)),2,2,'#5a8848')}
+  bdMotes(9,scroll,blink,{a:.5,vx:0,vy:8,wob:2,w:3,h:1,cols:['#9cc860','#78aa50','#bcd070']});
 }
 
-// 6. Abyssal Trench (trench) — Stages 21-25, Boss: leviathan
-function backdrop_trench(T, scroll, blink) {
-  const farS = scroll * 0.15, nearS = scroll * 0.35;
-  // Far layer: sheer trench walls & distant ridges
-  for (let i = 0; i < 6; i++) {
-    const x = R(((i * 80 - farS) % 480 + 480) % 480 - 40);
-    const h = 76 + (i * 41) % 68;
-    box(x, H - h, 50, h, T.far);
-    box(x + 10, H - h - 14, 30, 14, T.far);
-  }
-  // Near layer: dark hydrothermal vent chimneys
-  for (let i = 0; i < 5; i++) {
-    const x = R(((i * 96 - nearS) % 480 + 480) % 480 - 30);
-    const h = 52 + (i * 23) % 44;
-    box(x, H - h, 18, h, '#050a18');
-    box(x + 3, H - h - 8, 12, 8, '#050a18');
-    // Subtle pulsing vent plume
-    const drift = R(Math.sin(blink * 1.5 + i) * 3);
-    c.globalAlpha = 0.2;
-    box(x + 5 + drift, H - h - 22, 8, 14, T.far);
-    c.globalAlpha = 1;
-  }
-  // Drifting bioluminescent specks
-  for (let i = 0; i < 12; i++) {
-    const pulse = 0.15 + 0.4 * (0.5 + 0.5 * Math.sin(blink * 2.2 + i * 1.7));
-    const bx = R(((i * 47 - farS * 0.4) % 480 + 480) % 480 - 20);
-    const by = R(20 + ((i * 31) % 170));
-    c.globalAlpha = pulse;
-    box(bx, by, 2, 2, T.tick);
-  }
-  c.globalAlpha = 1;
+// 3. Whispering Marsh: still water, cypress and a stilt hut. Moves: rowboat bob, hut smoke, moss, reeds, water glints, mist, fireflies
+function backdrop_marsh(T,scroll,blink){
+  bdSky('marsh',['#1c3034','#24403f','#2f5049','#3d6051','#4c6e56'],140);
+  {const x=250;box(x+2,26,14,18,'#a8b48c');box(x,28,18,14,'#a8b48c');box(x+5,31,4,3,'#90a07c');box(x+11,36,3,3,'#90a07c')} // a hazy moon
+  bdLayer('ms1',.1,scroll,b=>{for(let i=0;i<15;i++){const x=i*32+(i*13)%15,h=44+(i*29)%34;b(x,138-h,5,h,'#31504a');b(x-2,130,9,9,'#31504a');b(x-11,136-h,27,5,'#31504a');b(x-6,132-h,16,4,'#31504a');for(let k=0;k<4;k++)b(x-9+k*7,141-h,1,5+(k*i)%9,'#3b5c50')}
+    b(0,136,480,80,'#2c4a4c');for(let i=0;i<40;i++)b((i*53)%470,140+(i*17)%70,8+(i*5)%16,1,i%2?'#3a5e5a':'#233e42')});
+  for(let i=0;i<14;i++){c.globalAlpha=BD_DIM*(.2+.18*Math.sin(blink*.9+i*2.1));const w=10+(i*7)%14;box(bdX(i*34+8,.1,scroll),142+(i*19)%62,w,1,'#9cc0a0')} // glints on the water
+  c.globalAlpha=BD_DIM*(.2);box(R(250+Math.sin(blink*.5)*1),140,18,2,'#c8d0a0');box(R(253-Math.sin(blink*.6)*2),146,12,2,'#c8d0a0');box(R(251+Math.sin(blink*.7)*2),153,15,1,'#c8d0a0');c.globalAlpha=BD_DIM;
+  bdLayer('ms2',.2,scroll,b=>{
+    {const x=196,y=124;for(const q of[2,14,28,38])b(x+q,y,2,36,'#1c2a26');b(x-6,y,54,3,'#4a4234');b(x,y-19,40,19,'#38382e');for(let k=0;k<4;k++)b(x,y-16+k*5,40,1,'#2c2e26');b(x-5,y-23,50,4,'#2a302a');b(x+1,y-26,38,3,'#2a302a');b(x+8,y-29,24,3,'#2a302a');b(x+31,y-36,5,10,'#3a3a34');b(x+7,y-14,9,8,'#141c1a');b(x+24,y-14,8,14,'#1e2420');b(x+48,y-1,2,12,'#4a4234');b(x+54,y+3,2,10,'#4a4234')} // hut on stilts
+    for(const[x,h,w]of[[30,150,11],[120,128,9],[312,160,12],[420,136,10]]){b(x,190-h,w,h,'#1f342f');b(x,190-h,2,h,'#365248');b(x-4,164,w+8,26,'#1f342f');b(x-8,176,w+16,16,'#1f342f');b(x-26,186-h,w+50,7,'#29433a');b(x-16,181-h,w+30,6,'#29433a');b(x+w,222-h,14,3,'#1f342f');for(let r=0;r<3;r++)b(x-12+r*4,192+r*4,w+20-r*8,1,'#456a60')}});
+  {const x=bdX(196,.2,scroll);bdGlow(x+8,111,7,6,'#ffc868',blink,0,.65,.14);box(x+11,111,1,6,'#2c2e26');bdSmoke(x+33,88,blink,'#8aa498',{a:.35,up:40});
+    const by=R(Math.sin(blink*.9)*1.2),q=bdX(262,.2,scroll);box(q,150+by,26,4,'#4c3c2c');box(q+3,154+by,20,2,'#3a2e24');box(q-2,148+by,4,3,'#4c3c2c');box(q+24,148+by,4,3,'#4c3c2c');box(q+8,149+by,2,2,'#6a5640');box(q+16,149+by,2,2,'#6a5640');c.globalAlpha=BD_DIM*(.3);box(q-4-by,157,34,1,'#9cc0a0');c.globalAlpha=BD_DIM}
+  for(const[x,h]of[[30,150],[120,128],[312,160],[420,136]])for(let k=0;k<5;k++)bdStrand(bdX(x-20+k*13,.2,scroll),192-h,12+(k*7+h)%18,'#3f5e4c',blink,k+x,2.5,1);
+  for(let i=0;i<4;i++){const x=R(bdWrap(i*120+70-scroll*.25))-90;c.globalAlpha=BD_DIM*(.1+.06*Math.sin(blink*.3+i*1.8));box(x,128+(i%3)*22,92,8,'#b8d0c0');box(x+16,125+(i%3)*22,54,3,'#b8d0c0')}
+  c.globalAlpha=BD_DIM;
+  bdLayer('ms3',.35,scroll,b=>{const f=x=>bdHill(x,197,5,4,3);bdLand(b,f,'#16241f','#33503c');
+    for(const x of[60,250,390])for(let k=0;k<3;k++){b(x+k*16,204-k%2*5,11,2,'#4a7450');b(x+k*16+7,204-k%2*5,3,1,'#16241f');}});
+  for(let i=0;i<12;i++){const x=bdX(i*40+(i*11)%17,.35,scroll),h=18+(i*7)%18;bdStrand(x,202,h,'#2c4636',blink,i*1.3,2.5,1,1);const s=R(Math.sin(blink*.9+i*1.3-Math.ceil(h/6)*.35)*2.5);if(i%2)box(x-1+s,196-h,3,7,'#5a4630')}
+  for(let i=0;i<9;i++){c.globalAlpha=BD_DIM*(Math.max(0,.1+.4*Math.sin(blink*.9+i*2.1)));box(R(bdX(i*53+9,.25,scroll)+Math.sin(blink*.5+i)*2),R(70+(i*37)%120+Math.sin(blink*.7+i*2)*5),1,1,'#d8f090')}
+  c.globalAlpha=BD_DIM;
 }
 
-// 7. Skyward Citadel (citadel) — Stages 21-25, Boss: chimera
-function backdrop_citadel(T, scroll, blink) {
-  const farS = scroll * 0.15, nearS = scroll * 0.35;
-  // Far layer: high drifting cloud banks & distant citadel towers
-  for (let i = 0; i < 6; i++) {
-    const x = R(((i * 80 - farS) % 480 + 480) % 480 - 40);
-    // Distant spire silhouette
-    const h = 64 + (i * 29) % 52;
-    box(x + 12, H - h, 24, h, T.far);
-    box(x + 18, H - h - 18, 12, 18, T.far);
-    box(x + 22, H - h - 28, 4, 10, T.far);
-    // Soft cloud puff at spire base
-    box(x - 6, H - 30, 56, 14, T.far);
-    box(x + 4, H - 38, 34, 8, T.far);
-  }
-  // Near layer: low-contrast sandstone ruin columns & archways
-  for (let i = 0; i < 5; i++) {
-    const x = R(((i * 96 - nearS) % 480 + 480) % 480 - 30);
-    const h = 44 + (i * 19) % 36;
-    box(x, H - h, 14, h, '#9ec4e4');
-    box(x - 3, H - h, 20, 4, '#9ec4e4'); // column capital
-    box(x + 10, H - h + 4, 4, h - 4, T.shadow); // faint right-side shadow
-  }
-  // Subtle horizontal wind streaks
-  c.fillStyle = T.tick;
-  c.globalAlpha = 0.25;
-  for (let i = 0; i < 8; i++) {
-    const wx = R(((i * 71 - blink * 42 - nearS * 0.5) % 480 + 480) % 480 - 40);
-    const wy = R(24 + ((i * 29) % 150));
-    c.fillRect(wx, wy, 14 + (i % 3) * 6, 1);
-  }
-  c.globalAlpha = 1;
+// 4. Coral Shallows: a sunlit reef with a wreck. Moves: light rays, kelp, sea fans, a torn flag, far fish schools, bubbles
+function backdrop_shallows(T,scroll,blink){
+  bdSky('shallows',['#2c7486','#266a7c','#205e70','#1a5062','#154254','#113646']);
+  for(let i=0;i<5;i++){const x=bdX(i*96+20,.05,scroll)+0;c.globalAlpha=BD_DIM*(.08+.045*Math.sin(blink*.5+i*1.9));for(let s=0;s<8;s++)box(x-s*7,s*24,16+s*3,24,'#a8f0e8')}
+  c.globalAlpha=BD_DIM;
+  bdLayer('cs1',.1,scroll,b=>{bdLand(b,x=>bdHill(x,142,14,8,.4),'#1c5666','#28697a');
+    {const x=206,y=132;for(let k=0;k<30;k++)b(x+k*3,y-R(k*.35)-(k<5?5-k:0),3,24-R(k*.2),'#163f4e');for(let k=0;k<26;k++)b(x+k*3+4,y+4-R(k*.35),3,1,'#2a6474');for(const q of[18,36,54])b(x+q,y+7-R(q*.12),4,4,'#0f303c');b(x+82,y-20,10,12,'#163f4e');b(x+28,y-52,3,50,'#163f4e');b(x+14,y-38,30,2,'#163f4e');b(x+61,y-40,3,34,'#163f4e');b(x+52,y-30,22,2,'#163f4e');for(let k=0;k<16;k++)b(x+30+k*2,y-50+k*2,1,1,'#163f4e')} // a wreck
+    for(const[x,w,h]of[[40,26,40],[90,18,26],[340,30,46],[420,20,30]]){const y=146;b(x,y-h,w,h+10,'#1c5666');b(x+3,y-h-4,w-6,4,'#1c5666');b(x+3,y-h-4,w-6,1,'#28697a')}});
+  bdFlag(bdX(237,.1,scroll),82,14,6,'#5a5a5a',blink,0);
+  for(let g=0;g<3;g++){const x=R(bdWrap(g*150+130-scroll*.12))-60,y=34+g*36+R(Math.sin(blink*.4+g*2)*4);c.globalAlpha=BD_DIM*(.55);for(let k=0;k<8;k++){const q=x+(k*7)%25+R(Math.sin(blink*.7+k)*1),r=y+(k*5)%13;box(q,r,3,1,'#5aa0a8');box(q+3,r-1+(Math.floor(blink*2+k)%2),1,2,'#5aa0a8')}} // tiny schools, one tone with the water
+  c.globalAlpha=BD_DIM;
+  bdLayer('cs2',.2,scroll,b=>{const f=x=>bdHill(x,172,8,5,2);bdLand(b,f,'#1c4654','#2f6470');
+    const branch=(x,h,col,lit)=>{const y=f(bdWrap(x))+3;b(x,y-h,4,h,col);b(x,y-h,1,h,lit);b(x-7,y-h*.6,7,3,col);b(x-7,y-h*.95,3,h*.4,col);b(x+4,y-h*.45,7,3,col);b(x+9,y-h*.85,3,h*.45,col);b(x-7,y-h*.95,1,h*.35,lit)};
+    const dome=(x,w,col,lit)=>{const y=f(bdWrap(x+w/2))+3;b(x,y-w*.4,w,w*.45,col);b(x+2,y-w*.55,w-4,w*.2,col);b(x+5,y-w*.62,w-10,2,lit);for(let k=0;k<4;k++)b(x+3+k*(w/4),y-w*.35+(k%2)*4,3,1,lit)};
+    const tube=(x,col,lit)=>{const y=f(bdWrap(x))+3;for(let k=0;k<4;k++){const h=14+(k*9)%17;b(x+k*6,y-h,5,h,col);b(x+k*6,y-h,5,2,lit);b(x+k*6+1,y-h,3,1,'#14323e')}};
+    branch(30,34,'#8a4a5c','#a86474');dome(64,28,'#7a6440','#96805a');tube(120,'#6a4a7a','#8a6a98');branch(176,28,'#94603c','#b07e58');dome(230,34,'#4a7060','#64907c');branch(290,38,'#7a4270','#985e8c');tube(330,'#8a5040','#a87060');dome(388,26,'#84485a','#a06474');branch(446,30,'#5a7048','#789064')});
+  for(let i=0;i<4;i++){const x=bdX([98,206,362,470][i],.2,scroll),y=bdHill([98,206,362,470][i],172,8,5,2)+2,s=Math.sin(blink*.8+i*1.8)*2.2;for(let k=-3;k<4;k++)for(let r=1;r<6;r++)box(R(x+k*r*.7+s*r/5),y-r*4,1,4,i%2?'#a06078':'#a07a50')} // sea fans
+  bdLayer('cs3',.35,scroll,b=>{const f=x=>bdHill(x,194,4,3,1.2);bdLand(b,f,'#123440','#28545c');
+    for(let i=0;i<14;i++){const x=i*34+(i*9)%13,y=f(bdWrap(x))+4+(i*7)%10;b(x,y,5,2,'#28545c')}
+    for(const x of[56,280,430]){const y=f(x)+2;b(x,y-7,16,8,'#1c4650');b(x+3,y-10,9,3,'#1c4650');b(x+4,y-9,5,1,'#336670')}});
+  for(let i=0;i<9;i++){const x=bdX(i*53+12,.35,scroll),y=bdHill(bdWrap(i*53+12),194,4,3,1.2)+3,n=6+(i*5)%7;for(let k=0;k<n;k++){const s=R(Math.sin(blink*.8+i*1.4-k*.4)*3*(k/n));blit('bd:kelp:'+k%2,9,7,x+s-3,y-(k+1)*7,b=>{b(3,0,3,7,k%2?'#1f5a4c':'#266654');b(k%2?6:0,2,3,2,'#266654')})}}
+  bdMotes(11,scroll,blink,{a:.4,vx:0,vy:-11,wob:2,w:2,h:2,col:'#8ae0dc'});
 }
+
+// 5. Night Taiga: snowy pines and a cabin. Moves: aurora, twinkling stars, cabin smoke and window, swaying pine tops, snow. Turns red with the wolf's moon
+function backdrop_taiga(T,scroll,blink){
+  bdSky('taiga',['#0f1a2c','#14243a','#1b3048','#243d56','#2c4a62'],150);
+  for(let i=0;i<34;i++){c.globalAlpha=BD_DIM*(.35+.25*Math.sin(blink*.7+i*2.3));box((i*53+7)%W,(i*37)%88,1,1,'#dce8f4')}
+  for(let i=0;i<48;i++){const y=30+Math.sin(blink*.22+i*.17)*9+Math.sin(blink*.15+i*.07)*7,a=.10+.05*Math.sin(blink*.35+i*.3);c.globalAlpha=BD_DIM*(a);box(i*8,R(y),8,16,'#50d8a0');c.globalAlpha=BD_DIM*(a*.7);box(i*8,R(y)+16,8,12,'#58a8d8');box(i*8,R(y)-7,8,7,'#9070d8')}
+  c.globalAlpha=BD_DIM;
+  const mc=moon>0?'#ff6a52':'#dfe6ee',md=moon>0?'#c84838':'#b4c0cc';box(306,20,14,18,mc);box(304,22,18,14,mc);box(308,18,10,22,mc);box(308,24,4,3,md);box(314,30,4,3,md);
+  bdLayer('nt1',.1,scroll,b=>{bdPeaks(b,[[50,58,80],[160,82,100],[280,62,90],[400,88,100]],158,'#22384e','#2c465e','#5e768c');for(let i=0;i<30;i++)bdPine(b,i*16+(i*7)%9,166,20+(i*11)%16,'#1a2e40')});
+  bdLayer('nt2',.2,scroll,b=>{const f=x=>bdHill(x,164,6,4,1.4);bdLand(b,f,'#3c5268','#7088a0',3);
+    for(const[x,h]of[[24,84],[52,66],[92,96],[128,72],[262,90],[292,70],[348,98],[382,74],[452,88]]){const y=f(x)+3;bdPine(b,x,y,h,'#1c3340','#55708a')}
+    {const x=182,y=f(200)+4;b(x,y-16,38,17,'#4a3428');for(let k=0;k<4;k++)b(x,y-13+k*4,38,1,'#35241c');b(x-4,y-20,46,4,'#7890a4');b(x+1,y-24,36,4,'#8aa0b4');b(x+8,y-27,22,3,'#8aa0b4');b(x+29,y-34,5,10,'#40383a');b(x+6,y-12,8,7,'#1e1814');b(x+22,y-12,8,13,'#2a1c16')}});
+  {const x=bdX(182,.2,scroll),y=bdHill(200,164,6,4,1.4)+4;bdGlow(x+7,y-11,6,5,'#ffc060',blink,0,.7,.15);box(x+10,y-11,1,5,'#35241c');bdSmoke(x+31,y-34,blink,'#90a4b8',{a:.4,up:42})}
+  bdLayer('nt3',.35,scroll,b=>{const f=x=>bdHill(x,192,4,3,3.4);bdLand(b,f,'#2c4056','#6a8298',2);
+    for(let i=0;i<9;i++){const x=i*54+(i*17)%23,y=f(bdWrap(x));b(x,y+7,12,1,'#4a6078');b(x+18,y+13,8,1,'#4a6078')}
+    for(const x of[110,330]){const y=f(x)+2;b(x,y-5,24,5,'#3a2a24');b(x,y-7,24,3,'#7088a0');b(x+24,y-5,2,4,'#6a5040')}}); // snowy logs
+  for(let i=0;i<5;i++){const x=bdX(i*96+30,.35,scroll),h=92+(i*17)%26;for(let k=0;k<12;k++){const w=R(3+k*h*.024),y=H-14-h+R(k*h*.083),s=R(Math.sin(blink*.6+i*1.5)*(12-k)*.09);box(x-(w>>1)+s,y,w,R(h*.083)+2,'#14242f');box(x-(w>>1)+s,y,w>>1,1,'#4a6278')}} // near pines, tops sway
+  bdMotes(26,scroll,blink,{a:.45,vx:0,vy:12,wob:2,w:1,h:1,col:'#ffffff'});
+  if(moon>0){c.globalAlpha=.2*moon;box(0,0,W,H,'#ff1a30');c.globalAlpha=BD_DIM}
+}
+
+// 6. Crystal Caverns: an old mine beside an underground lake. Moves: crystals breathing light, swinging mine lamps, thin waterfall, lake glints, glow threads
+const CC_CR=[[36,170,0],[140,176,1],[250,168,2],[338,178,0],[438,170,1]],CC_COL=[['#3aa8a8','#8af4ec'],['#8a48a8','#d890f4'],['#4868b8','#98b8f8']];
+function bdCrystal(b,x,y,s,col,lit){for(const[dx,h,w]of[[-9,14,5],[-3,26,7],[5,18,5],[11,10,4]]){const q=R(h*s);b(x+dx,y-q,w,q,col);b(x+dx+1,y-q-2,w-2,2,col);b(x+dx,y-q,2,q,lit)}}
+function backdrop_caverns(T,scroll,blink){
+  bdSky('caverns',['#17152a','#1e1b36','#272346','#2c2850','#242044','#1a1832']);
+  bdLayer('cv1',.1,scroll,b=>{for(let i=0;i<20;i++){const x=i*24+(i*7)%11,h=26+(i*37)%50;for(let k=0;k<5;k++)b(x+k*2,0,20-k*4,h*(k+1)/5,'#322e54');const q=22+(i*23)%34;for(let k=0;k<4;k++)b(x+8+k*2,150-q*(k+1)/4,18-k*4,q*(k+1)/4+4,'#322e54')}
+    b(0,148,480,70,'#1e3450');for(let i=0;i<34;i++)b((i*61)%470,151+(i*13)%60,6+(i*5)%14,1,i%2?'#2c4a68':'#182a44')});
+  for(let i=0;i<12;i++){c.globalAlpha=BD_DIM*(.16+.14*Math.sin(blink*.8+i*2.3));box(bdX(i*40+9,.1,scroll),152+(i*17)%44,8+(i*5)%12,1,'#7ae0e0')}
+  c.globalAlpha=BD_DIM;
+  {const x=bdX(306,.1,scroll);box(x,28,9,122,'#3c5a80');for(let k=0;k<9;k++){const y=(k*14+blink*20)%118;box(x+1+(k*3)%7,28+R(y),1,6,'#6a90b0')}c.globalAlpha=BD_DIM*(.25+.08*Math.sin(blink*1.1));box(x-5,147,19,4,'#8ab0c8');c.globalAlpha=BD_DIM} // a far waterfall into the lake
+  bdLayer('cv2',.2,scroll,b=>{const f=x=>bdHill(x,172,6,4,2.2),g=x=>bdHill(x,22,9,7,.8);for(let x=0;x<480;x+=2){b(x,0,2,g(x),'#24203e');b(x,g(x)-2,2,2,'#3e385e')}
+    for(let i=0;i<14;i++){const x=i*34+(i*9)%13,y=g(bdWrap(x+5)),h=12+(i*17)%24;for(let k=0;k<4;k++)b(x+k,y-3,10-k*2,h*(k+1)/4,'#24203e');b(x,y-3,1,h/4,'#3e385e')}
+    bdLand(b,f,'#24203e','#443e66');
+    for(let x=0;x<480;x+=2){b(x,112,2,2,'#5a4438');if(x%12===0)b(x,114,4,2,'#46342c')}for(const x of[20,100,180,260,340,420]){b(x,114,4,64,'#46342c');b(x-6,118,16,3,'#46342c')} // a mine track on posts
+    {const x=206,y=112;b(x,y-13,24,10,'#54505e');b(x+2,y-3,20,2,'#3c3846');b(x+3,y-2,5,3,'#2a2632');b(x+16,y-2,5,3,'#2a2632');b(x-1,y-14,26,2,'#706a7c');b(x+3,y-17,6,3,'#3aa8a8');b(x+10,y-19,6,5,'#8a48a8');b(x+16,y-16,5,2,'#3aa8a8')}
+    for(const[x,y,k]of CC_CR)bdCrystal(b,x,y+6,1,CC_COL[k][0],CC_COL[k][1])});
+  for(let i=0;i<CC_CR.length;i++){const[cx,cy,k]=CC_CR[i],x=bdX(cx,.2,scroll),a=.5+.5*Math.sin(blink*.6+i*1.4);c.globalAlpha=BD_DIM*(.05+.08*a);box(x-18,cy-28,42,34,CC_COL[k][0]);box(x-12,cy-34,30,44,CC_COL[k][0]);c.globalAlpha=BD_DIM*(.4*a);bdCrystal(box,x,cy+6,1,CC_COL[k][0],CC_COL[k][1]);c.globalAlpha=BD_DIM}
+  for(const lx of[62,142,302,462]){const x=bdX(lx,.2,scroll),s=Math.sin(blink*.8+lx)*2.2;box(x,114,1,4,'#46342c');box(x+R(s*.5),118,1,3,'#46342c');const q=x+R(s);box(q-2,121,5,6,'#46342c');bdGlow(q-1,122,3,4,'#ffc060',blink,lx,.6,.15)}
+  for(let i=0;i<16;i++){const x=bdX(i*30+(i*7)%13,.28,scroll),n=16+(i*13)%30;c.globalAlpha=BD_DIM*(.28);box(x,10,1,n,'#4a6a80');c.globalAlpha=BD_DIM*(.3+.2*Math.sin(blink*.7+i*1.9));for(let y=14;y<10+n;y+=7)box(x+R(Math.sin(blink*.5+i+y)*.6),y,1,2,'#7af0e0')}
+  c.globalAlpha=BD_DIM;
+  bdLayer('cv3',.35,scroll,b=>{const f=x=>bdHill(x,193,5,4,.3);bdLand(b,f,'#15122a','#353054');for(const[x,h]of[[60,40],[190,28],[310,46],[420,32]]){const y=f(x)+3;for(let k=0;k<5;k++)b(x+k*2,y-h*(k+1)/5,20-k*4,h*(k+1)/5,'#15122a');b(x+8,y-h,1,h*.6,'#353054')}
+    for(const x of[120,250,370]){const y=f(x)+1;b(x,y-4,2,5,'#8a8aa0');b(x-3,y-6,8,3,'#3a7a88');b(x+7,y-2,1,3,'#8a8aa0');b(x+5,y-4,5,2,'#3a7a88')}});
+}
+
+// 7. Polar Shelf: icebergs on a cold sea by a small station. Moves: aurora, floating bergs, a far whale's breath, station flag, sea glints, snow
+function backdrop_polar(T,scroll,blink){
+  bdSky('polar',['#142c46','#1b3a58','#24496a','#2f5a7c','#3c6c8e'],134);
+  for(let i=0;i<48;i++){const y=14+Math.sin(blink*.2+i*.15)*8+Math.sin(blink*.13+i*.06)*6,a=.11+.05*Math.sin(blink*.3+i*.27);c.globalAlpha=BD_DIM*(a);box(i*8,R(y),8,14,'#7fe0d8');c.globalAlpha=BD_DIM*(a*.6);box(i*8,R(y)+14,8,12,'#80b0f0')}
+  c.globalAlpha=BD_DIM;
+  bdLayer('pl1',.1,scroll,b=>{bdPeaks(b,[[40,48,70],[150,70,90],[260,46,70],[380,76,100]],134,'#3a6484','#4a7696','#7c9cb4');b(0,132,480,84,'#1e4460');b(0,132,480,1,'#4a7696');for(let i=0;i<44;i++)b((i*57)%470,136+(i*17)%74,8+(i*7)%16,1,i%2?'#2e5a78':'#183a54')});
+  for(let i=0;i<14;i++){c.globalAlpha=BD_DIM*(.18+.16*Math.sin(blink*.8+i*2.2));box(bdX(i*34+5,.1,scroll),137+(i*13)%40,9+(i*5)%10,1,'#b8dcec')}
+  c.globalAlpha=BD_DIM;
+  {const t=(blink*.055)%1,x=bdX(330,.1,scroll);if(t<.45){const a=Math.sin(t/.45*Math.PI),d=R((1-a)*4);if(4-d>0){box(x,146+d,22,4-d,'#16344c');box(x+3,145+d,14,1,'#2a5270')}if(t>.12&&t<.36){const u=(t-.12)/.24;c.globalAlpha=BD_DIM*(.4*(1-u));for(let k=0;k<5;k++)box(R(x+5+(k-2)*u*4),R(144-Math.sin(u*2)*13+Math.abs(k-2)*2),2,3,'#b8d8e8');c.globalAlpha=BD_DIM}}} // a whale's back and breath, far out, now and then
+  const berg=(b,x,y,w,h)=>{for(let k=0;k<w;k+=2){const q=R(h*(1-Math.abs(k/w-.4)*1.3)+((k*7)%5));b(x+k,y-q,2,q,k<w*.4?'#7ca4bc':'#527e9a');b(x+k,y-q,2,2,'#a8c8da');b(x+k,y,2,3,'#2c5c7a')}};
+  for(let i=0;i<4;i++){const x=bdX(i*120+24,.15,scroll),y=150+(i*7)%12+R(Math.sin(blink*.5+i*1.9)*1.5),w=30+(i*13)%22,h=20+(i*11)%16;blit('bd:berg:'+i,w+2,h+12,x,y-h-8,b=>berg(b,0,h+8,w,h));c.globalAlpha=BD_DIM*(.25);box(x-3,y+4,w+6,1,'#a8c8da');c.globalAlpha=BD_DIM}
+  bdLayer('pl2',.22,scroll,b=>{const f=x=>bdHill(x,176,4,3,1.7);bdLand(b,f,'#4a7690','#8cb0c6',3);for(let i=0;i<18;i++){const x=i*27+(i*7)%11,y=f(bdWrap(x))+7;b(x,y+(i%3)*5,14,1,'#38627c')}
+    {const x=176,y=f(196)+3;for(const q of[3,18,34])b(x+q,y-5,2,6,'#26384a');b(x,y-17,40,12,'#7a4438');b(x+2,y-19,36,2,'#95604e');b(x,y-6,40,1,'#54302a');for(const q of[5,14,23])b(x+q,y-14,5,5,'#1e2a38');b(x+32,y-14,5,9,'#3a2826');b(x+44,y-30,1,31,'#6a7a88');b(x+8,y-27,1,8,'#6a7a88');b(x+5,y-27,7,1,'#6a7a88')} // red station on stilts
+    for(const x of[60,320,420]){const y=f(x)+3;b(x,y-10,18,11,'#668ea6');b(x+3,y-13,12,3,'#668ea6');b(x+3,y-13,12,1,'#a8c8da');b(x+12,y-10,6,11,'#527a94')}});
+  {const x=bdX(176,.22,scroll),y=bdHill(196,176,4,3,1.7)+3;for(const q of[5,14,23])bdGlow(x+q,y-14,5,5,'#ffd080',blink,q,.5,.12);bdFlag(x+45,y-30,12,6,'#a86850',blink,0);bdSmoke(x+8,y-27,blink,'#b0c8d8',{a:.3,up:24})}
+  bdLayer('pl3',.35,scroll,b=>{const f=x=>bdHill(x,196,3,3,.5);bdLand(b,f,'#28506c','#6a94ae');for(const[x,h]of[[40,18],[52,28],[66,14],[230,22],[244,34],[380,16],[392,24]]){const y=f(x)+3;for(let k=0;k<4;k++)b(x+k*2,y-h*(k+1)/4,12-k*3,h*(k+1)/4,'#34607e');b(x+1,y-h*.5,1,h*.5,'#6a94ae')}});
+  bdMotes(20,scroll,blink,{a:.42,vx:0,vy:9,wob:2,w:1,h:1,col:'#eaf4fc'});
+}
+
+// 8. Mountain Peak: snowy ranges and a temple. Moves: prayer flags, a slow cable car, clouds below the peaks, summit snow plumes, snow
+function backdrop_peak(T,scroll,blink){
+  bdSky('peak',['#243650','#2e4462','#3a5474','#4a6684','#5c7690','#6a8298'],170);
+  bdLayer('pk1',.08,scroll,b=>bdPeaks(b,[[70,96,90],[190,126,110],[310,88,90],[420,112,100]],170,'#40546e','#506682','#8498ac'));
+  for(const[px,h]of[[70,96],[190,126],[420,112]]){const x=bdX(px,.08,scroll);for(let k=0;k<6;k++){const t=(blink*.1+k/6)%1;c.globalAlpha=BD_DIM*(.28*(1-t));box(R(x+6+k*3),R(170-h-1-t*5+Math.sin(k+blink*.5)),R(5+t*6),2,'#d4e0ea')}}
+  for(let i=0;i<5;i++){const x=R(bdWrap(i*96+40-scroll*.12))-90;c.globalAlpha=BD_DIM*(.3);bdCloud(box,x,118+(i*13)%26,74,'#8ea4b8','#a4b8c8')}
+  c.globalAlpha=BD_DIM;
+  bdLayer('pk2',.2,scroll,b=>{bdPeaks(b,[[36,54,60],[130,76,64],[234,44,60],[330,84,70],[440,58,60]],196,'#2c3c54','#3c4e68','#6c8096');
+    {const x=214,y=158;b(x-6,y,56,40,'#2c3c54');b(x-6,y,56,2,'#8094a8');b(x,y-16,44,16,'#6c5048');for(let k=0;k<5;k++)b(x+3+k*9,y-12,4,7,'#241c22');b(x-3,y-19,50,3,'#7c4a34');b(x+8,y-29,28,10,'#6c5048');for(let k=0;k<3;k++)b(x+11+k*9,y-26,4,5,'#241c22');b(x+4,y-32,36,3,'#7c4a34');b(x+15,y-37,14,5,'#6c5048');b(x+12,y-40,20,3,'#7c4a34');b(x+21,y-45,2,5,'#a08048')}}); // a cliff temple
+  {const x=bdX(214,.2,scroll);for(let k=0;k<3;k++)bdGlow(x+11+k*9,132,4,5,'#ffc870',blink,k*2,.45,.12)}
+  {const o=132;c.globalAlpha=BD_DIM*(.5);for(let x=0;x<W;x+=4)box(x,R(78+x*.05),4,1,'#1c2838');c.globalAlpha=BD_DIM;const x=R(W-o),y=R(78+x*.05),s=R(Math.sin(blink*.7)*1);box(x+6,y,1,6,'#1c2838');box(x+s,y+6,14,10,'#6a4a44');box(x+s,y+5,14,2,'#84645a');box(x+2+s,y+9,4,4,'#8a9cae');box(x+8+s,y+9,4,4,'#8a9cae')} // one cable car
+  bdLayer('pk3',.35,scroll,b=>{const f=x=>bdHill(x,186,8,6,2.9);bdLand(b,f,'#1c2838','#7488a0',3);for(let i=0;i<14;i++){const x=i*34+(i*9)%17,y=f(bdWrap(x))+6+(i*7)%10;b(x,y,7,3,'#2c3a4e');b(x,y,7,1,'#54687e')}for(const x of[30,150,270,390])b(x,f(x)-34,2,36,'#4a3c38')});
+  for(const[a,z]of[[30,150],[270,390]]){const f=x=>bdHill(x,186,8,6,2.9),x0=bdX(a,.35,scroll),ya=f(a)-33,yz=f(z)-33;for(let k=0;k<30;k++){const t=k/30,y=R(ya+(yz-ya)*t+Math.sin(t*Math.PI)*(9+Math.sin(blink*.7+a)));box(x0+k*4,y,4,1,'#5c5450');if(k%3===1)for(let r=0;r<3;r++)box(x0+k*4+R(Math.sin(blink*1.4+k*.7-r*.5)*r*.7),y+1+r*2,4,2,['#6a80a8','#a8a8a0','#a0605a','#6c8c68','#a8905a'][(k/3|0)%5])}}
+  bdMotes(18,scroll,blink,{a:.36,vx:0,vy:10,wob:2,w:2,h:1,col:'#e4ecf4'});
+}
+
+// 9. Iron Badlands: rust-red mesas and an old mine. Moves: nodding pump, slow windpump, far ore train with steam, heat haze, blowing dust
+function backdrop_badlands(T,scroll,blink){
+  bdSky('badlands',['#33202a','#47292e','#5f3634','#78463a','#8c5842'],150);
+  box(236,70,20,12,'#c08052');box(238,67,16,18,'#c08052');box(241,65,10,22,'#c08052');
+  bdLayer('ib1',.08,scroll,b=>{for(const[x,w,h]of[[10,70,54],[104,40,78],[176,86,46],[290,54,70],[372,80,58]]){const y=152-h;b(x,y,w,h+10,'#5a3232');b(x-6,y+h*.45,w+12,h,'#5a3232');b(x-12,y+h*.75,w+24,h,'#5a3232');b(x,y,w,2,'#784440');for(let k=0;k<3;k++)b(x,y+9+k*10,w,2,k%2?'#6a3c38':'#4c2a2c');b(x+w-7,y+2,7,h,'#4c2a2c')}bdLand(b,x=>bdHill(x,146,3,2,1),'#4a2c2e','#684040')});
+  {const x=R(bdWrap(390-scroll*.1))-90;for(let k=0;k<5;k++){box(x+14+k*13,139,11,5,'#3a2226');box(x+15+k*13,137,9,2,'#744636');box(x+16+k*13,144,2,1,'#241618');box(x+22+k*13,144,2,1,'#241618')}box(x,138,12,6,'#3a2226');box(x+2,134,2,4,'#3a2226');box(x+7,135,5,3,'#3a2226');bdSmoke(x+3,133,blink,'#987068',{a:.35,up:16,dx:3,g:4})} // tiny ore train on the horizon
+  for(let i=0;i<4;i++){c.globalAlpha=BD_DIM*(.08+.03*Math.sin(blink*.7+i*2));box(0,R(142+i*7+Math.sin(blink*.5+i)*1.5),W,3,'#e0a078')}
+  c.globalAlpha=BD_DIM;
+  bdLayer('ib2',.2,scroll,b=>{const f=x=>bdHill(x,170,6,5,2);bdLand(b,f,'#402629','#6a4240');
+    {const x=60,y=f(76)+3;for(let k=0;k<46;k+=2){b(x+k*.28,y-k,2,2,'#5a4442');b(x+34-k*.28,y-k,2,2,'#5a4442');if(k%12===0)b(x+k*.28,y-k,34-k*.56,1,'#5a4442')}b(x+10,y-50,15,4,'#6a504a');b(x+13,y-57,9,7,'#5a4442');b(x+15,y-55,5,3,'#2a1a1e');b(x+36,y-15,24,16,'#4c3234');b(x+34,y-18,28,3,'#744636');b(x+42,y-9,7,10,'#22161a')} // mine headframe and shed
+    {const x=318,y=f(326)+3;for(let k=0;k<44;k+=2){b(x+k*.14,y-k,1,2,'#6a5450');b(x+16-k*.14,y-k,1,2,'#6a5450');if(k%10===0)b(x+k*.14,y-k,16-k*.28,1,'#6a5450')}} // windpump tower
+    for(const[x,h,w]of[[160,40,10],[176,26,8],[262,48,11],[424,36,10]]){const y=f(x)+4;b(x,y-h,w,h,'#4c2e30');b(x-3,y-h-5,w+6,6,'#64403e');b(x-3,y-h-5,w+6,1,'#84584e');b(x+1,y-h*.5,w,3,'#5a3836')}});
+  {const x=bdX(326,.2,scroll),y=bdHill(326,170,6,5,2)-42;for(let q=0;q<10;q++){const a=blink*.45+q*Math.PI/5;for(let r=3;r<12;r+=2)box(R(x+Math.cos(a)*r)-1,R(y+Math.sin(a)*r)-1,2,2,r>8?'#947468':'#6a5450')}box(x-1,y-1,3,3,'#947468');box(x+3,y,11,1,'#6a5450');box(x+13,y-3,6,7,'#744636')}
+  bdLayer('ib3',.35,scroll,b=>{const f=x=>bdHill(x,193,4,4,.6);bdLand(b,f,'#28181b','#54363a');for(const x of[40,204,350,452]){const y=f(x)+2;b(x,y-20,4,21,'#3e4634');b(x-6,y-14,3,8,'#3e4634');b(x-6,y-8,7,3,'#3e4634');b(x+7,y-17,3,8,'#3e4634');b(x+3,y-11,7,3,'#3e4634');b(x,y-20,1,20,'#5a6044')}for(let i=0;i<12;i++){const x=i*40+(i*17)%23,y=f(bdWrap(x))+3;b(x,y,6,3,'#3c2629')}
+    {const x=112,y=f(120)+3;b(x,y-3,34,4,'#4a3634');b(x+14,y-20,2,17,'#6a504a');b(x+18,y-20,2,17,'#6a504a');b(x+13,y-10,9,1,'#6a504a');b(x+27,y-8,7,6,'#5a4240')}});
+  {const x=bdX(129,.35,scroll),y=bdHill(120,193,4,4,.6)-18,a=Math.sin(blink*.8)*.28;for(let k=-8;k<8;k++)box(x+k*2,R(y+k*2*a),2,3,'#7a4c3c');const hy=R(y-16*a);box(x-19,hy-2,4,8,'#7a4c3c');box(x-18,hy+6,1,bdHill(120,193,4,4,.6)-hy-6,'#6a504a')} // the pump nods
+  bdMotes(16,scroll,blink,{a:.32,vx:0,vy:1.5,wob:2,w:3,h:1,col:'#d09878'});
+}
+
+// 10. Volcanic Caldera: a smoking volcano over a lava lake. Moves: lava running down, smoke, lava falls, glowing cracks, embers
+function backdrop_caldera(T,scroll,blink){
+  bdSky('caldera',['#260f12','#381416','#52201a','#702e1c','#8a3e20'],156);
+  bdLayer('ca1',.08,scroll,b=>{bdPeaks(b,[[30,44,60],[330,54,70],[430,40,60]],150,'#401a18','#54231c');for(let x=120;x<270;x+=2){const d=Math.abs(x-195),y=R(d<15?58+(15-d)*.15:58+Math.pow(d-15,.86)*2.7);if(y<152){b(x,y,2,160-y,'#3a1716');b(x,y,2,2,x<195?'#66301f':'#4a1e1a')}}b(0,150,480,66,'#6a2616')});
+  {const x=bdX(195,.08,scroll);for(let k=0;k<9;k++){const t=(blink*.035+k/9)%1,s=10+t*26;c.globalAlpha=BD_DIM*(.34*(1-t)*Math.min(1,t*8));box(R(x-s/2+t*6+Math.sin(k*2+blink*.3)*3),R(54-t*48),R(s),R(5+t*7),'#6a4a48')}c.globalAlpha=BD_DIM;
+    bdGlow(x-12,58,24,3,'#ff9040',blink,0,.6,.15);
+    for(const[d,l]of[[-1,1],[1,.75]])for(let k=0;k<Math.floor(30*l);k++){const y=61+k*3,q=x+d*R(6+k*.55+Math.sin(k*.5)*2);c.globalAlpha=BD_DIM*(.5+.22*Math.sin(blink*1.2-k*.55));box(q,y,3,3,'#ff7a30')}c.globalAlpha=BD_DIM} // lava creeping down the cone
+  for(let i=0;i<20;i++){c.globalAlpha=BD_DIM*(.28+.2*Math.sin(blink*.6+i*2.1));box(bdX(i*24+3,.1,scroll),153+(i*13)%46,12+(i*7)%16,2,i%3?'#d0581c':'#f08a38')}
+  c.globalAlpha=BD_DIM;
+  bdLayer('ca2',.2,scroll,b=>{for(const[x,w,h]of[[20,44,64],[110,30,40],[186,56,78],[292,34,48],[366,60,70],[452,24,38]]){const y=192-h;for(let k=0;k<w;k+=6){const q=R(Math.abs(k-w*.45)*.8+(k*7)%9);b(x+k,y+q,6,h+30-q,(k/6)%2?'#2c1414':'#331817');b(x+k,y+q,6,1,'#5c2c22')}}bdLand(b,x=>bdHill(x,184,4,3,1),'#2c1414','#54261c')});
+  for(const[lx,y0,p]of[[212,120,0],[392,128,2]]){const x=bdX(lx,.2,scroll);box(x,y0,7,66,'#8c3816');for(let k=0;k<6;k++)box(x+1+(k*3)%5,y0+R((k*11+blink*9)%62),2,5,'#bc5e28');bdGlow(x-4,183,15,4,'#ff8a38',blink,p,.4,.14)} // slow lava falls
+  bdLayer('ca3',.35,scroll,b=>{const f=x=>bdHill(x,194,4,4,2.2);bdLand(b,f,'#170a0b','#442019');for(const[x,h]of[[50,42],[150,30],[270,50],[400,36]]){const y=f(x)+3;for(let k=0;k<4;k++)b(x+k*5,y-h+((k*13)%14),6,h,'#1c0d0d'),b(x+k*5,y-h+((k*13)%14),6,1,'#4c261e')}});
+  for(let i=0;i<4;i++){const x=bdX([58,157,279,408][i],.35,scroll);c.globalAlpha=BD_DIM*(.45+.2*Math.sin(blink*.8+i*1.7));for(let k=0;k<5;k++)box(x+(k%2)*2,170+k*5,2,5,'#e0601c');c.globalAlpha=BD_DIM}
+  bdMotes(12,scroll,blink,{a:.5,vx:0,vy:-9,wob:2,w:1,h:1,cols:['#ff9a48','#ffb860','#e06a28']});
+}
+
+// 11. Abyssal Trench: canyon walls, a whale fall and a lost submarine. Moves: vent smoke, tube worms, far drifting jellies, the sub's lamp, marine snow
+function backdrop_trench(T,scroll,blink){
+  bdSky('trench',['#0a1a34','#0a1730','#09142a','#071024','#060d1e']);
+  bdLayer('tr1',.08,scroll,b=>{bdPeaks(b,[[50,120,60],[160,84,70],[270,136,70],[390,96,70]],214,'#122444','#1a3056');for(let i=0;i<24;i++)b((i*67)%470,110+(i*29)%100,12+(i*5)%14,2,'#0d1c38')});
+  for(let i=0;i<4;i++){const x=bdX(i*120+40,.1,scroll)+0,y=48+(i*41)%74+R(Math.sin(blink*.4+i*2)*5),p=Math.sin(blink*.9+i*1.7);c.globalAlpha=BD_DIM*(.45);box(x-4,y-4,8+R(p),4,'#3a6a98');box(x-3,y-6,6,2,'#4a80a8');for(let k=0;k<4;k++)bdStrand(x-4+k*2,y,12,'#2c5280',blink,i+k,2,1);c.globalAlpha=BD_DIM} // far jellies, dimmer than any real one
+  bdLayer('tr2',.2,scroll,b=>{const f=x=>bdHill(x,178,6,5,1.3);bdLand(b,f,'#0e1c38','#24406a');
+    {const x=60,y=f(100)+4;for(let k=0;k<9;k++){const h=20+R(Math.sin((k+1)/10*Math.PI)*18);b(x+k*9,y-h,2,h,'#4a6078');b(x+k*9+2,y-h-2,4,2,'#4a6078')}b(x-2,y-20,86,2,'#3a4e66');b(x-20,y-12,18,9,'#4a6078');b(x-26,y-8,8,4,'#4a6078');b(x-12,y-9,3,3,'#0e1c38')} // whale bones
+    {const x=300,y=f(320)+3;b(x+4,y-18,46,16,'#34465a');b(x,y-15,54,10,'#34465a');b(x+4,y-18,46,2,'#4e647a');b(x+18,y-26,14,8,'#34465a');b(x+24,y-33,2,8,'#34465a');for(const q of[10,22,34])b(x+q,y-13,5,5,'#0a1428');b(x+54,y-18,3,16,'#2a3a4c')}
+    for(const[x,h]of[[214,34],[232,46],[430,38]]){const y=f(x)+4;for(let k=0;k<4;k++)b(x-k*2,y-h+k*h/4,9+k*4,h/4+2,'#1a2844');b(x+1,y-h,7,2,'#7a4a3a')}});
+  for(const[lx,h]of[[214,34],[232,46],[430,38]])bdSmoke(bdX(lx+4,.2,scroll),bdHill(lx,178,6,5,1.3)+4-h,blink,'#4a5c7c',{a:.5,up:52,g:9,n:7,v:.07,dx:1});
+  {const x=bdX(300,.2,scroll),y=bdHill(320,178,6,5,1.3)+3;bdGlow(x+24,y-35,2,2,'#ff7a5a',blink,0,.45,.3);bdGlow(x+22,y-13,5,5,'#d8b860',blink,2,.4,.15)}
+  bdLayer('tr3',.35,scroll,b=>bdLand(b,x=>bdHill(x,197,4,3,3),'#060d1c','#1c3454'));
+  for(let i=0;i<14;i++){const x=bdX(i*34+(i*7)%11,.35,scroll),y=bdHill(bdWrap(i*34+(i*7)%11),197,4,3,3)+3,n=10+(i*7)%12;bdStrand(x,y,n,'#5a6a80',blink,i*1.2,2,2,1);const s=R(Math.sin(blink*.9+i*1.2-Math.ceil(n/6)*.35)*2);box(x-1+s,y-n-5,4,4,'#a04a50')}
+  bdMotes(18,scroll,blink,{a:.35,vx:0,vy:4,wob:2,w:1,h:1,cols:['#7ab8c8','#9ab0c8']});
+}
+
+// 12. Skyward Citadel: castles on floating islands. Moves: bobbing islands with thin waterfalls, banners, a hot air balloon, drifting clouds
+function bdIsle(b,x,y,w,kind){ // grassy top, rock underneath
+  for(let k=0;k<w;k+=2){const d=1-Math.abs(k/w-.5)*2,q=R(d*w*.42+((k*7)%6));b(x+k,y,2,q+4,'#8298ac');if(k<w*.4)b(x+k,y+4,2,q*.5,'#98acbc')}b(x,y-2,w,3,'#7fae94');b(x+2,y-3,w-4,1,'#98c2a4');
+  const tw=(tx,h,tw2)=>{b(tx,y-h,tw2,h-2,'#b6c0cc');b(tx,y-h,2,h-2,'#c8d0da');b(tx-1,y-h,tw2+2,3,'#c8d0da');for(let r=0;r<5;r++)b(tx+r*tw2/10,y-h-2-r*2,tw2-r*tw2/5,2,'#8a9cc4');b(tx+tw2/2-1,y-h+8,2,5,'#7488a4')};
+  if(kind){tw(x+w*.2,30,9);tw(x+w*.62,38,10);b(x+w*.3,y-17,w*.36,15,'#b6c0cc');for(let k=0;k<w*.36;k+=5)b(x+w*.3+k,y-19,3,2,'#b6c0cc');b(x+w*.44,y-10,7,8,'#7488a4')}else{b(x+w*.3,y-9,3,7,'#8a8478');b(x+w*.3-5,y-15,13,7,'#7fae94');b(x+w*.6,y-7,2,5,'#8a8478');b(x+w*.6-3,y-12,9,6,'#7fae94')}}
+const CI_IS=[[14,96,74,1],[142,74,40,0],[244,128,82,1],[372,88,50,0]];
+function backdrop_citadel(T,scroll,blink){
+  bdSky('citadel',['#5c98cc','#68a3d4','#78afdc','#8abbe2','#9cc6e6','#aed0ea']);
+  box(40,26,18,14,'#e8e4c4');box(42,24,14,18,'#e8e4c4');
+  for(let i=0;i<5;i++){const x=R(bdWrap(i*96+(i%2)*20+30-scroll*.05))-90;c.globalAlpha=BD_DIM*(.4);bdCloud(box,x,34+(i*29)%70,50,'#c4dcee')}
+  c.globalAlpha=BD_DIM;
+  bdLayer('ci1',.1,scroll,b=>{for(const[x,h]of[[60,56],[80,76],[98,48],[290,64],[310,90],[332,58]]){b(x,190-h,14,h+20,'#92b4d4');for(let r=0;r<6;r++)b(x+r,186-h-r*3,14-r*2,4,'#84a6cc')}b(60,158,52,50,'#92b4d4');b(290,156,56,50,'#92b4d4')});
+  {const x=208,y=58+R(Math.sin(blink*.35)*4);box(x,y,18,14,'#b08c94');box(x+2,y-3,14,3,'#b08c94');box(x+3,y+14,12,4,'#b08c94');box(x+5,y-3,3,20,'#c4b090');box(x+11,y-3,3,20,'#c4b090');box(x+5,y+18,1,5,'#7c8894');box(x+12,y+18,1,5,'#7c8894');box(x+6,y+23,6,4,'#8c7c70')} // one balloon, slow
+  for(let i=0;i<CI_IS.length;i++){const[lx,ly,w,k]=CI_IS[i],x=bdX(lx,.18,scroll),dy=0;c.globalAlpha=1;blit('bd:isle:'+i,w+4,ly>90?100:90,x,ly-54+dy,b=>bdIsle((x,y,w,h,col)=>b(R(x),R(y),R(w),R(h),col),0,54,w,k));c.globalAlpha=BD_DIM;
+    if(k){const q=x+R(w*.62)+4;bdFlag(q+1,ly-55+dy,12,5,'#b07c84',blink,i);box(q,ly-55+dy,1,7,'#7488a4')}
+    const fx=x+w-8;for(let r=0;r<9;r++){c.globalAlpha=BD_DIM*(.42*(1-r/9));box(fx,ly+dy+r*6,3,6,'#dcecf6');box(fx+(r%2),ly+dy+R((r*6+blink*14)%54),1,3,'#ffffff')}c.globalAlpha=BD_DIM}
+  bdLayer('ci2',.3,scroll,b=>{for(const[x,h]of[[70,40],[106,26],[250,46],[286,34],[420,30]]){b(x,206-h,11,h+10,'#a8b4b8');b(x,206-h,3,h+10,'#bcc6c6');b(x-3,203-h,17,4,'#bcc6c6');b(x+5,210-h,1,h,'#98a6ae')}b(250,157,47,5,'#bcc6c6')}); // ruined columns
+  for(let q=0;q<2;q++)for(let i=0;i<7;i++){const x=R(bdWrap(i*69+q*30-scroll*(.3+q*.08)))-90;c.globalAlpha=BD_DIM*(.4);bdCloud(box,x,182+q*12+(i*7)%8,84,q?'#d4e4f0':'#c0d8ea')}
+  c.globalAlpha=BD_DIM;
+}
+// Skyward Citadel: every platform is a long bank of cloud (Roger 2026-12-24). It never has a gap, its top is where she stands, and the blue underside
+// tells it from the clouds far behind. The strip repeats every 128 px and each platform starts somewhere else in it
+const CLOUD_N=128,CLOUD_UP=4;
+function paintClouds(b){
+  const puff=[[4,6,7],[17,8,6],[30,6,8],[45,7,6],[58,6,8],[73,9,6],[86,6,7],[100,8,7],[114,6,8],[125,8,6]],top=[[8,5],[24,7],[41,5],[56,8],[77,6],[93,7],[110,5],[121,6]],n=W+CLOUD_N;
+  const disc=(X,Y,q,col)=>{for(let j=-q;j<=q;j++){const w=Math.round(Math.sqrt(q*q-j*j));if(Y+j>=0)b(X-w,Y+j,w*2+1,1,col)}};
+  for(const[dy,k,col]of[[1,0,'#7f9cc4'],[0,0,'#b4cbe8'],[-2,0,'#dbe8f8'],[-4,1,'#f6fbff']])for(let o=-CLOUD_N;o<n;o+=CLOUD_N)for(const[x,y,q]of puff)disc(o+x,y+CLOUD_UP+dy,q-k,col);
+  for(let o=-CLOUD_N;o<n;o+=CLOUD_N)for(const[x,q]of top){const w=q;b(o+x-w,CLOUD_UP-1,w*2+1,1,'#ffffff');b(o+x-w+2,CLOUD_UP-2,w*2-3,1,'#ffffff');if(q>5)b(o+x-w+4,CLOUD_UP-3,w*2-7,1,'#ffffff')}
+  b(0,CLOUD_UP,n,2,'#ffffff')}
+function drawClouds(){
+  box(0,L[4]+6,W,H-L[4]-6,'#9db8dc');
+  const strip=baked('clouds',W+CLOUD_N,22,paintClouds);
+  L.forEach((y,l)=>{const o=R(((scroll+l*41)%CLOUD_N+CLOUD_N)%CLOUD_N);if(strip)c.drawImage(strip,o,0,W,22,0,y-CLOUD_UP,W,22);else{box(0,y,W,4,'#ffffff');box(0,y+4,W,5,'#b4cbe8')}})}
 const BACKDROP_VEIL=.4;
-const BACKDROPS={'REDWOOD BURROWS':backdrop_redwood,'WHISPERING MARSH':backdrop_marsh,'CORAL SHALLOWS':backdrop_shallows,'POLAR SHELF':backdrop_polar,
+const BACKDROPS={'HILL COUNTRY':backdrop_hills,'REDWOOD BURROWS':backdrop_redwood,'WHISPERING MARSH':backdrop_marsh,'CORAL SHALLOWS':backdrop_shallows,'POLAR SHELF':backdrop_polar,
   'VOLCANIC CALDERA':backdrop_caldera,'ABYSSAL TRENCH':backdrop_trench,'SKYWARD CITADEL':backdrop_citadel,
   'MOUNTAIN PEAK':backdrop_peak,'BAMBOO GROVE':backdrop_bamboo,'NIGHT TAIGA':backdrop_taiga,'CRYSTAL CAVERNS':backdrop_caverns,'IRON BADLANDS':backdrop_badlands};
 function drawWorld(){
@@ -7897,7 +7870,7 @@ function drawWorld(){
   box(0,0,W,H,T.bg);
   if(shake>0&&OPT.shake)c.translate(R(mr(-2,2)),R(mr(-2,2)));
   const bd=BACKDROPS[T.name];
-  if(bd){bd(T,scroll,blink);c.globalAlpha=BACKDROP_VEIL;box(0,0,W,H,T.bg);c.globalAlpha=1} // a wash of sky colour keeps it behind the animals
+  if(bd){bd(T,bdView(),blink);c.globalAlpha=BACKDROP_VEIL;box(0,0,W,H,T.bg);c.globalAlpha=1} // a wash of sky colour keeps it behind the animals
   else{c.fillStyle=T.far;for(const t of towers){const x=((t.x-scroll*.25)%480+480)%480-40;c.fillRect(R(x),H-t.h,t.w,t.h)}}
   // the platform strip is baked a tick wider than the screen; scrolling slides the 384 px window along it
   const strip=baked('plat:'+T.plat+T.tick+T.shadow,W+16,6,b=>{b(0,0,W+16,4,T.plat);for(let x=0;x<W+16;x+=16)b(x,0,6,1,T.tick);b(0,4,W+16,2,T.shadow)});
@@ -7905,13 +7878,14 @@ function drawWorld(){
   const ice=iceBear();if(ice)drawIce(ice);
   drawMoons();
   const sun=phx();if(sun)phxSky(sun);
-  if(!ice&&!sun)for(const y of L){
+  const cloudy=T.name==='SKYWARD CITADEL';if(cloudy)drawClouds();
+  if(!ice&&!sun&&!cloudy)for(const y of L){
     if(strip){c.drawImage(strip,-R(-(scroll%16)),0,W,6,0,y,W,6);continue}
     box(0,y,W,4,T.plat);
     c.fillStyle=T.tick;for(let x=-(scroll%16);x<W;x+=16)c.fillRect(R(x),y,6,1);
     box(0,y+4,W,2,T.shadow);
   }
-  if(ice)drawSpikes();else box(0,L[4]+4,W,H-L[4],T.shadow);
+  if(ice)drawSpikes();else if(!cloudy)box(0,L[4]+4,W,H-L[4],T.shadow);
   for(const d of dams)drawDam(d);
   for(const p of puddles){c.globalAlpha=.6*Math.min(1,p.t);box(R(p.x),L[p.lane]-2,p.w,2,'#5a3a1a');c.globalAlpha=1}
   for(const h of hz){c.globalAlpha=.45*Math.min(1,h.t);box(R(h.x),h.y-10,14,9,C.stink);box(R(h.x)+3,h.y-13,8,3,C.stink);c.globalAlpha=1}
@@ -8312,14 +8286,14 @@ function hubTap(gx,gy){
 // ---------- collection: every animal, item and active; found ones show their details, others show ??? ----------
 // Roger 2026-12-23: actives sit inside ITEMS for now, and the third tab is the BESTIARY (every wild animal and boss you've met)
 const BEST_SKIP=['chipart','minipede','waxwall','suckerarm','wolfpup','logdam','trebuchet','watercannon','canlid','log','crystal','rockwall','ironspike','coyote','pup','rootmaw']; // objects and hazards, plus retired bosses
-// where each bestiary animal lives (Roger 2026-12-23): its biome(s); the old city animals and the stage 5 bosses live in CITY PLAINS
+// where each bestiary animal lives (Roger 2026-12-23): its biome(s); the stage 1-5 animals and bosses live in HILL COUNTRY
 const BEST_RETIRED=['grizzly','ram','kraken','dragon'];
 function foeBiomes(id){
   const o=BIOMES.filter(b=>b.boss===id||id in b.foes).map(b=>b.name);
   if(o.length)return o;
   if(id==='giraffe')return['ENDLESS'];
   if(BEST_RETIRED.includes(id))return['RETIRED'];
-  return[CITY_PLAINS.name];
+  return[HILL_COUNTRY.name];
 }
 const bestList=()=>Object.keys(FOES).filter(id=>!BEST_SKIP.includes(id)).map(id=>Object.assign({id},FOES[id]));
 const COLL_TABS=[{k:'w',name:'ANIMALS',list:()=>WEAPONS,n:()=>COLL.w.length},{k:'i',name:'ITEMS',list:()=>ITEMS.map(d=>Object.assign({ck:'i'},d)).concat(ACTIVES.map(d=>Object.assign({ck:'a'},d))),n:()=>COLL.i.length+COLL.a.length},{k:'e',name:'BESTIARY',list:bestList,n:()=>COLL.e.filter(id=>FOES[id]&&!BEST_SKIP.includes(id)).length}];
@@ -8377,7 +8351,7 @@ function drawColl(){
 // ---------- the wardrobe screen: Manda big on the left wearing the picked look, every hat or shirt in a grid ----------
 // a locked look can still be tried on here, so you can see what you're working toward; it only goes into play once unlocked
 let ward={tab:0,sel:0};
-const WG={x:136,y:31,n:6,w:39,h:35}; // the grid
+const WG={x:136,y:31,n:6,w:39,h:28}; // the grid: room for 5 rows (30 looks a tab)
 const wardList=()=>ward.tab?SHIRTS:HATS;
 function wardTab(t){ward.tab=t;ward.sel=Math.max(0,wardList().findIndex(d=>d.id===(t?WARD.s:WARD.h)));sfx('rtick')}
 function openWard(){st='ward';WARD.nw=0;saveWard();wardTab(0)}
@@ -8397,14 +8371,14 @@ function drawWard(){
   [['HATS',HATS],['SHIRTS',SHIRTS]].forEach(([n,l],i)=>{const x=WG.x+i*117,on=i===ward.tab;box(x,14,115,13,on?C.sel:C.dark);txt(n+' '+l.filter(o=>o.id&&wardOpen(o)).length+'/'+(l.length-1),x+57,17,on?C.gold:C.dim,8,'center')});
   box(10,31,118,140,C.dark);box(11,32,116,138,'#2f2a4c');box(11,152,116,18,'#3d3566');
   c.save();c.beginPath();c.rect(11,32,116,138);c.clip();c.translate(44,152);c.scale(4,4);
-  drawManda(0,0,ward.tab?WARD.h:d.id,ward.tab?d.id:WARD.s);sprite('frog',3,-15);c.restore();
+  drawManda(0,0,ward.tab?WARD.h:d.id,ward.tab?d.id:WARD.s);if(!ward.tab)sprite('frog',3,-15);c.restore(); // no animal in her arms on the shirts tab, so the whole shirt shows
   txt(open?(d.id===worn?'WEARING':'ENTER TO WEAR'):'LOCKED',69,158,open?(d.id===worn?'#9be36b':C.gold):C.hp,8,'center');
   list.forEach((o,i)=>{
     const x=WG.x+(i%WG.n)*WG.w,y=WG.y+Math.floor(i/WG.n)*WG.h,sel=i===ward.sel,ok=wardOpen(o);
-    box(x,y,37,33,sel?C.gold:o.id===worn?'#9be36b':C.dim);box(x+1,y+1,35,31,sel?C.sel:'#2f2a4c');
-    c.save();c.beginPath();c.rect(x+1,y+1,35,31);c.clip();c.translate(x+(ward.tab?16:11),y+(ward.tab?33:53));c.scale(2,2);
+    box(x,y,37,27,sel?C.gold:o.id===worn?'#9be36b':C.dim);box(x+1,y+1,35,25,sel?C.sel:'#2f2a4c');
+    c.save();c.beginPath();c.rect(x+1,y+1,35,25);c.clip();c.translate(x+(ward.tab?17:11),y+(ward.tab?26:50));c.scale(2,2);
     drawManda(0,0,ward.tab?'':o.id,ward.tab?o.id:'');c.restore();
-    if(!ok){box(x+1,y+1,35,31,'rgba(14,12,24,.62)');box(x+29,y+3,4,1,C.ink);box(x+28,y+4,1,2,C.ink);box(x+33,y+4,1,2,C.ink);box(x+27,y+6,8,5,C.ink);box(x+30,y+8,2,2,C.dark)} // a little padlock
+    if(!ok){box(x+1,y+1,35,25,'rgba(14,12,24,.62)');box(x+29,y+3,4,1,C.ink);box(x+28,y+4,1,2,C.ink);box(x+33,y+4,1,2,C.ink);box(x+27,y+6,8,5,C.ink);box(x+30,y+8,2,2,C.dark)} // a little padlock
   });
   txt(d.name,W/2,174,open?C.gold:C.ink,8,'center');txt(wardHint(d),W/2,184,C.dim,8,'center');
   box(W/2-40,195,80,14,C.dark);txt('BACK',W/2,198,C.ink,8,'center');
@@ -9263,7 +9237,7 @@ document.addEventListener('visibilitychange',()=>{if(AC&&MUS.src&&document.hidde
 
 newSetup();reset();wardSeed();
 // test hook: the automated tests (tests/game.test.mjs) set __MANDA_TEST__ to drive the game without a screen
-if(globalThis.__MANDA_TEST__)globalThis.__MANDA__={titleTile,TT,TILES,MD,HUB,HUB_BOX,HUB_BACK,openHub,get hub(){return hub},NO_MSG,get endMore(){return endMore},OV_BACK,OV_UP,OV_DN,playAgain,HATS,SHIRTS,get WARD(){return WARD},get ward(){return ward},WG,wardOpen,wardCheck,wardSeed,wardHint,wardCount,openWard,drawManda,bossDone,clearStage,get by(){return by},cred,fireW,histRuns,histList,fedTotals,syncRuns,histFetch,HIST,openHist,get hv(){return hv},HB,drawHist,overList,runEnd,TRACKS,CLIPS,BOSS_CLIPS,SHARED_CLIPS,clips,toggleMusic,DEV_KIT,DEV_BTN,devKit,reloadBar,SLOW_CD,CROWN,blinkOff,levi,dmgMul,serpentBonus,LEV_MADE,levHeadArt,levStripArt,levBodyArt,levCardArt,drawLeviathan,levSink,levAt,levSlow,levRaked,LEV_DEPTHS,PHX_ART,PHX_PAL,drawFirebird,WOLF_ART,iceLook,CHI,MOONS,chiMul,rewardText,chiFits,aimHead,chiParts,PHX,phxSafe,phxOrbs,phxLights,RAM,LION,lionSeen,biteAt,ICE,BEAR,iceBear,iceBreak,iceCrack,iceX,iceCol,aimed,aimHead,freeAim,cenWall,cenBody,cenInit,cenHunt,WOLF,armHit,wheelC,grabbed,trailAt,PANDA,pandaRoom,EYE,WAX,waxWalls,GATOR,get slams(){return slams},RED,redParts,redDams,trunkOn,RAC,racLids,BOSS_POOL,feed,get P(){return P},clearStage,MELEE_ANIM,SHOP_DELAY,ROLL_GRACE,OVEN_MUL,LLAMA_SPLASH,LLAMA_R,LLAMA_SLOW,WOLF_MARK,WOLF_RAMP,actFrac,drawButtons,setActive,ACTIVES,FREE_MISS,get collUI(){return coll},BOSS_TIER_ODDS,bossChest,bestList,BEST_SKIP,foeBiomes,BEST_RETIRED,drawColl,COLL_TABS,bestSprite,FALCON_DMG,WOLF_MAX,cdOf,RICO_VY,DUCK_KILLS,LOOP_CD,LOOP_DMG,LOOP_BONUS,LOOP_COL,ducks,devList,devPick,get dev(){return dev},set dev(v){dev=v},NEEDLE_MUL,NEEDLE_DMG,NPOP_T,NEEDLE_FUSE,NEEDLE_MAX,NEEDLE_BURST,needleStick,get fx(){return fx},SHOP_ENDLESS,rematchBoss,BIOMES,RED_EVERY,ASC_GROUND,AL,SLUG_PELLETS,SLUG_RANGE,FOX_GAP,TIGER_EVERY,TIGER_CRIT,ORCA_SPLIT,TRASH,CUB_REACH,cubFx,EXTRA_MUL,SCORP_FIRST,melee,SELL_CUT,ALL_BOSSES,endlessBossHp,bossHP,SPIT_V,PUFF_SPINE_CD,INK_BIG,drawShallowsFX,BADGER_HEAL,CITY_PLAINS,stripOneLine,CAT_COCOON,CAT_FLY,COCOON_HIT,CAT_WING,cocoon,BACKDROPS,BACKDROP_VEIL,drawWorld,TOP,CVH,drawFrame,quotaOf,shieldDrop,SHOP_MUL,shopMul,ammoDrop,DROP_CUT,dropMul,RELIC_POW,RELIC_TAX,beginStage,FIRST_DATE,SYNS,BOBA_SPD,vinylStep,VINYL_T,VINYL_CD,stripInfo,HAZ_TXT,shopBuy,sellList,sellPrice,sellOK,sellNav,removeItem,get shop(){return shop},get swap(){return swap},HAMMER_KNOCK,QUEEN_BEE_VX,OCT,WALK_MIN,groundSpd,GROUND_RAMP,get spd(){return spd},chimeStep,chimeNext,CHIME_STEP,CHIME_MAX,METRO_BEAT,METRO_WIN,onBeat,SPRING_HOP,get dams(){return dams},DAM_HP,DAM_FOOD,get eb(){return eb},BEAN_BOX,get bul(){return bul},shot,keys,endlessTier,endlessSp,say,SPR,SPR_ALIAS,iconOf,sprite,drawGirl,collIcon,drawSlotTok,get c(){return c},SFX_BASE,MUS_BASE,get mines(){return mines},get overTab(){return overTab},get overSel(){return overSel},OV_LIST_Y,OV_ROWH,hurt,endTap,OV_TAB_H,OV_TAB_Y,get nameTap(){return nameTap},get nameOpen(){return nameOpen},get menu(){return menu},MENU_ROWS,get OPT(){return OPT},get holdFire(){return holdFire},layout,get G(){return G},get st(){return st},set st(v){st=v},get en(){return en},get chest(){return chest},get slot(){return slot},get shop(){return shop},get setup(){return setup},
+if(globalThis.__MANDA_TEST__)globalThis.__MANDA__={HILL_COUNTRY,titleTile,TT,TILES,MD,HUB,HUB_BOX,HUB_BACK,openHub,get hub(){return hub},NO_MSG,get endMore(){return endMore},OV_BACK,OV_UP,OV_DN,playAgain,HATS,SHIRTS,get WARD(){return WARD},get ward(){return ward},WG,wardOpen,wardCheck,wardSeed,wardHint,wardCount,openWard,drawManda,bossDone,clearStage,get by(){return by},cred,fireW,histRuns,histList,fedTotals,syncRuns,histFetch,HIST,openHist,get hv(){return hv},HB,drawHist,overList,runEnd,TRACKS,CLIPS,BOSS_CLIPS,SHARED_CLIPS,clips,toggleMusic,DEV_KIT,DEV_BTN,devKit,reloadBar,SLOW_CD,CROWN,blinkOff,levi,dmgMul,serpentBonus,LEV_MADE,levHeadArt,levStripArt,levBodyArt,levCardArt,drawLeviathan,levSink,levAt,levSlow,levRaked,LEV_DEPTHS,PHX_ART,PHX_PAL,drawFirebird,WOLF_ART,iceLook,CHI,MOONS,chiMul,rewardText,chiFits,aimHead,chiParts,PHX,phxSafe,phxOrbs,phxLights,RAM,LION,lionSeen,biteAt,ICE,BEAR,iceBear,iceBreak,iceCrack,iceX,iceCol,aimed,aimHead,freeAim,cenWall,cenBody,cenInit,cenHunt,WOLF,armHit,wheelC,grabbed,trailAt,PANDA,pandaRoom,EYE,WAX,waxWalls,GATOR,get slams(){return slams},RED,redParts,redDams,trunkOn,RAC,racLids,BOSS_POOL,feed,get P(){return P},clearStage,MELEE_ANIM,SHOP_DELAY,ROLL_GRACE,OVEN_MUL,LLAMA_SPLASH,LLAMA_R,LLAMA_SLOW,WOLF_MARK,WOLF_RAMP,actFrac,drawButtons,setActive,ACTIVES,FREE_MISS,get collUI(){return coll},BOSS_TIER_ODDS,bossChest,bestList,BEST_SKIP,foeBiomes,BEST_RETIRED,drawColl,COLL_TABS,bestSprite,FALCON_DMG,WOLF_MAX,cdOf,RICO_VY,DUCK_KILLS,LOOP_CD,LOOP_DMG,LOOP_BONUS,LOOP_COL,ducks,devList,devPick,get dev(){return dev},set dev(v){dev=v},NEEDLE_MUL,NEEDLE_DMG,NPOP_T,NEEDLE_FUSE,NEEDLE_MAX,NEEDLE_BURST,needleStick,get fx(){return fx},SHOP_ENDLESS,rematchBoss,BIOMES,RED_EVERY,ASC_GROUND,AL,SLUG_PELLETS,SLUG_RANGE,FOX_GAP,TIGER_EVERY,TIGER_CRIT,ORCA_SPLIT,TRASH,CUB_REACH,cubFx,EXTRA_MUL,SCORP_FIRST,melee,SELL_CUT,ALL_BOSSES,endlessBossHp,bossHP,SPIT_V,PUFF_SPINE_CD,INK_BIG,drawShallowsFX,BADGER_HEAL,stripOneLine,CAT_COCOON,CAT_FLY,COCOON_HIT,CAT_WING,cocoon,BACKDROPS,BACKDROP_VEIL,drawWorld,TOP,CVH,drawFrame,quotaOf,shieldDrop,SHOP_MUL,shopMul,ammoDrop,DROP_CUT,dropMul,RELIC_POW,RELIC_TAX,beginStage,FIRST_DATE,SYNS,BOBA_SPD,vinylStep,VINYL_T,VINYL_CD,stripInfo,HAZ_TXT,shopBuy,sellList,sellPrice,sellOK,sellNav,removeItem,get shop(){return shop},get swap(){return swap},HAMMER_KNOCK,QUEEN_BEE_VX,OCT,WALK_MIN,groundSpd,GROUND_RAMP,get spd(){return spd},chimeStep,chimeNext,CHIME_STEP,CHIME_MAX,METRO_BEAT,METRO_WIN,onBeat,SPRING_HOP,get dams(){return dams},DAM_HP,DAM_FOOD,get eb(){return eb},BEAN_BOX,get bul(){return bul},shot,keys,endlessTier,endlessSp,say,SPR,SPR_ALIAS,iconOf,sprite,drawGirl,collIcon,drawSlotTok,get c(){return c},SFX_BASE,MUS_BASE,get mines(){return mines},get overTab(){return overTab},get overSel(){return overSel},OV_LIST_Y,OV_ROWH,hurt,endTap,OV_TAB_H,OV_TAB_Y,get nameTap(){return nameTap},get nameOpen(){return nameOpen},get menu(){return menu},MENU_ROWS,get OPT(){return OPT},get holdFire(){return holdFire},layout,get G(){return G},get st(){return st},set st(v){st=v},get en(){return en},get chest(){return chest},get slot(){return slot},get shop(){return shop},get setup(){return setup},
   MUS,SONG_IDS,WEAPONS,ITEMS,ACTIVES,addItem,addWeapon,applyRes,befriend,spawnBoss,bossNext,get mroom(){return mroom},MUS_TABS,saveRun,loadRun,continueRun,setRaw:v=>localStorage.setItem('fl-run',v),get bul(){return bul},get pk(){return pk},get lbv(){return lbv},LB,lbRuns,localRuns,setName,get NAME(){return NAME},boardOf,openBoard,LB_CATS,ASC,AL,unlockAsc,ascOpen,rollItem,tapMenu,SHOP,setChest:c=>{chest=c},TIERS,RAR_POW,rollTier,rollWeapon,openShop,get cn(){return cn},get coll(){return COLL},BOSS_ORDER,get dropped(){return dropped},hurt,equip,takePickup,finite,mk,feed,bearRage,BEAR_SPD,get snacks(){return snacks},CLOV,clovCard,openChest,chamTarget,finite,crownPals,shieldMax,ammoMax,clipEmpty,serpentBonus,dmgMul,goEndless,endBtns,get endSel(){return endSel},get SHIELD_MAX(){return shieldMax()},HEART_ROW,bossChest,get chestS(){return chest},beginStage,priceOf,devStage,neckOf,neckLane,NECK_MAX,spawn,FOES,BIOMES,octoUpd,polarUpd,BEAR,get inks(){return inks},groundSpd,tierOf,foeSpdMul,foeHpAdd,spawnGap,hbox,HIT_H,straightShot,biomeOf,bioTier,rollBiomes,BIOME_BOSSES,devBiome,TH,lob,get lobs(){return lobs},get rwaves(){return rwaves},get caveIn(){return caveIn},get dev(){return dev},shopMul,setChestRaw:c=>{chest=c},get slotS(){return slot},migClassic,setLS:(k,v)=>localStorage.setItem(k,v),copyTarget,get bfx(){return bfx},T4,RAM,T2,PANDA,T3,WOLF,CEN,get moon(){return moon},bioTier,get twister(){return twister},get abyss(){return abyss},updTier5,pushLane,abyssLights,T5,PHX,LEV,CHI,setBfx:v=>{bfx=v}};
 document.fonts?.load('8px "Press Start 2P"');
 const hot=window.claude?.hot;
