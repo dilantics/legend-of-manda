@@ -23,7 +23,7 @@ function boot(opt = {}) { // opt.ctx: a screen context to record drawing with; o
     localStorage: { getItem: k => store[k] ?? null, setItem: (k, v) => (store[k] = v) },
     matchMedia: () => ({ matches: false, addEventListener() {} }),
     addEventListener: (t, f) => (winL[t] = f),
-    window: { AudioContext: function () { return { get currentTime() { return clock }, state: 'running', sampleRate: 8000, destination: {}, resume: () => Promise.resolve(), createGain: node, createOscillator: node, createBufferSource: node, createBiquadFilter: node, createPeriodicWave: () => ({}), createBuffer: (c, l) => ({ getChannelData: () => new Float32Array(l) }) } } },
+    window: { AudioContext: function () { return { get currentTime() { return clock }, state: 'running', sampleRate: 8000, destination: {}, resume: () => Promise.resolve(), createGain: node, createOscillator: node, createBufferSource: node, createBiquadFilter: node, createPeriodicWave: () => ({}), ...(opt.audio || {}), createBuffer: (c, l) => ({ getChannelData: () => new Float32Array(l) }) } } },
     performance: { now: () => now },
     requestAnimationFrame: f => frames.push(f),
     __MANDA_TEST__: true
@@ -431,8 +431,8 @@ test('every boss: Q, W, E come in a random order each set, never the same order 
 });
 
 // ---- Redwood Beaver (Roger 2026-12-23): Redwood Burrows boss in place of the Rootmaw Badger ----
-function beaver(atk) { // the beaver at home with his dams up, about to start one attack, with Manda holding fire
-  const { T, key, step } = boot();
+function beaver(atk, opt) { // the beaver at home with his dams up, about to start one attack, with Manda holding fire
+  const { T, key, step } = boot(opt);
   step(2); for (const k of ['s', 's', 's', 's', 's', 's', 'Enter']) key(k);
   T.st = 'play'; T.G.stage = 10; T.G.lap = 2; T.G.bio[6] = 'REDWOOD BURROWS'; T.G.phase = 'boss'; T.en.length = 0; T.spawnBoss();
   const b = T.en.find(e => e.d.boss), at = (l, x = 60) => { T.P.lane = T.P.from = T.P.to = l; T.P.jt = 1; T.P.y = LANES[l]; T.P.x = x };
@@ -855,7 +855,7 @@ test('music room: tabs and pages, every theme reachable, the Sky stage keeps its
   const seen = new Set();
   for (let t = 0; t < 3; t++) { const n = T.MUS_TABS[T.mroom.tab].ids().length; for (let i = 0; i < n; i++) { seen.add(T.SONG_IDS[T.MUS.pick]); key('s') } key('e') }
   assert.equal(seen.size, T.SONG_IDS.length, 'every theme is in a tab');
-  assert.deepEqual(T.MUS_TABS[2].ids(), ['boss', 'soar', 'prowl', 'howl', 'bayou', 'sting', 'whiteout', 'inkstorm', 'rootquake', 'ashrise', 'undertow', 'threeheads']);
+  assert.deepEqual(T.MUS_TABS[2].ids(), ['boss', 'soar', 'prowl', 'howl', 'bayou', 'sting', 'whiteout', 'inkstorm', 'rootquake', 'phxnight', 'phxday', 'undertow', 'threeheads']);
   key('d'); key('a');
   assert.equal(T.SONG_IDS.filter(id => id === 'sky').length, 1);
   key('Escape'); assert.equal(T.st, 'title');
@@ -2091,34 +2091,47 @@ test('giraffe: in the normal game it only shows up in endless (26+); classic kee
   assert.ok(n > 10, 'giraffes in endless: ' + n);
 });
 
-test('chicken: lobs egg grenades that splash a group, and 1 in 4 throws (random) is a chick that runs ahead and explodes', () => {
+test('chicken: lobs egg grenades that splash a group, and 1 in 4 eggs (random) also hatches a chick that runs ahead and explodes', () => {
   const { T, step } = startRun();
   T.addWeapon('chicken', 'shop'); T.st = 'play'; T.G.quota = 1e9; T.equip('chicken');
   T.P.lane = 2; T.P.y = 128; T.P.x = 40; T.en.length = 0;
   T.mk('bear', 2, 130); T.mk('bear', 2, 145); T.mk('bear', 1, 135);
   for (const e of T.en) { e.max = e.hp = 1e6; e.sp = 0 }
   const [a, b, up] = T.en;
-  // 1 in 4 throws is a chick, which only blows up on the first animal, so wait for an egg (this used to fail now and then)
   let g = 0; while ((a.hp === 1e6 || b.hp === 1e6) && g++ < 600) step(1);
   assert.ok(a.hp < 1e6 && b.hp < 1e6, 'the egg splashes both animals near where it lands');
   assert.equal(up.hp, 1e6, 'only on its own platform');
-  // the 4th egg hatches a chick that runs right and blows up on the next animal
+  // a hatched chick runs right from where the egg landed and blows up on the next animal
   T.en.length = 0; T.mines.length = 0; T.bul.length = 0;
-  T.mk('bear', 2, 300); const far = T.en[0]; far.max = far.hp = 1e6; far.sp = 0;
+  T.mk('bear', 0, 300); const far = T.en[0]; far.max = far.hp = 1e6; far.sp = 0; // off the platform at first, so eggs land on empty floor
   // newly spawned animals are cleared each frame so the chick can only meet the far bear (a stray spawn made this fail now and then)
   const only = n => { for (let i = 0; i < n; i++) { T.en.length = 1; T.P.ammo.chicken = 99; step(1) } }; // and keep ammo topped up (a long wait could run it dry)
   g = 0; while (!T.mines.length && g++ < 4000) only(1); // 1 in 4 throws at random: allow plenty of throws
-  assert.equal(T.mines.length, 1, 'a chick comes out sooner or later'); const x0 = T.mines[0].x; only(10);
+  assert.equal(T.mines.length, 1, 'a chick comes out sooner or later'); const x0 = T.mines[0].x; assert.ok(x0 > T.P.x + 60, 'it hatches where the egg lands, not at Manda');
+  far.lane = 2; far.y = 128; T.bul.length = 0; T.P.cd = 99; only(20);
   assert.ok(T.mines.length && T.mines[0].x > x0, 'the chick runs ahead');
   const h0 = far.hp; g = 0; while (T.mines.length && g++ < 300) only(1);
   assert.ok(far.hp < h0, 'it explodes on the animal');
 });
 
-test('chicken: about 1 in 4 throws is a chick, at random', () => {
-  const { T } = startRun();
-  const w = T.WEAPONS.find(w => w.id === 'chicken'); T.st = 'play'; let chicks = 0, n = 2000;
-  for (let i = 0; i < n; i++) { const m0 = T.mines.length; w.fire(); if (T.mines.length > m0) chicks++ }
+test('chicken: every throw is an egg, and about 1 in 4 eggs also hatches a chick where it bursts', () => {
+  const { T, step } = startRun();
+  const w = T.WEAPONS.find(w => w.id === 'chicken'); T.st = 'play'; T.G.quota = 1e9; let n = 2000;
+  T.bul.length = 0; T.mines.length = 0;
+  for (let i = 0; i < n; i++) w.fire();
+  const eggs = T.bul.filter(b => b.egg);
+  assert.equal(eggs.length, n, 'no throw is ever swapped for a chick');
+  assert.equal(T.mines.length, 0, 'no chick leaves the gun itself');
+  const chicks = eggs.filter(b => b.chick).length;
   assert.ok(chicks > n * .2 && chicks < n * .3, 'chicks: ' + chicks + ' of ' + n);
+  // one hatching egg: it still bursts on the animal, and the chick comes out as well
+  const egg = eggs.find(b => b.chick); T.en.length = 0; T.mk('bear', egg.lane, egg.tx - 8);
+  const e = T.en[0]; e.max = e.hp = 1e6; e.sp = 0;
+  T.bul.length = 0; T.bul.push(egg);
+  let g = 0; while (!T.mines.length && g++ < 120) { T.en.length = 1; T.P.cd = 9; step(1) }
+  assert.equal(T.mines.length, 1, 'the chick hatches'); assert.ok(e.hp < 1e6, 'the egg burst fed the animal too');
+  const h = e.hp; g = 0; while (T.mines.length && g++ < 120) { T.en.length = 1; T.P.cd = 9; step(1) }
+  assert.ok(e.hp < h, 'then the chick explodes on it');
 });
 
 test('sound: base music and effects volume are about 35% louder than before, under the sliders', () => {
@@ -2404,6 +2417,30 @@ test('gorilla: grabs the closest animal and throws it into the next one behind, 
   T.en.length = 0; T.G.phase = 'boss'; T.spawnBoss('lion'); const b = T.en[0];
   b.x = T.P.x + 14; b.y = T.P.y; b.lane = T.P.lane; b.hp = b.max = 1e6; g.fire();
   assert.ok(!b.toss && b.max - b.hp >= 6, 'bosses get a heavy punch, no throw');
+});
+
+test('gorilla: throws an animal the grab fills up, waits for a target, and nothing freezes it mid-air', () => {
+  const { T, step, heal } = startRun();
+  T.P.own.push('gorilla'); T.equip('gorilla'); T.G.quota = 1e9;
+  T.en.length = 0; T.P.lane = T.P.from = T.P.to = 2; T.P.y = 128;
+  const put = (type, dx, hp) => { T.mk(type, 2, 300); const e = T.en[T.en.length - 1]; e.hp = e.max = hp; e.sp = 0; e.x = T.P.x + 8 + dx; return e; };
+  const run = (n, keep) => { for (let i = 0; i < n; i++) { heal(); for (let j = T.en.length - 1; j >= 0; j--) if (!keep.includes(T.en[j])) T.en.splice(j, 1); step(1) } };
+  // something is on the platform but out of reach: the grab stays ready
+  const far = put('bear', 120, 1e6);
+  T.P.fire = 0; run(30, [far]);
+  assert.ok(T.P.fire <= 0, 'no swing at thin air: ' + T.P.fire);
+  // a 1-food bunny walks into reach: grabbed at once, filled up, and still thrown into the next one
+  const bun = put('bunny', 10, 1), x0 = bun.x; run(2, [far, bun]);
+  assert.ok(bun.fed && bun.toss, 'full, and in the air'); assert.ok(T.P.fire > .5, 'the grab uses the cooldown');
+  run(40, [far, bun]);
+  assert.ok(!bun.toss && bun.x > x0 + 60, 'landed further back'); assert.ok(far.max - far.hp >= 4, 'splashed the next one');
+  // a stun in the air does not leave it hanging
+  T.en.length = 0; T.P.fire = 0; const t = put('bear', 8, 1e6); run(2, [t]); assert.ok(t.toss, 'thrown');
+  t.stun = 5; run(30, [t]); assert.ok(!t.toss && t.y === LANES[2], 'came down while stunned');
+  // it follows a target that keeps walking
+  T.en.length = 0; T.P.fire = 99; const a = put('bear', 8, 1e6), b = put('bear', 110, 1e6); T.WEAPONS.find(w => w.id === 'gorilla').fire();
+  for (let i = 0; i < 30; i++) { if (a.toss) b.x -= 2; run(1, [a, b]) }
+  assert.ok(b.hp < b.max, 'hit the one that moved');
 });
 
 test('orangutan: rare barrel roller that feeds every animal in the lane once', () => {
@@ -2844,17 +2881,44 @@ test('Sucker Grab: always your platform, always a free one next to you; an arm h
   const q = stage15('octopus', 'a1'); q.at(2, 80); let all = 0; for (let i = 0; i < 400 && (!i || q.b.atk.k === 0 || q.b.atk.k == null); i++) { all += frame(q); if (all === 2) break } assert.equal(all, 2, 'not getting free costs a second bite'); assert.ok(!q.T.grabbed());
 });
 
+// at the moment he shows himself: is there a way to hop that dodges his jump and every shell still flying, starting delay seconds later? (jump=false: the shells alone)
+const camoWay = (T, b, delay, jump) => {
+  const px = T.P.x, l0 = T.P.jt < 1 ? T.P.to : T.P.lane, sh = T.eb.filter(q => q.shell).map(q => ({ l: LANES.findIndex(y => Math.abs(q.y - y + 10) < 3), x: q.x })), O = T.OCT, dt = .05;
+  const bad = (l, t) => sh.some(q => q.l === l && q.x - O.shellV * t < px + 12 && q.x - O.shellV * t + 9 > px - 4) || jump && l === b.lane && t >= O.ambush && b.x - O.lungeV * (t - O.ambush) < px + 12 && b.x - O.lungeV * (t - O.ambush) + b.w > px - 4;
+  let S = new Map([['s', [l0, 0, l0]]]);
+  for (let t = dt; t < 1.9; t += dt) { const n = new Map();
+    for (const [l, h, to] of S.values()) for (let [p, q, z] of h ? [[l, h + 1, to]] : t < delay ? [[l, 0, l]] : [[l, 0, l], [l, 1, l - 1], [l, 1, l + 1]]) { if (z < 0 || z > 4) continue; if (q >= 4) { p = z; q = 0 }
+      if ((q < 2 ? [p] : q === 2 ? [p, z] : [z]).some(k => bad(k, t))) continue; n.set([p, q, z].join(), [p, q, z]) }
+    S = n; if (!S.size) return false }
+  return true;
+};
+// Camouflage as a player: she hops off a platform when a shell is close or he is about to jump (reacting .25 s after he shows), and with seek she goes looking for him
+const camoRun = (lane, x, seek, dodge, onShow) => {
+  const s = stage15('octopus', 'a2'), { T, b, key } = s; s.at(lane, x); let hits = 0, shows = 0, wait = 0, ph = '', shells = 0, late = 0, hidden = 0; const seen = new Set();
+  const danger = l => T.eb.some(q => q.shell && Math.abs(q.y - LANES[l] + 10) < 3 && q.x + 9 > T.P.x && q.x < T.P.x + 95) || (b.atk.ph === 'show' && wait > .25 || b.atk.ph === 'lunge') && l === b.lane;
+  for (let i = 0; i < 1500 && b.atk; i++) { const a = b.atk; if (a.ph !== ph) { ph = a.ph; wait = 0; if (ph === 'show') { shows++; assert.equal(b.lane, T.P.jt < 1 ? T.P.to : T.P.lane); assert.ok(b.x > T.P.x + 20); onShow(s) } } wait += 1 / 60;
+    if (dodge && T.P.jt >= 1) { const l = T.P.lane, near = [l - 1, l + 1].filter(k => k >= 0 && k < 5), free = near.filter(k => !danger(k)); let to = null;
+      if (danger(l)) to = free.sort((p, q) => Math.abs(p - 2) - Math.abs(q - 2))[0]; else if (seek && ph === 'hide' && wait > .3) to = free.find(k => Math.abs(k - b.lane) < Math.abs(l - b.lane));
+      if (to != null) key(to < l ? 'w' : 's') }
+    else if (seek && ph === 'hide' && wait > .3 && T.P.jt >= 1) key(b.lane > T.P.lane ? 's' : 'w');
+    const hit = frame(s); hits += hit; if (ph === 'hide') hidden += hit; for (const q of T.eb) if (q.shell && !seen.has(q)) { seen.add(q); shells++; if (!b.cloak) late++ } }
+  return { hits, shows, shells, late, hidden };
+};
+
 test('Camouflage: fully invisible and still; entering his platform makes him jump at her, feeding him does not stop it, hopping off does', () => {
   const f = stage15('octopus', 'a2'); f.at(2, 60); assert.ok(f.until(() => f.b.atk.ph === 'hide')); assert.ok(f.b.cloak && f.b.lane !== 2 && !f.b.alpha); const l0 = f.b.lane, x0 = f.b.x; f.tick(90); assert.equal(f.b.atk.ph, 'hide'); assert.equal(f.b.lane, l0, 'stays put'); assert.equal(f.b.x, x0);
   f.at(l0, 60); f.tick(1); assert.equal(f.b.atk.ph, 'show', 'met on his platform'); assert.ok(!f.b.cloak); f.T.feed(f.b, 60, { k: 'misc' }); f.tick(1); assert.equal(f.b.atk.ph, 'show'); assert.ok(f.until(() => f.b.atk.ph === 'lunge', 60), 'feeding him does not stop the jump');
   const g = stage15('octopus', 'a2'); g.at(2, 60); g.until(() => g.b.atk.ph === 'hide'); g.T.feed(g.b, 60, { k: 'misc' }); g.tick(1); assert.equal(g.b.atk.ph, 'hide', 'nor does a lucky shot');
   for (const dodge of [true, false]) for (const lane of [0, 2, 4]) for (const seek of [true, false]) {
-    const s = stage15('octopus', 'a2'), { T, b, key } = s; s.at(lane, 100); let hits = 0, shows = 0, wait = 0, ph = '';
-    for (let i = 0; i < 1500 && b.atk; i++) { const a = b.atk; if (a.ph !== ph) { ph = a.ph; wait = 0; if (ph === 'show') { shows++; assert.equal(b.lane, T.P.lane); assert.ok(b.x > T.P.x + 20) } } wait += 1 / 60;
-      if (seek && ph === 'hide' && wait > .3 && T.P.jt >= 1) key(b.lane > T.P.lane ? 's' : 'w');
-      if (dodge && (ph === 'show' || ph === 'lunge') && wait > .25 && T.P.lane === b.lane && T.P.jt >= 1) key(b.lane === 4 ? 'w' : 's'); hits += frame(s) }
-    assert.equal(shows, 2); if (dodge) assert.equal(hits, 0); else assert.ok(hits >= 2);
+    const r = camoRun(lane, 100, seek, dodge, s => s.T.eb.length = 0); assert.equal(r.shows, 2); if (dodge) assert.equal(r.hits, 0); else assert.ok(r.hits >= 2);
   }
+});
+
+test('Camouflage: shells fly in while he is invisible, thicker than in Ink Screen, none after he shows himself; always dodgeable', () => {
+  let most = 0; for (let n = 0; n < 40; n++) { const r = camoRun(n % 5, 20 + (n * 47) % 200, n % 2 === 0, true, ({ T, b }) => assert.ok(camoWay(T, b, .3, true) || !camoWay(T, b, .3, false), 'his jump leaves a way out, shells and all'));
+    assert.equal(r.shows, 2); assert.equal(r.late, 0, 'no new shell once he shows himself'); assert.equal(r.hidden, 0, 'every shell can be hopped, run ' + n); most = Math.max(most, r.shells) }
+  const { T } = stage15('octopus', 'a2'); assert.ok(T.OCT.hideGap < T.OCT.shellGap * .7); assert.ok(most >= 30, 'both times he hides: ' + most);
+  const s = stage15('octopus', 'a2'), a = s.b.atk; s.at(2, 60); assert.ok(s.until(() => a.ph === 'hide' && a.shots.some(q => q.t > 0))); assert.ok(!(s.b.blots || []).length, 'only the shells, no ink'); s.at(s.b.lane, 60); s.T.eb.length = 0; s.tick(1); assert.equal(a.ph, 'show'); s.tick(25); assert.ok(!s.T.eb.some(q => q.shell), 'a shell that was only flashing is called off');
 });
 
 test('Ink Screen: 5 blots that never hurt and never start on you, wiped by moving through them; 8 shells you can hop away from', () => {
@@ -2873,7 +2937,7 @@ test('Eight-Arm Wheel: from anywhere there is a way round it, both ways, at walk
   for (const dir of [1, -1]) for (const lane of [0, 1, 2, 3, 4]) for (const x0 of [4, 60, 120, 250, 316]) {
     const s = stage15('octopus', 'r1'), { T, b } = s; s.at(lane, x0); s.tick(1); b.atk.dir = dir; assert.ok(s.until(() => b.atk.ph === 'spin', 300)); const a = { ...b.atk };
     // search every way she could walk and hop: position in steps, platform, hop progress, target
-    let S = new Map([['s', [Math.round(x0 / V), lane, 0, lane]]]); const N = Math.floor(316 / V); assert.equal(T.OCT.spokes, 8); assert.deepEqual(T.OCT.wheelV.map(v => Math.sign(v)), [1, -1, 1, -1], 'there and back, twice'); assert.ok(T.OCT.wheelV[2] > T.OCT.wheelV[0] && T.OCT.wheelV[2] < T.OCT.wheelV[0] * 1.5, 'then slightly faster');
+    let S = new Map([['s', [Math.round(x0 / V), lane, 0, lane]]]); const N = Math.floor(316 / V); assert.equal(T.OCT.spokes, 8); assert.deepEqual(T.OCT.wheelV.map(v => Math.sign(v)), [1, -1, 1, -1], 'there and back, twice'); assert.ok(T.OCT.wheelV[2] > T.OCT.wheelV[0] && T.OCT.wheelV[2] >= T.OCT.wheelV[0] * 2, 'then twice as fast');
     for (const [dur, w] of T.OCT.wheelV.flatMap((v, i) => (i ? [[T.OCT.wheelStop, 0]] : []).concat([[T.OCT.wheelT, v * dir]]))) for (let t = .05; t <= dur + 1e-9; t += .05) {
       a.ang += w * .05; const n = new Map(), frozen = w && t < .3;
       for (const [i, l, h, to] of S.values()) for (const d of frozen ? [0] : [-1, 0, 1]) { const i2 = i + d; if (i2 < 0 || i2 > N) continue;
@@ -4588,8 +4652,27 @@ const phxFight = (day, lane = 2, x = 100, atk) => { // the Phoenix in its first 
 
 test('phoenix: the first win is a fake; dawn refills its bar and only the second win counts', () => {
   const s = phxFight(0), { T, b } = s; assert.ok(!b.day); T.feed(b, 1e6, { k: 'misc' }); assert.ok(!b.fed && b.fall && b.hidden, 'falls to ash'); assert.equal(T.G.phase, 'boss'); T.befriend(b, true); assert.ok(!b.fed);
-  for (let i = 0; i < 150; i++) frame(s); assert.ok(!b.day, 'still ash'); for (let i = 0; i < 200; i++) frame(s); assert.ok(b.day && !b.fall && !b.hidden); assert.equal(b.hp, b.max); T.feed(b, 1e6, { k: 'misc' }); assert.ok(b.fed, 'really fed'); assert.equal(T.G.phase, 'reward');
+  for (let i = 0; i < 150; i++) frame(s); assert.ok(!b.day, 'still ash'); for (let i = 0; i < 260; i++) frame(s); assert.ok(b.day && !b.fall && !b.hidden); assert.equal(b.hp, b.max); T.feed(b, 1e6, { k: 'misc' }); assert.ok(b.fed, 'really fed'); assert.equal(T.G.phase, 'reward');
   const c = phxFight(0); T.st; c.T.befriend(c.b, true); assert.ok(c.b.fall && !c.b.fed, 'an instant friend cannot skip the second life');
+});
+
+test('phoenix music: recorded night song, silence in the ash, then the screech and the day song; without the files the chip notes play', async () => {
+  const log = [], bufs = [], real = globalThis.fetch, wait = () => new Promise(r => setTimeout(r, 5));
+  globalThis.fetch = async f => ({ ok: true, arrayBuffer: async () => f });
+  const param = () => ({ value: 0, setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {} });
+  const audio = { decodeAudioData: async f => (bufs.push(f), { f }), createBufferSource: () => { const n = { connect: x => x, buffer: null, start(t, at) { if (n.buffer && n.buffer.f) log.push(['start', n.buffer.f, at]) }, stop() { if (n.buffer && n.buffer.f) log.push(['stop', n.buffer.f]) } }; return n },
+    createGain: () => ({ gain: param(), connect: x => x }) };
+  const N = 'audio/phoenix-night.mp3', D = 'audio/phoenix-day.mp3';
+  try {
+    const s = beaver(null, { audio }), { T, step } = s; T.en.length = 0; T.G.stage = 25; T.G.lap = 5; T.G.bio[21] = 'VOLCANIC CALDERA'; T.spawnBoss('firebird'); const b = T.en.find(e => e.d.boss), run = n => { for (let i = 0; i < n; i++) { T.P.inv = 9; T.P.fire = 99; step(1) } };
+    for (let i = 0; i < 300 && T.MUS.cur !== 'phxnight'; i++) run(1); assert.equal(T.MUS.cur, 'phxnight', 'chip notes until the file is there'); assert.equal(log.length, 0);
+    await wait(); assert.deepEqual(bufs.sort(), [D, N], 'both are fetched, once'); run(5); assert.deepEqual(log, [['start', N, T.TRACKS.phxnight.a]]);
+    T.feed(b, 1e6, { k: 'misc' }); run(5); assert.deepEqual(log[1], ['stop', N]); assert.equal(T.MUS.cur, 'hush'); assert.equal(log.length, 2);
+    let k = 0; while (!b.day && k++ < 400) run(1); run(1); assert.deepEqual(log[2], ['start', D, 0], 'screech and sunrise from the very start'); assert.ok(b.fall);
+    while (b.fall) run(1); T.toggleMusic(); run(2); assert.deepEqual(log[3], ['stop', D]); T.toggleMusic(); run(2); assert.deepEqual(log[4], ['start', D, T.TRACKS.phxday.body], 'switched back on: no second sunrise');
+    T.feed(b, 1e6, { k: 'misc' }); run(30); assert.ok(b.fed); assert.deepEqual(log[5], ['stop', D]); assert.equal(log.length, 6); assert.notEqual(T.MUS.cur, 'phxday');
+    for (const t of Object.values(T.TRACKS)) assert.ok(t.a <= t.loop[0] && t.loop[0] < t.loop[1]);
+  } finally { globalThis.fetch = real }
 });
 
 test('phoenix: at night the dark freezes her unless she is near a light; by day the sun burns her unless she is in the shade', () => {
@@ -4604,16 +4687,16 @@ test('phoenix: at night the dark freezes her unless she is near a light; by day 
 });
 
 test('Talon Snatch: 3 strikes by night, 4 by day where she stands; a hop after it locks is enough, and by day the strike leaves fire', () => {
-  for (const day of [0, 1]) for (const lane of [0, 2, 4]) for (const dodge of [1, 0]) { const s = phxFight(day, lane, 150, 'a1'), { T, b, key } = s; let hits = 0, k = 0, was = '', t = 0, fire = 0;
-    for (let i = 0; i < 900 && b.atk; i++) { const a = b.atk; b.expo = 0; if (a.ph !== was) { was = a.ph; t = 0; if (was === 'hit') k++ } t += 1 / 60; if (dodge && a.ph === 'lock' && t > .15 && T.P.jt >= 1 && T.P.lane === a.mk.lane) { const f = [T.P.lane - 1, T.P.lane + 1].filter(l => l >= 0 && l < 5).find(l => !T.bfx.some(q => q.k === 'trail' && q.lane === l && Math.abs(q.x - T.P.x - 4) < 30)); key((f ?? T.P.lane - 1) < T.P.lane ? 'w' : 's') } hits += frame(s); fire = Math.max(fire, T.bfx.filter(q => q.k === 'trail').length) }
+  for (const day of [0, 1]) for (const lane of [0, 2, 4]) for (const dodge of [1, 0]) { const s = phxFight(day, lane, 150, 'a1'), { T, b, key } = s, go = walker(s); let hits = 0, k = 0, dir = 1, was = '', t = 0, fire = 0;
+    for (let i = 0; i < 900 && b.atk; i++) { const a = b.atk; b.expo = 0; if (a.ph !== was) { was = a.ph; t = 0; if (was === 'hit') k++ } t += 1 / 60; if (dodge && a.ph === 'lock' && t > .15 && T.P.jt >= 1 && T.P.lane === a.mk.lane) { const f = [T.P.lane - 1, T.P.lane + 1].filter(l => l >= 0 && l < 5).find(l => !T.bfx.some(q => q.k === 'trail' && q.lane === l && Math.abs(q.x - T.P.x - 4) < 24)); key((f ?? T.P.lane - 1) < T.P.lane ? 'w' : 's') } if (dodge && day) { if (T.P.x > 285) dir = -1; if (T.P.x < 30) dir = 1; const ahead = T.bfx.some(q => q.k === 'trail' && q.lane === T.P.lane && (q.x - T.P.x - 4) * dir > 0 && Math.abs(q.x - T.P.x - 4) < 18); go(ahead ? 0 : dir) } hits += frame(s); fire = Math.max(fire, T.bfx.filter(q => q.k === 'trail').length) }
     assert.equal(k, T.PHX.talons[day]); assert.equal(fire > 0, !!day); if (dodge) assert.equal(hits, 0, day + ' ' + lane); else assert.ok(hits >= 3) }
 });
 
-test('Phoenix Song: 4 notes, bursts in the same order, by day backwards too; remembering it is enough', () => {
+test('Phoenix Song: 4 notes by night and 6 by day, bursts in the same order, by day backwards too; remembering it is enough', () => {
   for (const day of [0, 1]) for (let n = 0; n < 8; n++) { const s = phxFight(day, n % 5, 150, 'a2'), { T, b, key } = s; let hits = 0; const seen = []; let last = null;
     for (let i = 0; i < 1200 && b.atk; i++) { const a = b.atk; b.expo = 0; b.y = 20; if (a.ph === 'burst' && a.k !== last) { last = a.k; seen.push(a.lit) }
       const nx = a.run && (a.ph === 'wait' || a.ph === 'burst') ? a.run[a.ph === 'burst' ? a.k + 1 : a.k] : null, cur = a.ph === 'burst' ? a.lit : null; if (nx === T.P.lane && a.ph === 'wait' && a.pt < .4 && T.P.jt >= 1) { const l = T.P.lane; key(l > 0 ? 'w' : 's') } hits += frame(s) }
-    const q = s.b; assert.equal(seen.length, day ? 8 : 4); if (day) assert.deepEqual(seen.slice(4), seen.slice(0, 4).reverse()); assert.equal(hits, 0, 'run ' + n) }
+    const q = s.b; assert.equal(seen.length, day ? 12 : 4); if (day) assert.deepEqual(seen.slice(6), seen.slice(0, 6).reverse()); assert.equal(hits, 0, 'run ' + n) }
 });
 
 test('Mirage: 5 birds dive, only the fake one is harmless, and it is never on her platform nor more than 2 away', () => {
@@ -4789,7 +4872,7 @@ test('mountain lion: a rock slide warns for at least a second before anything fa
   let n = 0; for (; n < 200; n++) if (frame(s)) break; assert.ok(n >= 57, 'first hit after ' + n + ' frames');
 });
 
-test('peregrine falcon: big single shots, but no more food per second than the best rapid guns (no boss-only cap)', () => {
+test('peregrine falcon: doubled on purpose, the top gun per second, and no limit on a boss or on item bonuses', () => {
   const dps = id => {
     const { T, step } = startRun();
     T.addWeapon(id, 'shop'); T.st = 'play'; T.equip(id);
@@ -4800,10 +4883,18 @@ test('peregrine falcon: big single shots, but no more food per second than the b
     return { T, d: (1e7 - e.hp) / 10 };
   };
   const f = dps('falcon');
-  assert.equal(f.T.FALCON_DMG, 8);
+  assert.equal(f.T.FALCON_DMG, 16);
   const best = Math.max(dps('toucan').d, dps('hummingbird').d);
-  assert.ok(f.d <= best * 1.05, `falcon ${f.d.toFixed(1)}/s vs best rapid gun ${best.toFixed(1)}/s`);
-  assert.ok(f.d >= best * .75, 'still a top-tier gun');
+  assert.ok(f.d > best && f.d <= best * 2.2, `falcon ${f.d.toFixed(1)}/s vs best rapid gun ${best.toFixed(1)}/s`);
+  // one snipe on a boss, with and without food items: every bonus counts in full
+  const snipe = (...items) => {
+    const { T, step } = startRun(); T.addWeapon('falcon', 'shop'); T.st = 'play'; T.equip('falcon'); items.forEach(i => T.P.items.add(i));
+    T.G.quota = 1e9; T.G.phase = 'fight'; T.en.length = 0; T.P.inv = 99; T.mk('leviathan', T.P.lane, 220);
+    const e = T.en[0], hp = e.hp; T.feed(e, T.FALCON_DMG * 2.4, { k: 'shot' }); return hp - e.hp;
+  };
+  const plain = snipe();
+  assert.ok(Math.abs(plain - 38.4) < 1e-6, 'plain ' + plain);
+  assert.ok(Math.abs(snipe('hoop', 'peppercorn', 'relic') - plain * 1.15 * 1.5 * 1.35) < 1e-6);
 });
 
 test('centipede: goes for crystals before her until he has eaten 6, and each one he eats heals 16 food', () => {
@@ -4867,9 +4958,10 @@ test('leviathan: each quarter of its health is a new depth with 3 attacks of its
 });
 
 for (const d of [0, 1, 2, 3]) test('leviathan depth ' + (d + 1) + ': all its attacks can be dodged while it keeps sinking, and standing still never works', () => {
+  // frame() takes her safe time away, so one miss would count on every frame an attack is live (a rake: 12): as in play, she is safe for 1.2 s after a hit
   for (const id of ['a1', 'a2', 'a3', 'r1']) { let hits = 0, lazy = 0;
-    for (let r = 0; r < 2; r++) for (const smart of [1, 0]) { const s = levFight((r * 2 + d + 1) % 5, 60 + r * 150, d, id), { T, b, key } = s; let held = null; const hold = k => { if (held === k) return; if (held) key(held, 1); held = k; if (k) key(k) };
-      let i = 0; for (; i < 1200 && b.atk; i++) { if (smart && i % 5 === 0) { const [dx, v] = levPlan(T, b); hold(dx < 0 ? 'a' : dx > 0 ? 'd' : null); if (v && T.P.jt >= 1) key(v < 0 ? 'w' : 's') } const h = frame(s); if (smart) hits += h; else lazy += h; assert.ok(Number.isFinite(T.P.x) && Number.isFinite(T.P.y)) } hold(null); assert.ok(!b.atk, id + ' ends') }
+    for (let r = 0; r < 2; r++) for (const smart of [1, 0]) { let safe = 0; const s = levFight((r * 2 + d + 1) % 5, 60 + r * 150, d, id), { T, b, key } = s; let held = null; const hold = k => { if (held === k) return; if (held) key(held, 1); held = k; if (k) key(k) };
+      let i = 0; for (; i < 1200 && b.atk; i++) { if (smart && i % 5 === 0) { const [dx, v] = levPlan(T, b); hold(dx < 0 ? 'a' : dx > 0 ? 'd' : null); if (v && T.P.jt >= 1) key(v < 0 ? 'w' : 's') } const h = frame(s) && safe <= 0 ? 1 : 0; safe = h ? 72 : safe - 1; if (smart) hits += h; else lazy += h; assert.ok(Number.isFinite(T.P.x) && Number.isFinite(T.P.y)) } hold(null); assert.ok(!b.atk, id + ' ends') }
     assert.ok(hits <= 1, `${id}: hit ${hits} times in 2 runs`); assert.ok(lazy >= 2, `${id}: standing still was hit ${lazy} times`) }
 });
 
@@ -5073,4 +5165,49 @@ test('animals that sweep a whole lane run after the centipede: Pipaw, penguin, d
   const f = pede(250, 0, -1); f.at(2, 100); f.T.P.own.push('falcon'); f.T.P.w = 'falcon'; f.T.P.ammo.falcon = 9; f.T.P.fire = 0; f.b.daze = 9; f.T.P.inv = 9; f.step(1); assert.ok(f.T.bul.length && !f.T.bul[0].chase);
   // everywhere else the dog keeps to its lane
   const g = gator('a1'); g.b.atk = null; g.at(2, 60); g.T.P.own.push('pipaw'); g.T.P.w = 'pipaw'; g.T.P.ammo.pipaw = 9; g.T.P.fire = 0; g.step(1); assert.ok(g.T.bul.length && !g.T.bul[0].chase && g.T.bul[0].row === 2);
+});
+
+test('leviathan: a warning sign rides on top of the gaze beam, in front of the health bar, yellow until the beam is on her and then red', () => {
+  let calls = []; const ctx = new Proxy({}, { get: (o, k) => k === 'fillRect' ? (x, y, w, h) => calls.push([x, y, w, h, o.fillStyle]) : k in o ? o[k] : () => ({}), set: (o, k, v) => (o[k] = v, true) });
+  const { T, key, step } = boot({ ctx }); step(2); for (const k of ['s', 's', 's', 's', 's', 's', 'Enter']) key(k); T.st = 'play'; T.en.length = 0; T.G.phase = 'boss'; T.G.stage = 25; T.G.lap = 5; T.G.bio[21] = 'ABYSSAL TRENCH';
+  T.spawnBoss('leviathan'); const b = T.en.find(e => e.d.boss); b.x = 344; step(2); const seen = { yellow: 0, red: 0 }, xs = new Set();
+  // its widest colored row is 11 px, right above the black bottom edge
+  const sign = () => calls.map((q, i) => [...q, i]).filter(q => q[1] === 36 && q[2] === 11 && q[3] === 1);
+  for (const id of ['a1', 'a2', 'a3']) { b.depth = 3; b.hp = b.max * .2; b.gap = 99; b.sinkT = 99; b.off = 0; const a = b.atk = { id, t: 0 };
+    for (let i = 0; i < 420 && b.atk === a; i++) { b.sinkT = 99; T.P.inv = 5; T.P.hp = T.P.max; T.P.fire = 9; calls = []; step(1); if (b.atk !== a) break; const s = sign();
+      if (id !== 'a2') { assert.equal(s.length, 0, id); continue }
+      assert.equal(s.length, 1); const [x, , , , col, n] = s[0], bar = calls.findIndex(q => q[1] === 26 && q[2] === 200 && q[3] === 6);
+      assert.equal(x + 5, Math.round(a.gx)); assert.ok(bar >= 0 && n > bar, 'in front of the bar'); assert.equal(col === '#ffd84a', !(a.held > .05)); seen[col === '#ffd84a' ? 'yellow' : 'red']++; xs.add(x) } b.atk = null }
+  assert.ok(seen.yellow > 60 && seen.red > 5 && xs.size > 20, JSON.stringify(seen) + ' ' + xs.size);
+});
+
+test('Phoenix by day: the Talon Snatch fire stays through its other attacks until the next Talon Snatch, and goes when it is fed', () => {
+  const s = phxFight(1, 2, 150, 'a1'), { T, b } = s, fire = () => T.bfx.filter(q => q.k === 'trail').length; for (let i = 0; i < 900 && b.atk; i++) { b.expo = 0; T.P.inv = 9; frame(s) }
+  const n = fire(); assert.ok(n > 12, 'fire ' + n); for (let i = 0; i < 1200; i++) { b.expo = 0; T.P.inv = 9; s.step(1) } assert.equal(fire(), n, '20 seconds later'); // and it still burns
+  const f = T.bfx.find(q => q.k === 'trail'); s.at(f.lane, f.x - 4); T.P.inv = 0; T.P.shield = 0; T.P.hp = T.P.max; T.st = 'play'; b.y = 20; const hp = T.P.hp; s.step(2); assert.ok(T.P.hp < hp);
+  T.P.hp = T.P.max; b.atk = { id: 'a1', t: 0 }; T.P.inv = 9; s.step(1); assert.equal(fire(), 0, 'gone when the next one starts');
+  b.hidden = 0; T.bfx.push({ k: 'trail', keep: 1, lane: 0, x: 200, t: 0 }); T.feed(b, 1e6, { k: 'misc' }); s.step(2); assert.ok(b.fed); assert.equal(fire(), 0, 'gone when it is fed');
+});
+
+test('Phoenix by day: with the fire still there, Sunfall burns 3 platforms and always leaves one next to her, without fire, under the rock; the mirage is not put in the fire either', () => {
+  for (let n = 0; n < 30; n++) { const s = phxFight(1, n % 5, 20 + n * 9, 'a1'), { T, b, key } = s, go = walker(s); let was = '', t = 0, seen = 0;
+    for (let i = 0; i < 900 && b.atk; i++) { const a = b.atk; b.expo = 0; T.P.inv = 9; if (a.ph !== was) { was = a.ph; t = 0 } t += 1 / 60; go(n % 2 ? 1 : -1); if (a.ph === 'lock' && t > .15 && T.P.jt >= 1 && T.P.lane === a.mk.lane) key(T.P.lane > 0 && (n + a.k) % 3 ? 'w' : 's'); s.step(1) } go(0);
+    const lava = (l, x) => T.bfx.some(q => q.k === 'trail' && q.lane === l && Math.abs(q.x - x) < 11); s.at(n % 5, 20 + n * 9); b.atk = { id: 'r1', t: 0 };
+    for (let i = 0; i < 900 && b.atk; i++) { const a = b.atk; T.P.inv = 9; if (a.ph === 'mark' && a.pt > T.PHX.flash - .03) { seen++; assert.equal(new Set(a.hot).size, 3); assert.ok(a.hot.includes(T.P.lane)); assert.ok([T.P.lane - 1, T.P.lane + 1].some(l => l >= 0 && l < 5 && !a.hot.includes(l) && !lava(l, a.rx)), 'run ' + n) } s.step(1) }
+    assert.ok(seen >= 3) }
+});
+
+test('parrot: a scarlet macaw whose crest joins its head, clear of Manda, in the copied animal\'s colour', () => {
+  const rects = [];
+  const grad = { addColorStop() {} };
+  const ctx = new Proxy({ createRadialGradient: () => grad, fillRect(x, y, w, h) { rects.push([x, y, w, h, this.fillStyle]) } }, { get: (t, k) => (k in t ? t[k] : () => {}), set: (t, k, v) => ((t[k] = v), true) });
+  const { T, key, step } = boot({ ctx });
+  step(2); for (const k of ['s', 's', 's', 's', 's', 's', 'Enter']) key(k);
+  T.P.own = ['piper', 'parrot', 'owl']; T.P.w = 'parrot';
+  rects.length = 0; T.drawGirl(100, 100);
+  const col = T.WEAPONS.find(w => w.id === 'owl').col, crest = rects.filter(r => r[4] === col && r[1] < 85);
+  assert.equal(crest.length, 2, 'crest drawn in the owl colour');
+  assert.ok(crest.every(r => r[0] > 108), 'clear of her hair, which ends at x+8');
+  const head = rects.find(r => r[4] === T.SPR.parrot.p.f && r[1] === 85), root = crest.find(r => r[1] === 84);
+  assert.ok(root[0] < head[0] + head[2] && head[0] < root[0] + root[2], 'its root sits on top of the head');
 });
