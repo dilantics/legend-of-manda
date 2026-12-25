@@ -6013,3 +6013,36 @@ test('background sounds stay in the background: what goes on all through a boss 
   for (const id of ['hornet-hover-loop', 'hornet-chase-loop', 'cen-crawl-loop', 'eagle-wings-loop', 'leviathan-deep-loop', 'phoenix-wings-loop', 'phoenix-cold-loop', 'ram-blue-loop', 'dazed', ...Object.keys(T.BIO_CLIPS)]) assert.ok(T.CLIPS[id] > 0 && T.CLIPS[id] <= .09, id);
   assert.ok(T.CLIPS['hornet-hover-loop'] <= .03, 'the Queen most of all');
 });
+
+test('slug holds its ammo until an animal is in reach, and still feeds it then', () => {
+  const at = (x, dl = 0, candy) => {
+    const { T, step } = startRun(); T.addWeapon('slug', 'shop'); T.st = 'play'; T.equip('slug'); if (candy) T.addItem('candy');
+    T.G.quota = 1e9; T.G.phase = 'fight'; T.en.length = 0; T.P.fire = 0;
+    T.mk('grub', T.P.lane + dl, x); const e = T.en.at(-1); e.sp = 0; e.hp = e.max = 500; const a0 = T.P.ammo.slug;
+    for (let i = 0; i < 90; i++) { T.en.length = 0; T.en.push(e); e.x = x; T.P.inv = 5; step(1) }
+    return { used: a0 - T.P.ammo.slug, fed: 500 - e.hp };
+  };
+  assert.equal(at(300).used, 0, 'too far: no ammo spent');
+  assert.equal(at(100, 1).used, 0, 'another platform: no ammo spent');
+  const near = at(100); assert.ok(near.used >= 1 && near.fed > 0, 'in reach: fires and feeds');
+  assert.ok(at(100, 1, true).used >= 1, 'epic candy also covers the next platform');
+  const { T } = startRun(), edge = T.P.x + 12 + 80, e = at(edge); assert.ok(e.used >= 1 && e.fed > 0, 'near the end of its reach it still feeds');
+});
+
+test('slug: an empty one still switches away when the only animal is far off', () => {
+  const { T, step } = startRun(); const first = T.P.w; T.addWeapon('slug', 'shop'); T.st = 'play'; T.equip('slug');
+  T.G.quota = 1e9; T.G.phase = 'fight'; T.en.length = 0; T.mk('grub', T.P.lane, 300); T.en[0].sp = 0; T.P.ammo.slug = 0; T.P.emptyOk = null; T.P.fire = 0;
+  for (let i = 0; i < 5; i++) step(1);
+  assert.equal(T.P.w, first);
+});
+
+test('mac-peng: every noodle hits the animals on its platform, tiny ones too, all the way across', () => {
+  for (const ty of ['krill', 'lemming', 'cavegecko', 'grub', 'leafbeetle', 'cavetetra', 'bunny']) for (const x of [80, 200, 330]) {
+    const { T, step } = startRun(); T.addWeapon('macpeng', 'shop'); T.st = 'play'; T.equip('macpeng');
+    T.G.quota = 1e9; T.G.phase = 'fight'; T.en.length = 0; T.bul.length = 0; T.mk(ty, T.P.lane, x); const e = T.en.at(-1), y = LANES[T.P.lane]; e.hp = e.max = 5000;
+    const made = new Set();
+    for (let i = 0; i < 150; i++) { T.en.length = 0; T.en.push(e); e.x = x; e.y = y; e.lane = T.P.lane; e.stun = 9; T.P.inv = 5; if (i > 80) T.P.fire = 9; step(1); for (const b of T.bul) if (b.noodle) made.add(b) }
+    assert.ok(made.size > 5, ty + ' noodles flew');
+    assert.ok([...made].every(b => b.hit.has(e)), ty + ' at ' + x + ': ' + [...made].filter(b => !b.hit.has(e)).length + ' of ' + made.size + ' missed');
+  }
+});

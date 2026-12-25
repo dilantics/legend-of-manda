@@ -1245,7 +1245,7 @@ function aimShot(b,dt){
 }
 // ---------- animal weapons ----------
 // grp: ranged / melee / odd. rar: 0 common, 1 uncommon, 2 rare, 3 epic, 4 legendary. cd: seconds between automatic attacks
-const LLAMA_SPLASH=.5,LLAMA_R=26,RICO_VY=220,NEEDLE_MUL=1,NEEDLE_DMG=.15,NEEDLE_FUSE=3,NEEDLE_MAX=7,NEEDLE_BURST=1.5,NPOP_T=.3,SLUG_PELLETS=6,SLUG_RANGE=.28; // llama glob splashes 50% within 26 px; otter stone ricochets; hedgehog: straight needles (0.15 food, no homing), each stuck one stores its food again and pops after 3 s; 7 live in one animal pop together for 1.5x; slug: 6 pellets, ~95 px range
+const LLAMA_SPLASH=.5,LLAMA_R=26,RICO_VY=220,NEEDLE_MUL=1,NEEDLE_DMG=.15,NEEDLE_FUSE=3,NEEDLE_MAX=7,NEEDLE_BURST=1.5,NPOP_T=.3,SLUG_PELLETS=6,SLUG_RANGE=.28,SLUG_V=330,NOODLE_BAND=5; // llama glob splashes 50% within 26 px; otter stone ricochets; hedgehog: straight needles (0.15 food, no homing), each stuck one stores its food again and pops after 3 s; 7 live in one animal pop together for 1.5x; slug: 6 pellets, ~95 px range
 const FALCON_DMG=16; // peregrine falcon sniper shot (Roger 2026-12-24: doubled from 8 on purpose, so it out-feeds the rapid guns; no cap on what items add to it, bosses included)
 const WOLF_MARK=2,WOLF_RAMP=.04,WOLF_MAX=15; // wolf: mark lasts 2 s; each marked hit +4% fire rate, up to +60%
 const LLAMA_SLOW=2; // seconds llama spit holds an animal at half speed
@@ -1277,7 +1277,7 @@ const WEAPONS=[
     bul.push({by,k:'lob',x0:P.x+10,y0:P.y-9,x:P.x+10,y:P.y-9,tx,tg,lane:tl,T,t:0,w:5,h:5,dmg:1*S,ink:INK_FEED*S,col:this.col,hit:new Set()})}},
   {id:'cobra',name:'SPITTING COBRA',grp:'ranged',rar:1,col:'#8fd14f',cd:.35,snd:'spit',desc:'VENOM - FEEDS OVER TIME',fire(){shot({dmg:.3,dot:.4,col:this.col})}},
   {id:'peacock',name:'PEACOCK',grp:'ranged',rar:2,col:'#3fc5d8',cd:.5,snd:'chirp',desc:'A SHOT ON EVERY LANE',fire(){for(let i=0;i<5;i++)shot({dmg:.25,y:L[i]-9,col:this.col})}},
-  {id:'macpeng',name:'MAC-PENG',grp:'ranged',rar:1,col:'#9a9ab8',cd:.09,snd:'tick',desc:'NOODLE SPRAY - FAST, WILD',fire(){shot({dmg:.16,vx:330,vy:mr(-28,28),w:7,h:2,col:'#ffd23a',noodle:1})}},
+  {id:'macpeng',name:'MAC-PENG',grp:'ranged',rar:1,col:'#9a9ab8',cd:.09,snd:'tick',desc:'NOODLE SPRAY - FAST, WILD',fire(){shot({dmg:.16,vx:330,vy:mr(-28,28),w:7,h:2,col:'#ffd23a',noodle:1,hb:1,keep:P.y-9})}},
   {id:'penguin',name:'PENGUIN',grp:'ranged',rar:1,col:'#e8eef8',cd:.5,snd:'swish',desc:'FREEZES FIRST, SLOWS THE ROW',fire(){shot({dmg:PENG_FOOD,vx:200,y:P.y-4,freeze:1,chill:PENG_SLOW,pierce:999,special:1,line:1,w:6,h:3,col:this.col})}}, // Roger 2026-12-23: slides through the whole row; the first animal freezes, the rest slow down, low food
   {id:'chicken',name:'CHICKEN',grp:'ranged',rar:2,col:'#fff4e0',cd:EGG_CD,snd:'cluck',desc:'EGG GRENADES + KAMIKAZE CHICKS',fire(){chickenEgg()}},
   {id:'seaturtle',name:'SEA TURTLE',grp:'ranged',rar:1,col:'#4fb38a',cd:.5,snd:'thud',desc:'SHELL SWEEPS THE LANE AND BACK',fire(){const row=P.jt<1?P.to:P.lane;shot({dmg:.6,y:aiming?P.y-10:L[row]-7,row:aiming?null:row,lap:1,life:8,pierce:999,w:5,h:4,special:1,col:this.col})}}, // Roger 2026-12-25: the shell slides down her whole lane, comes back once and is gone at the left wall; it feeds each animal once per pass
@@ -1302,7 +1302,7 @@ const WEAPONS=[
   {id:'redsquirrel',name:'RED SQUIRREL',grp:'ranged',rar:1,col:'#c8582a',cd:.14,snd:'tick',desc:'ACORN RAPID FIRE',fire(){shot({dmg:.3,vx:340,w:3,h:3,col:'#a8743a'})}},
   {id:'otter',name:'OTTER',grp:'ranged',rar:1,col:'#7a5034',cd:.55,snd:'bloop',desc:'STONE RICOCHETS TO NEXT LANE',fire(){shot({dmg:.8,vx:260,pierce:1,w:4,h:3,special:1,line:1,rico:1,col:'#b8bcc8'})}},
   {id:'hedgehog',name:'HEDGEHOG',grp:'ranged',rar:1,col:'#8a6a4a',cd:.14,snd:'tick',desc:'NEEDLES POP IN 3S, OR 7 AT ONCE',fire(){shot({dmg:NEEDLE_DMG,vx:320,w:4,h:2,needle:1,col:'#ff8ad8'})}},
-  {id:'slug',name:'SLUG',grp:'ranged',rar:1,col:'#e8d050',cd:.9,snd:'bang',desc:'SHOTGUN - BRUTAL UP CLOSE',fire(){for(let i=0;i<SLUG_PELLETS;i++)shot({dmg:.45,vx:330,vy:(i-(SLUG_PELLETS-1)/2)*34+mr(-8,8),life:SLUG_RANGE,w:3,h:2,special:1,line:1,hb:1,pellet:1,col:'#f4e8a0'})}},
+  {id:'slug',name:'SLUG',grp:'ranged',rar:1,col:'#e8d050',cd:.9,snd:'bang',desc:'SHOTGUN - BRUTAL UP CLOSE',fire(){for(let i=0;i<SLUG_PELLETS;i++)shot({dmg:.45,vx:SLUG_V,vy:(i-(SLUG_PELLETS-1)/2)*34+mr(-8,8),life:SLUG_RANGE,w:3,h:2,special:1,line:1,hb:1,pellet:1,col:'#f4e8a0'})}},
   {id:'wolf',name:'WOLF',grp:'ranged',rar:2,col:'#8a92a0',cd:.7,snd:'bark',desc:'PACK HUNT - MARKED PREY RAMPS',cd(){return .7/(1+WOLF_RAMP*(P.wolfN||0))},fire(){for(let i=0;i<3;i++)later(i*.08,()=>shot({dmg:.55,vx:320,w:5,h:3,col:'#c8d0dc',wolf:1}))}},
   {id:'fox',name:'FOX',grp:'ranged',rar:2,col:'#e8762a',cd:.55,snd:'swish',desc:'DOUBLE TAP, 2ND HITS HARD',fire(){shot({dmg:.4,col:this.col});later(FOX_GAP,()=>shot({dmg:1,w:5,h:3,col:'#ffd0a0'}))}},
   {id:'toucan',name:'TOUCAN',grp:'ranged',rar:2,col:'#ff9020',cd:LOOP_CD,snd:'tick',desc:'RAINBOW RINGS - 7 COLOURS = BOOM',fire(){const i=(P.loopI||0)%7;P.loopI=i+1;shot({dmg:LOOP_DMG,vx:330,vy:(rng()-.5)*LOOP_SPRAY,hb:1,w:4,h:4,col:LOOP_COL[i],loop:1<<i,ring:1})}}, // cereal-ring assault rifle: rings cycle red>violet; a foe hit by all 7 colours takes a big bonus (Roger 2026-12-23)
@@ -2442,6 +2442,12 @@ const EXTRA_MUL=.6,EXTRA_T=.1,EXTRA_NO=['bat','eel','chicken','dungbeetle','octo
 const SHRIKE_SCALE=1.5,ROLL_GRACE=.6,OVEN_MUL=1.3;
 const blinkOff=hz=>P.inv>(P.calm||0)&&Math.floor(P.inv*hz)%2===1; // the invincible flicker; P.calm = safe time that must not flicker (Roger 2026-12-23: the armadillo's flashing hurt his eyes)
 const invuln=()=>P.sink||P.inv>0||P.dash||P.roll||P.hug; // nothing can hit her mid bear hug (Roger 2026-12-22)
+// slug: its pellets fade after ~95 px, so it holds its ammo until something on its platform (or a free-aim head) is that close (Roger 2026-12-25)
+const SLUG_REACH=12+SLUG_V*SLUG_RANGE;
+function slugReady(){
+  if(freeAim())return en.some(e=>e.d.aim&&solid(e)&&Math.hypot(e.x+e.w/2-P.x-4,e.y-e.h/2-P.y+9)<SLUG_REACH+Math.min(e.w,e.h)/2);
+  return(has('candy')?[-1,0,1]:[0]).some(d=>{const l=P.lane+d;return l>=0&&l<=4&&en.some(e=>solid(e)&&ov(P.x+12,P.y+L[l]-L[P.lane]-10,SLUG_REACH-12,4,...hbox(e)))}); // epic candy also fires on the platforms above and below
+}
 const cubFx={on:false},CUB_REACH=32,cubTarget=()=>en.find(e=>solid(e)&&!shelled(e)&&ov(P.x+6,P.y-14,CUB_REACH,12,...hbox(e)));
 // who sent Manda home: an animal (or its spit), else the boss on screen, else a hungry animal
 function byName(src){
@@ -6075,6 +6081,7 @@ function moveShots(dt){
         else if(tg){b.vy+=Math.sign(tg.y-tg.h/2-b.y)*500*dt;b.vy=clamp(b.vy,-180,180)}
       }
       b.y+=b.vy*dt;
+      if(b.keep!=null&&Math.abs(b.y-b.keep)>NOODLE_BAND){b.vy=(b.y>b.keep?-1:1)*Math.abs(b.vy);b.y=clamp(b.y,b.keep-NOODLE_BAND,b.keep+NOODLE_BAND)} // mac-peng: noodles wiggle but never leave their platform (Roger 2026-12-25)
       if(b.ricoY!=null&&(b.vy>0?b.y>=b.ricoY:b.y<=b.ricoY)){b.y=b.ricoY;b.vy=0;b.line=1;b.ricoY=null} // otter stone lands on the next platform and skims along it
       if(b.bounce){if(b.y<b.bounce.top){b.y=b.bounce.top;b.vy=Math.abs(b.vy)}if(b.y>b.bounce.bot){b.y=b.bounce.bot;b.vy=-Math.abs(b.vy)}}
     }
@@ -6094,7 +6101,7 @@ function moveShots(dt){
       if(!solid(e)||b.hit.has(e))continue;
       if(b.row!=null?!rowHit(b,e):!ov(b.x,b.y,b.w,b.h,...(b.fa?[e.x-3,e.y-e.h-3,e.w+6,e.h+6]:straightShot(b)?hbox(e):[e.x,e.y-e.h,e.w,e.h])))continue;
       b.hit.add(e);
-      if(e.type==='crystal'&&straightShot(b)){e.dir=e.lane===0?1:e.lane===4?-1:-(e.dir||-1);b.vy=e.dir*T3.crystalDefl;burst(b.x,b.y,'#68f0e8',3);bfx.push({k:'spark',x:b.x,y:b.y,t:0});snd('sp-crystal','tink');continue} // straight shots deflect up or down a platform
+      if(e.type==='crystal'&&straightShot(b)){e.dir=e.lane===0?1:e.lane===4?-1:-(e.dir||-1);b.vy=e.dir*T3.crystalDefl;b.keep=null;burst(b.x,b.y,'#68f0e8',3);bfx.push({k:'spark',x:b.x,y:b.y,t:0});snd('sp-crystal','tink');continue} // straight shots deflect up or down a platform
       const hp0=e.hp,ok=feed(e,b.dmg,{k:b.nomod?'misc':'shot',proj:b,col:b.col});
       if(ok&&solid(e)){
         if(b.dot)e.dot.push({r:b.dot,t:3,by});
@@ -6175,7 +6182,7 @@ function upd(dt){
   if(P.irishT>0){P.irishT-=dt;if(Math.random()<.3)pt.push({x:P.x+mr(0,8),y:P.y-mr(4,18),vx:mr(-10,10),vy:-20,l:.4,col:'#e8d8b0'})}
   giveAmmo(P.w);if(P.emptyOk&&hasShots(P.w))P.emptyOk=null; // refilled: the next empty clip auto-switches again
   // hold fire when there's nothing to feed (between stages, chests, before a wave, a boss hiding) so no ammo is wasted
-  const prey=real(P.w).id==='jellyfish'?en.some(e=>solid(e)&&jellyReach(e)):real(P.w).id==='bearcub'?(freeAim()?en.some(e=>e.d.aim&&solid(e)&&Math.hypot(e.x+e.w/2-P.x-4,e.y-e.h/2-P.y+9)<CUB_REACH+8):!!cubTarget()):real(P.w).id==='gorilla'?gorReady():en.some(e=>solid(e)&&e.x<W+10); // the jellyfish only stings (and spends ammo) with something in reach
+  const prey=real(P.w).id==='jellyfish'?en.some(e=>solid(e)&&jellyReach(e)):real(P.w).id==='bearcub'?(freeAim()?en.some(e=>e.d.aim&&solid(e)&&Math.hypot(e.x+e.w/2-P.x-4,e.y-e.h/2-P.y+9)<CUB_REACH+8):!!cubTarget()):real(P.w).id==='gorilla'?gorReady():real(P.w).id==='slug'&&hasShots(P.w)?slugReady():en.some(e=>solid(e)&&e.x<W+10); // the jellyfish only stings (and spends ammo) with something in reach
   if(!prey||ceaseFire())P.fire=Math.max(P.fire,0);
   else if(P.fire<=0&&!P.hug&&!hasShots(P.w)){
     // out of ammo: click, then switch to the next animal that can still attack.
