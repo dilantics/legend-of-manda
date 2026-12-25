@@ -753,15 +753,32 @@ test('archerfish: slow, hard hits, with about the same food per second and per f
   assert.ok(grubs[0].hp < 500 && grubs[1].hp === 500, 'still only the first animal');
 });
 
-test('reload bar: only the slow animals have one; it fills steadily, empties on the attack and stays full while waiting', () => {
+test('reload bar: every melee animal and the slow others have one; it fills steadily, empties on the attack and stays full while waiting', () => {
   const { T, step } = startRun(); T.G.quota = 1e9; T.G.phase = 'fight'; T.P.coins = 99; const slow = [];
   for (const w of T.WEAPONS) { if (w.dele) continue; if (!T.P.own.includes(w.id)) T.addWeapon(w.id, 'shop'); T.st = 'play'; T.equip(w.id); if (w.id !== T.P.w) continue; T.P.coins = 99; if (T.reloadBar() != null) slow.push(w.id) }
-  assert.deepEqual(slow.sort(), ['armadillo', 'bearcub', 'beaver', 'deserteagle', 'falcon', 'goldeagle', 'hammerhead', 'kangaroo', 'orangutan', 'orca', 'pipaw', 'rooster', 'snail']);
+  const melee = T.WEAPONS.filter(w => w.grp === 'melee' && !w.dele).map(w => w.id); assert.ok(melee.includes('gorilla') && melee.includes('cat'));
+  assert.deepEqual(slow.sort(), [...new Set([...melee, 'beaver', 'deserteagle', 'falcon', 'goldeagle', 'orangutan', 'orca', 'pipaw', 'rooster', 'snail'])].sort());
   const r = startRun(), U = r.T; U.addWeapon('kangaroo', 'shop'); U.st = 'play'; U.equip('kangaroo'); U.G.quota = 1e9; U.G.phase = 'fight'; U.en.length = 0;
   U.mk('bear', U.P.lane, U.P.x + 20); const foe = U.en[0]; foe.hp = foe.max = 1e6; foe.sp = 0; const x = foe.x; let last = null, resets = 0, frames = 0;
   for (let i = 0; i < 60 * 9; i++) { U.P.inv = 9; U.P.hp = U.P.max; U.en.length = 1; foe.x = x; foe.stun = 9; r.step(1); const k = U.reloadBar(); assert.ok(k != null && k >= 0 && k <= 1, 'always there'); if (last != null) { if (k < last - .001) { resets++; assert.ok(last > .95 && k < .05, `only drops on an attack: ${last} to ${k}`) } else assert.ok(k - last < .03, 'no jumps') } last = k; frames++ }
   assert.ok(resets >= 3 && resets <= 5, resets + ' attacks in 9 s');
   U.en.length = 0; for (let i = 0; i < 180; i++) { U.en.length = 0; r.step(1) } assert.equal(U.reloadBar(), 1, 'full while there is nothing to feed');
+});
+
+test('songbird: a purple bar fills over the 5 s between melodies, only while she holds it', () => {
+  const boxes = []; const ctx = new Proxy({ createRadialGradient: () => ({ addColorStop() {} }), fillRect(x, y, w, h) { if (this.fillStyle === '#b06aff' && h === 2) boxes.push(w) } }, { get: (t, k) => (k in t ? t[k] : () => {}), set: (t, k, v) => ((t[k] = v), true) });
+  const { T, key, step } = boot({ ctx }); step(2); key('Enter');
+  T.G.quota = 1e9; T.G.phase = 'fight'; T.P.inv = 99; T.en.length = 0;
+  assert.equal(T.songBar(), null, 'no bar with another animal');
+  T.addWeapon('songbird', 'shop'); T.st = 'play'; T.equip('songbird');
+  assert.equal(T.songBar(), 1, 'ready at first'); assert.equal(T.reloadBar(), null, 'never two bars');
+  const melody = () => { T.G.lands.length = 0; T.onLand(1, 0); T.onLand(0, 1); T.onLand(1, 2) };
+  melody(); assert.equal(T.songBar(), 0, 'empty after the melody');
+  T.G.songCd = 2.5; melody(); assert.equal(T.G.songCd, 2.5, 'no second melody while it fills');
+  boxes.length = 0; T.en.length = 0; step(1); assert.ok(boxes.includes(7), 'half full: ' + boxes);
+  for (let i = 0; i < 60 * 3; i++) { T.P.inv = 99; T.en.length = 0; step(1) }
+  assert.equal(T.songBar(), 1, 'full again'); melody(); assert.equal(T.songBar(), 0, 'and it plays');
+  T.equip(T.P.own.find(w => w !== 'songbird')); assert.equal(T.songBar(), null);
 });
 
 test("the oilbird's rock is drawn 5x5 and still only hits in its old 4x3 box; the eagle pal is brown like the boss", () => {
@@ -2526,6 +2543,31 @@ test('gorilla: throws an animal the grab fills up, waits for a target, and nothi
   assert.ok(b.hp < b.max, 'hit the one that moved');
 });
 
+test('gorilla: throw only - landing a hop never feeds anyone', () => {
+  const { T, step, heal } = startRun();
+  T.P.own.push('gorilla'); T.equip('gorilla'); T.G.quota = 1e9; T.en.length = 0; T.P.fire = 99;
+  const es = [0, 1, 2, 3, 4].map(l => { T.mk('bear', l, 300); const e = T.en[T.en.length - 1]; e.hp = e.max = 1e6; e.sp = 0; e.x = T.P.x + 34; return e; });
+  for (const [from, to] of [[2, 3], [3, 4], [4, 3], [3, 2]]) {
+    T.P.from = T.P.lane = from; T.P.to = to; T.P.jt = 0;
+    for (let i = 0; i < 20; i++) { heal(); T.P.fire = 99; for (let j = T.en.length - 1; j >= 0; j--) if (!es.includes(T.en[j])) T.en.splice(j, 1); step(1); assert.ok(!T.fx.some(f => f.k === 'pound'), 'no pound effect'); }
+    assert.equal(T.P.lane, to, 'landed');
+  }
+  assert.ok(es.every(e => e.hp === e.max), 'no ground pound');
+});
+
+test('big bounce: a gorilla throw bounces once more into the next animal', () => {
+  for (const combo of [false, true]) {
+    const { T, step, heal } = startRun();
+    T.P.own.push('gorilla'); T.equip('gorilla'); T.G.quota = 1e9; T.en.length = 0; T.P.lane = T.P.from = T.P.to = 2; T.P.y = 128;
+    if (combo) T.G.synOn.add('bigbounce');
+    const [t, a, b] = [8, 80, 170].map(dx => { T.mk('bear', 2, 300); const e = T.en[T.en.length - 1]; e.hp = e.max = 1e6; e.sp = 0; e.x = T.P.x + 8 + dx; return e; });
+    T.WEAPONS.find(w => w.id === 'gorilla').fire();
+    for (let i = 0; i < 90; i++) { heal(); T.P.fire = 99; for (let j = T.en.length - 1; j >= 0; j--) if (![t, a, b].includes(T.en[j])) T.en.splice(j, 1); step(1); }
+    assert.ok(a.max - a.hp >= 4 && !t.toss, 'first landing');
+    assert.equal(b.hp < b.max, combo, combo ? 'bounced into the second' : 'one landing without the combo');
+  }
+});
+
 test('orangutan: rare barrel roller that feeds every animal in the lane once', () => {
   const { T, step } = startRun();
   const o = T.WEAPONS.find(w => w.id === 'orangutan');
@@ -3756,6 +3798,18 @@ test('bamboo grove: tier 2 option with its 8 animals unlocking stage by stage; b
   T.G.stage = 9; T.P.lane = 3; for (let i = 0; i < 400; i++) { T.en.length = 0; T.spawn(); if (T.en[0].type === 'myna') { assert.equal(T.en[0].lane, 2); break } }
 });
 
+test('bamboo partridge: its ring is 7 px wide, drawn as big as it hits (Roger 2026-12-25)', () => {
+  let ink = [], fill = ''; const grad = { addColorStop() {} };
+  const ctx = new Proxy({ createRadialGradient: () => grad, createLinearGradient: () => grad, fillRect: (x, y, w, h) => ink.push([fill, x, y, w, h]) }, { get: (t, k) => (k in t ? t[k] : () => {}), set: (t, k, v) => { if (k === 'fillStyle') fill = v; else t[k] = v; return true } });
+  const { T, key, step } = boot({ ctx }); step(3); key('x'); key('Enter');
+  T.st = 'play'; T.G.quota = 1e9; T.G.phase = 'fight'; T.en.length = T.eb.length = 0; T.P.lane = T.P.to = 4; T.P.jt = 1; T.P.inv = 99;
+  T.mk('partridge', 1, 250); const e = T.en[0]; e.hp = 1e9; e.stop = 300; e.life = 9; e.cd = .01;
+  for (let i = 0; i < 5 && !T.eb.length; i++) step(1);
+  const b = T.eb.find(s => s.t5 === 'pellet'); assert.ok(b, 'it fires'); assert.equal(b.w, 7);
+  ink = []; step(1); const ring = ink.filter(r => r[0] === '#d4b483' && r[3] === 7 && r[4] === 5);
+  assert.equal(ring.length, 1, 'ring drawn 7 px wide'); assert.ok(Math.abs(ring[0][1] - b.x) <= 1, 'drawn where it hits');
+  for (const [off, hit] of [[-5, 1], [-9, 0]]) { T.en.length = T.eb.length = 0; T.P.inv = 0; T.P.shield = 0; T.P.hp = T.P.max; T.eb.push({ x: T.P.x + off, y: T.P.y - 9, vx: .01, w: 7, t5: 'pellet' }); step(1); assert.equal(T.P.hp < T.P.max, !!hit, 'ring at ' + off) }
+});
 test('bamboo grove animals: rat tunnels, pangolin curls after 2 food, muntjac hops down and back, civet hidden until close, myna pecks seeds', () => {
   const { T, step } = startRun();
   T.st = 'play'; T.G.quota = 1e9; T.G.phase = 'fight'; T.G.bio[6] = 'BAMBOO GROVE'; T.G.stage = 6;
@@ -4028,6 +4082,35 @@ test('pigeon boomerang hits every small foe in its path; moles and dormice pop u
     T.en.length = 0; T.mk(ty, 4, 380); const m = T.en[0]; let at = null;
     for (let i = 0; i < 60 * 10 && at === null; i++) { T.en.splice(1); step(1); if (m.up) at = m.x }
     assert.ok(at !== null && at <= 384 * .6 && at > 384 * .6 - 5, ty + ' popped up at 60% across (' + at + ')');
+  }
+});
+
+test('sea turtle: the shell slides down her lane, comes back once past her and is gone at the left wall, feeding each animal there once per pass', () => {
+  for (const ln of [0, 2, 4]) {
+    const { T, step } = startRun(); T.addWeapon('seaturtle', 'shop'); T.st = 'play'; T.equip('seaturtle');
+    T.G.quota = 1e9; T.G.phase = 'fight'; T.en.length = 0; T.P.lane = T.P.from = T.P.to = ln; T.P.jt = 1; T.P.y = LANES[ln]; T.P.x = 100;
+    const other = ln === 4 ? 3 : ln + 1, spots = [[ln, 160], [ln, 240], [ln, 340], [ln, 40], [other, 240]];
+    for (const [l, x] of spots) { T.mk('grub', l, x); const e = T.en[T.en.length - 1]; e.sp = 0; e.hp = e.max = 500 }
+    const foes = [...T.en], feeds = foes.map(() => 0); T.bul.length = 0; T.P.fire = 0; let b = null, max = 0, min = 999, turns = 0, dir = 1, n = 0;
+    for (; n < 400; n++) {
+      T.P.inv = 99; T.en.length = 0; T.en.push(...foes); foes.forEach((e, i) => { e.x = spots[i][1]; e.lane = spots[i][0]; e.y = LANES[e.lane] });
+      const hp = foes.map(e => e.hp); step(1); T.P.fire = 99; foes.forEach((e, i) => { if (e.hp < hp[i]) feeds[i]++ });
+      if (!b) { b = T.bul[0]; assert.ok(b, 'thrown') }
+      assert.equal(b.y, LANES[ln] - 7, 'it never leaves the lane'); max = Math.max(max, b.x + b.w); min = Math.min(min, b.x); if (Math.sign(b.vx) !== dir) { turns++; dir = -dir }
+      if (b.dead) break;
+    }
+    assert.ok(b.dead && !T.bul.includes(b), 'gone'); assert.equal(max, 384, 'reached the right wall'); assert.ok(min <= 0 && min > -10, 'ended at the left wall'); assert.equal(turns, 1);
+    assert.deepEqual(feeds, [2, 2, 2, 1, 0], 'twice in front, once behind her, never on another platform');
+  }
+});
+
+test('sea turtle: thrown mid-hop, the shell takes the platform she is hopping to; against the centipede it runs after the head, once per pass', () => {
+  const { T, step } = startRun(); T.addWeapon('seaturtle', 'shop'); T.st = 'play'; T.equip('seaturtle'); T.G.quota = 1e9; T.G.phase = 'fight'; T.en.length = 0;
+  T.P.from = T.P.lane = 2; T.P.to = 3; T.P.jt = .3; T.bul.length = 0; T.WEAPONS.find(w => w.id === 'seaturtle').fire(); assert.equal(T.bul[0].row, 3); assert.equal(T.bul[0].y, LANES[3] - 7);
+  for (const [px, x, l, d] of [[60, 240, 0, 1], [300, 120, 0, -1], [160, 300, 1, -1], [250, 60, 2, 1]]) {
+    const s = pede(), { T, b } = s; T.P.own.push('seaturtle'); T.P.w = 'seaturtle'; T.P.ammo.seaturtle = 50; s.at(2, px); s.put(x, l, d, 6); b.hp = b.max = 1e6; T.P.fire = 0; T.bul.length = 0; let hits = 0, shell = null;
+    for (let i = 0; i < 520; i++) { b.gap = 99; b.biteCd = 99; b.cry.length = 0; T.P.inv = 9; const h = b.hp; s.at(l === 2 ? 2 : 4, px); s.step(1); if (!i) { T.P.fire = 99; shell = T.bul[0] } if (b.hp < h - .001) hits++ }
+    assert.ok(shell && shell.dead, 'gone'); assert.ok(hits >= 1 && hits <= 2, 'hits ' + hits);
   }
 });
 
@@ -5592,6 +5675,31 @@ test('melee attacks: none draws a plain box, and every one has a drawing', () =>
   }
 });
 
+test('mama duck: no limit on ducklings, they stay on screen, and they leave when the biome changes', () => {
+  const { T } = startRun();
+  T.addWeapon('mamaduck', 'shop'); T.st = 'play'; T.equip('mamaduck');
+  T.G.duckF = 40 * T.DUCK_KILLS; assert.equal(T.ducks().length, 40, 'no cap');
+  for (const x of [4, 40, 150]) { T.P.x = x; assert.ok(T.ducks().every(d => d.x >= 0 && d.x <= x + 3 && d.y > T.P.y - 24), 'near her and on screen at x ' + x) }
+  for (const [from, left] of [[2, 40], [4, 40], [5, 0], [6, 40], [10, 0], [15, 0], [20, 0], [25, 0], [30, 0]]) {
+    T.G.stage = from; T.G.duckF = 40 * T.DUCK_KILLS; T.beginStage();
+    assert.equal(T.ducks().length, left, 'into stage ' + T.G.stage);
+  }
+});
+
+test('flock: mama duck and her ducklings feed 20% more, and hatch no faster', () => {
+  const { T, step } = startRun();
+  T.addWeapon('mamaduck', 'shop'); T.st = 'play'; T.equip('mamaduck');
+  T.G.quota = 1e9; T.G.phase = 'fight'; T.P.inv = 99;
+  const hit = () => {
+    T.G.duckF = 9 * T.DUCK_KILLS; T.P.fire = 0; T.en.length = 0; T.bul.length = 0;
+    T.mk('grub', T.P.lane, T.P.x + 10); const e = T.en[0]; e.sp = 0; e.hp = 99; step(1);
+    assert.equal(T.bul.length, 9, 'nine ducklings, nine shots');
+    return [99 - e.hp, T.bul[0].dmg];
+  };
+  const a = hit(); T.addItem('whistle'); T.st = 'play'; assert.ok(T.G.synOn.has('flock'), 'synergy is on'); const b = hit();
+  for (const i of [0, 1]) assert.ok(Math.abs(b[i] / a[i] - 1.2) < 1e-6, 'x' + b[i] / a[i]);
+});
+
 test('mama duck and the cocoon move themselves: the held animal is drawn once, and is back in her arms after', () => {
   const { T, step } = startRun();
   T.addWeapon('mamaduck', 'shop'); T.st = 'play'; T.equip('mamaduck'); T.P.mfx.length = 0;
@@ -5898,4 +6006,10 @@ test('appetite 9+: a red animal\'s shots are red, and only those cost a full hea
     scene(9, red, e => { T.eb.push({ by: e, x: T.P.x + 2, y: T.P.y - 9, vx: 1 }); T.en.length = 0; T.P.inv = 0; T.P.shield = 0; T.P.hp = T.P.max });
     assert.equal(T.P.max - T.P.hp, cost, red ? 'red shot: a full heart' : 'normal shot: half a heart');
   }
+});
+
+test('background sounds stay in the background: what goes on all through a boss fight, and the biomes (Roger 2026-12-25)', () => {
+  const { T } = boot();
+  for (const id of ['hornet-hover-loop', 'hornet-chase-loop', 'cen-crawl-loop', 'eagle-wings-loop', 'leviathan-deep-loop', 'phoenix-wings-loop', 'phoenix-cold-loop', 'ram-blue-loop', 'dazed', ...Object.keys(T.BIO_CLIPS)]) assert.ok(T.CLIPS[id] > 0 && T.CLIPS[id] <= .09, id);
+  assert.ok(T.CLIPS['hornet-hover-loop'] <= .03, 'the Queen most of all');
 });
