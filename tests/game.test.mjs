@@ -677,21 +677,22 @@ function stage5(id, atk) { // a stage 5 boss at home, starting one attack, with 
   const s = beaver(), { T } = s; T.en.length = 0; T.G.stage = 5; T.G.lap = 1; T.spawnBoss(id); const b = T.en.find(e => e.d.boss); b.x = b.home; b.gap = 99; b.atk = { id: atk, t: 0 };
   return { ...s, b };
 }
-test('the Hornet Queen: swarm waves, homing hornets, wax walls, and the fury with a moving safe platform', () => {
+test('the Hornet Queen: swarm waves, homing hornets, hornet eggs, and the fury with a moving safe platform', () => {
   const { T, key, step } = boot();
   step(2); key('Enter');
   let safeMoves = new Set(), walls = 0;
   const { seen } = bossCycle(T, step, 'queenbee', b => { const a = b.atk; walls = Math.max(walls, T.waxWalls(b).length); if (a && a.id === 'r1' && a.safe != null && a.t > 1.5) safeMoves.add(a.safe) });
-  assert.deepEqual([...seen].sort(), ['a1', 'a2', 'a3', 'r1']); assert.ok(walls >= 3 && safeMoves.size >= 2, JSON.stringify({ walls, safe: [...safeMoves] }));
+  assert.deepEqual([...seen].sort(), ['a1', 'a2', 'a3', 'r1']); assert.ok(walls === 4 && safeMoves.size >= 2, JSON.stringify({ walls, safe: [...safeMoves] }));
   const h = stage5('queenbee', 'a2'); assert.ok(h.until(() => h.T.en.filter(e => e.type === 'hornet').length === 3), 'three homing hornets');
 });
-test('Wax Walls: 4 walls on 4 platforms, one in front of you, never on you; they block walking and food, and hatch after 5 s unless broken', () => {
-  const s = stage5('queenbee', 'a3'), { T, b } = s; s.at(2, 60); T.P.shield = 0; T.P.inv = 0; const h = T.G.hits;
-  assert.ok(s.until(() => !b.atk, 400, false)); b.gap = 99; const w = T.waxWalls(b); assert.equal(w.length, 4); assert.equal(new Set(w.map(o => o.lane)).size, 4); assert.equal(T.G.hits, h, 'landing never hurts');
-  const front = w.find(o => o.lane === 2); assert.ok(front && front.x > 68 && front.x < 140);
-  s.key('d'); s.tick(70); s.key('d', 1); assert.ok(T.P.x <= front.x - 8 + .01, 'blocked at the wall: ' + T.P.x);
-  const hp = front.hp; assert.equal(T.feed(front, 1, { k: 'shot' }), false); assert.ok(front.hp < hp); s.breakIt(front); assert.ok(front.dead);
-  s.at(4, 20); assert.ok(s.until(() => !T.waxWalls(b).length)); assert.equal(T.en.filter(e => e.type === 'hornet' && !e.dead).length, 3, 'the 3 left hatched');
+test('Hornet Eggs: 4 eggs, on your platform and the 3 nearest, never on you; you can walk past; 3 food each, or one hornet hatches after 5 s for 4 s', () => {
+  for (let lane = 0; lane < 5; lane++) { const s = stage5('queenbee', 'a3'), { T, b } = s; s.at(lane, 60); T.P.shield = 0; T.P.inv = 0; const h = T.G.hits;
+    assert.ok(s.until(() => !b.atk, 400, false)); b.gap = 99; const w = T.waxWalls(b); assert.equal(w.length, 4); assert.equal(T.G.hits, h, 'landing never hurts');
+    const mine = w.find(o => o.fl === lane), next = w.find(o => Math.abs(o.fl - lane) === 1); assert.ok(mine && next && new Set(w.map(o => o.fl)).size === 4); const far = [0, 1, 2, 3, 4].find(l => !w.some(o => o.fl === l)); assert.ok(w.every(o => Math.abs(o.fl - lane) <= Math.abs(far - lane)), 'the nearest 4'); for (const o of w) { assert.ok(o.fx > 68 && o.fx < 140); assert.equal(o.max, 3) }
+    s.key('d'); s.tick(100, false); s.key('d', 1); assert.ok(T.P.x > mine.fx + 14, 'walks past: ' + T.P.x); assert.equal(T.G.hits, h, 'touching an egg never hurts');
+    T.feed(mine, 1, { k: 'shot' }); assert.ok(!mine.dead && mine.hp === 2); T.feed(mine, 2, { k: 'shot' }); assert.ok(mine.dead); for (const o of w) if (o !== next && o !== mine) T.feed(o, 3, { k: 'shot' });
+    s.at(4 - lane === lane ? 0 : 4 - lane, 20); assert.ok(s.until(() => !T.waxWalls(b).length)); assert.ok(next.age >= 5); const hs = () => T.en.filter(e => e.type === 'hornet' && !e.dead);
+    assert.equal(hs().length, 1, 'only the egg you missed hatched'); s.tick(200); assert.ok(hs()[0].life > 0); s.tick(50); assert.ok(!hs().length || hs()[0].life <= 0, 'leaves after 4 s') }
 });
 test('Eagle Eye: the laser follows you, holds still, then the bullet flies along that line and bounces once; 3 shots', () => {
   const s = stage5('eagle', 'a1'), { T, b } = s, a = b.atk; s.at(0, 40); s.tick(3); const d0 = a.dy; s.at(4, 40); s.tick(3); assert.notEqual(a.dy, d0, 'follows');
@@ -4764,14 +4765,14 @@ test("Cat's Game: 6 paw slams that follow her; there is always a way out by walk
   assert.equal(tot, 0, 'hits over ' + runs + ' runs: ' + tot);
 });
 
-test('Snowballs: 9 pushes, most at her platform; a hop is always enough, standing still is not, and there is never a ball on both sides of her', () => {
+test('Snowballs: 6 quick pushes in about 5 s, most at her platform; a hop is always enough, standing still is not, and there is never a ball on both sides of her', () => {
   for (let lane = 0; lane < 5; lane++) for (const x of [6, 120, 250]) for (const dodge of [1, 0]) {
-    const s = lionFight(lane, x, 'a3'), { T, b, key } = s; let hits = 0, seen = -1, pushes = 0, pair = 0;
-    for (let i = 0; i < 1500 && b.atk; i++) { const a = b.atk, B = a.balls || [], l = T.P.lane, px = T.P.x + 4; assert.ok(!b.hidden, 'he can be fed all the way through');
-      if (a.k !== seen && B.length) { seen = a.k; pushes++; const n = B.filter(q => q.k === a.k - 1); assert.ok(n.every(q => q.w > .5), 'shown first'); if (n.length > 1) { pair++; const m = n[0].lane, o = m * 2 - n[1].lane; assert.ok(Math.abs(n[1].lane - m) === 1 && o >= 0 && o < 5, 'the other side is open') } }
+    const s = lionFight(lane, x, 'a3'), { T, b, key } = s; let hits = 0, seen = -1, pushes = 0, pair = 0, len = 0;
+    for (let i = 0; i < 1500 && b.atk; i++) { len++; const a = b.atk, B = a.balls || [], l = T.P.lane, px = T.P.x + 4; assert.ok(!b.hidden, 'he can be fed all the way through');
+      if (a.k !== seen && B.length) { seen = a.k; pushes++; const n = B.filter(q => q.k === a.k - 1); assert.ok(n.every(q => q.w > .4), 'shown first'); if (n.length > 1) { pair++; const m = n[0].lane, o = m * 2 - n[1].lane; assert.ok(Math.abs(n[1].lane - m) === 1 && o >= 0 && o < 5, 'the other side is open') } }
       const eta = q => Math.min(9, ...B.filter(z => z.lane === q && z.x > px - 16).map(z => Math.max(0, z.w) + Math.max(0, z.x - 13 - px) / T.LION.ballV)); // seconds until a ball reaches her there
       if (dodge && T.P.jt >= 1 && eta(l) < .32) { const c = [l - 1, l + 1].filter(q => q >= 0 && q < 5).sort((p, q) => eta(q) - eta(p))[0]; key(c < l ? 'w' : 's') } hits += frame(s) }
-    assert.ok(!b.atk && pushes === 9 && !b.swoop, lane + ' ' + x + ' ' + pushes); if (dodge) assert.equal(hits, 0, 'lane ' + lane + ' x ' + x); else { assert.ok(hits > 0); if (lane > 0 && lane < 4) assert.ok(pair >= 3) } }
+    assert.ok(!b.atk && pushes === 6 && !b.swoop, lane + ' ' + x + ' ' + pushes); assert.ok(len > 270 && len < 360, 'about 5 s: ' + len / 60); if (dodge) assert.equal(hits, 0, 'lane ' + lane + ' x ' + x); else { assert.ok(hits > 0); if (lane > 0 && lane < 4) assert.ok(pair >= 3) } }
 });
 
 test('The Chase: she must keep running from the avalanche; the boulders always leave a gap one platform away at most, and each hit lets him gain', () => {
@@ -4976,7 +4977,7 @@ test('the Eagle, the Raccoon and the Hornet Queen play their own sounds, and the
     all('alleyraccoon'); assert.equal(count('raccoon-chitter'), 1); assert.equal(count('raccoon-bonk'), 3); assert.equal(count('raccoon-truck-past'), 3); assert.equal(count('raccoon-truck-crash'), 1); assert.equal(count('raccoon-flashlight'), 4);
     assert.equal(count('raccoon-run-loop'), count('stop raccoon-run-loop'));
     s = await fight('queenbee', ['a1', 'a2', 'a3', 'r1'], (T, b) => { for (const o of T.en) if (o.type === 'hornet' && !o.fed && o.t > .3) T.feed(o, 99, { k: 'misc' }) });
-    all('queenbee'); assert.equal(count('hornet-wax-splat'), 4); assert.equal(count('hornet-wax-hardens'), 1); assert.equal(count('hornet-scream'), 1); assert.ok(count('hornet-curtain') >= 3);
+    all('queenbee'); assert.equal(count('hornet-wax-splat'), 4); assert.equal(count('hornet-wax-hardens'), 1); assert.equal(count('hornet-scream'), 1); assert.equal(count('hornet-curtain'), 1);
     assert.equal(count('hornet-chase-loop'), count('stop hornet-chase-loop')); s.T.befriend(s.b, true); s.step(1); assert.ok(log.includes('stop hornet-hover-loop'), 'quiet once she is a friend');
   } finally { globalThis.fetch = real }
 });
@@ -5514,7 +5515,7 @@ test('Blood Moon: STAY IN THE LIGHT stands in the beam from the howl until 1.5 s
   assert.ok(on > 140 && off > 200 && arrows > 100, [on, off, arrows].join());
 });
 
-test("Queen's Fury: one green platform that never hurts; the old one goes harmless-orange for .8 s, then bees sweep it left to right and hurt only what they reached", () => {
+test("Queen's Fury: one green platform that never hurts; the old one gets a red stripe, stays harmless for 1.1 s, then hurts everywhere", () => {
   let moves = 0;
   for (let n = 0; n < 10; n++) { // she reacts .3 s late with a real hop, from every platform and across the stage
     const s = stage5('queenbee', 'r1'), { T, b } = s, a = b.atk; s.at(n % 5, 4 + n * 30); T.P.shield = 0; T.P.inv = 0; const h = T.G.hits; let last = null, wait = 0;
@@ -5523,15 +5524,25 @@ test("Queen's Fury: one green platform that never hurts; the old one goes harmle
   assert.equal(moves, 30, '3 moves each time');
   for (const x of [4, 120, 230]) { const s = stage5('queenbee', 'r1'), { T, b } = s, a = b.atk; s.at(2, x); T.P.shield = 0; T.P.inv = 0; let left = 0, h = T.G.hits;
     for (let i = 0; i < 400 && T.G.hits === h; i++) { s.tick(1, false); if (a.old === 2 && !left) left = a.t; if (a.safe === 2) assert.equal(T.G.hits, h, 'green never hurts') }
-    const d = a.t - left; assert.ok(left && d > .78 && d < 1.12, 'stayed at ' + x + ': ' + d); if (x === 230) assert.ok(d > .95, 'the bees need time to get there: ' + d) }
+    const d = a.t - left; assert.ok(left && d > 1.05 && d < 1.15, 'stayed at ' + x + ': ' + d) }
 });
-test("Queen's Fury drawing: only the safe platform is green, and the old one says which way to move", () => {
-  let calls = [], cur = ''; const ctx = new Proxy({}, { get: (o, k) => k === 'fillText' ? (s, x, y) => calls.push([String(s), y]) : k === 'fillRect' ? (x, y, w, h) => { if (h === 18) calls.push([cur, y]) } : k in o ? o[k] : () => ({}), set: (o, k, v) => { if (k === 'fillStyle') cur = v; o[k] = v; return true } });
+test("Queen's Fury starts by sending every hornet off harmlessly and crumbling leftover wax, so nothing chases her off the green", () => {
+  for (const id of ['a2', 'a3']) { const s = stage5('queenbee', id), { T, b } = s; s.at(2, 60);
+    assert.ok(s.until(() => !b.atk)); b.gap = 99; if (id === 'a3') assert.equal(T.waxWalls(b).length, 4); else assert.equal(T.en.filter(e => e.type === 'hornet').length, 3);
+    const old = T.en.filter(e => e.type === 'hornet'); if (old[0]) { old[0].x = T.P.x; old[0].y = T.P.y - 2 } // one is right on top of her
+    const a = b.atk = { id: 'r1', t: 0 }; T.P.shield = 0; T.P.inv = 0; const h = T.G.hits; let last = null;
+    while (b.atk === a) { s.tick(1, false); if (b.atk !== a) break; if (last != null && a.safe !== last) s.key(a.safe < T.P.lane ? 'w' : 's'); last = a.safe;
+      assert.equal(T.waxWalls(b).length, 0); assert.ok(T.en.every(e => e.type !== 'hornet' || old.includes(e) && e.life <= 0), id + ': no new hornet and none still chasing') }
+    assert.equal(T.G.hits, h, id + ': never hurt on the green'); assert.equal(T.en.filter(e => e.type === 'hornet').length, 0, 'they left the screen') }
+});
+test("Queen's Fury drawing: only the safe platform is green, the old ones are striped red without bees, and the last one says which way to move", () => {
+  let calls = [], bees = [], striped = 0, cur = ''; const red = '#ff4d5e'; const ctx = new Proxy({}, { get: (o, k) => k === 'fillText' ? (s, x, y) => calls.push([String(s), y]) : k === 'fillRect' ? (x, y, w, h) => { if (h === 18) calls.push([cur, y]); if (w === 5 && h === 4 && cur === '#ffd84a') bees.push(y) } : k in o ? o[k] : () => ({}), set: (o, k, v) => { if (k === 'fillStyle') cur = v; o[k] = v; return true } });
   const { T, key, step } = boot({ ctx }); step(2); key('Enter'); T.st = 'play'; T.en.length = 0; T.G.phase = 'boss'; T.G.stage = 5; T.G.lap = 1; T.spawnBoss('queenbee');
   const b = T.en.find(e => e.d.boss), a = { id: 'r1', t: 0 }; b.x = b.home; b.atk = a; let warned = 0;
-  for (let i = 0; i < 500 && b.atk === a; i++) { T.P.inv = 5; T.P.fire = 9; calls = []; step(1); if (b.atk !== a || a.t >= 7.1) break; const green = calls.filter(q => q[0] === '#9be36b'); assert.equal(green.length, 1, 'one green at ' + a.t); assert.equal(green[0][1], LANES[a.safe] - 18);
-    const m = calls.filter(q => /^MOVE (UP|DOWN)$/.test(q[0])); if (a.old != null && a.lt < .8) { assert.equal(m[0][0], a.safe < a.old ? 'MOVE UP' : 'MOVE DOWN'); warned++ } else if (a.old == null) assert.equal(m.length, 0) }
-  assert.ok(warned > 120, warned);
+  for (let i = 0; i < 500 && b.atk === a; i++) { T.P.inv = 5; T.P.fire = 9; calls = []; bees = []; step(1); if (b.atk !== a || a.t >= 7.1) break; const green = calls.filter(q => q[0] === '#9be36b'); assert.equal(green.length, 1, 'one green at ' + a.t); assert.equal(green[0][1], LANES[a.safe] - 18);
+    const m = calls.filter(q => /^MOVE (UP|DOWN)$/.test(q[0])); for (const l of a.red) if (l !== a.safe) { assert.ok(calls.some(q => q[0] === red && q[1] === LANES[l] - 18), 'red stripe'); assert.ok(!bees.some(y => y > LANES[l] - 18 && y < LANES[l]), 'no bees on it'); striped++ }
+    if (a.old != null) { assert.equal(m[0][0], a.safe < a.old ? 'MOVE UP' : 'MOVE DOWN'); warned++ } else if (a.old == null) assert.equal(m.length, 0) }
+  assert.ok(warned > 180 && striped > 300, warned + ' ' + striped);
 });
 
 test('Sucker Grab: the second push is far faster than the first, and one hop in time still beats it from anywhere', () => {

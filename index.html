@@ -91,11 +91,11 @@ const FOES={
   giraffe: {name:'GIRAFFE',tip:'FEED IT FROM THE BOTTOM, FAST',w:16,h:20,hp:9,sp:[16,20],pts:90,col:'#e8b84a',from:16,wt:.2}, // normal game: endless only (26+); classic: 16+
   // bosses: one after every 5th stage, in this order; befriending the fifth ends the game
   grizzly: {name:'GRIZZLY GRUMBLE',tip:'SPITS ACROSS 3 PLATFORMS AND JUMPS',w:28,h:26,hp:40,sp:[22,26],pts:500,col:'#c0503a',from:99,wt:0,boss:1},
-  queenbee:{name:'THE HORNET QUEEN',tip:'SWARMS, HORNETS, WAX WALLS, FURY',w:24,h:18,art:[36,29,0],hp:160,sp:[30,30],pts:3000,col:'#ffcf3a',from:99,wt:0,boss:1,big:1,hl:2,song:'sting'},
+  queenbee:{name:'THE HORNET QUEEN',tip:'SWARMS, HORNETS, EGGS, FURY',w:24,h:18,art:[36,29,0],hp:160,sp:[30,30],pts:3000,col:'#ffcf3a',from:99,wt:0,boss:1,big:1,hl:2,song:'sting'},
   minipede:{name:'SMALL CENTIPEDE',tip:'FEED IT TO POP IT',w:16,h:14,hp:10,sp:[0,0],pts:0,col:'#b83a44',from:99,wt:0,part:1,aim:1},
   chipart:{name:'CHIMERA',tip:'SHARES ONE HEALTH BAR',aim:1,w:30,h:9,hp:10,sp:[0,0],pts:0,col:'#48b858',from:99,wt:0,part:1},
   suckerarm:{name:'SUCKER ARM',tip:'FEED IT TO GET FREE',w:14,h:22,hp:6,sp:[0,0],pts:0,col:'#e27aa6',from:99,wt:0,part:1},
-  waxwall: {name:'WAX WALL',tip:'BREAK IT BEFORE IT HATCHES',w:14,h:26,hp:5,sp:[0,0],pts:0,col:'#e8a020',from:99,wt:0,part:1},
+  waxwall: {name:'HORNET EGG',tip:'FEED IT BEFORE IT HATCHES',w:14,h:20,hp:3,sp:[0,0],pts:0,col:'#e8a020',from:99,wt:0,part:1},
   hornet:  {name:'HORNET',tip:'FOLLOWS YOU AROUND',w:9,h:7,hp:4,sp:[70,70],pts:0,col:'#e8a020',from:99,wt:0},
   ram:     {name:'RAMSEY THE BIGHORN',tip:'PICKS YOUR PLATFORM, THEN CHARGES',w:26,h:21,hp:80,sp:[45,45],pts:1100,col:'#d8d0c0',from:99,wt:0,boss:1},
   kraken:  {name:'MAMA KRAKEN',tip:'TENTACLES SLAM WHOLE PLATFORMS',w:40,h:100,hp:110,sp:[25,25],pts:1500,col:'#9a5ad8',from:99,wt:0,boss:1},
@@ -2383,7 +2383,7 @@ function updFoe(e,dt){
     case 'queenbee':queenUpd(e,dt);break;
     case 'hornet':{
       // flies straight at you for its lifetime, then leaves
-      e.life-=dt;if(e.life<=0){e.x+=160*dt;e.y-=60*dt;break}
+      e.life-=dt;if(e.life<=0){e.x+=160*dt;e.y-=60*dt;if(e.x>W+10)e.dead=1;break} // gone for good once off screen
       const dx=P.x+4-(e.x+e.w/2),dy=P.y-9-(e.y-e.h/2),d=Math.hypot(dx,dy)||1;e.x+=dx/d*e.sp*dt;e.y+=dy/d*e.sp*dt;e.lane=laneAt(e.y);break}
     case 'ram':
       // walks in, jumps to your platform, flashes, then charges straight through it
@@ -2790,7 +2790,7 @@ const LION={home:300,creep:150,near:62,pounceV:460,reach:160,rest:.6,hop:.22,bac
   stalkT:5.5,rockT:.8,rocksW:84,rocksPast:22,rocksWarn:1.05, // (warning .75 -> 1.05 s, Roger 2026-12-23) rock slides on her while he stalks: the way out is on the side away from him
   tail:[.8,.7,.95,.9],swap:.42,sweepV:760, // Read the Tail: from the 3rd time on he flicks it one way first, then the other
   paws:6,pawAim:.4,pawLock:.55,pawR:32, // Cat's Game
-  balls:9,ballR:12,ballV:235,ballWarn:.6,ballGap:[.85,.75,.65], // Snowballs
+  balls:6,ballR:12,ballV:300,ballWarn:.45,ballGap:[.7,.6,.5], // Snowballs (6 quick ones in about 5 s, not 9 in 9 s, Roger 2026-12-26)
   chaseT:8.5,wind:42,jaw:34,gain:34,rockV:200,rockGap:.85}; // The Chase
 const lionBoss=()=>en.find(e=>e.type==='lion'&&!e.fed);
 const lionMid=e=>e.x+e.w/2-(P.x+4);
@@ -2883,16 +2883,16 @@ function lionUpd(e,dt){
       for(const m of a.paws){m.t+=dt;for(let l=m.l0;l<=m.l1;l++)if(onLane(l,m.x,LION.pawR+2))hurt(e)}}
   }else if(a.id==='a3'){
     // E, SNOWBALLS (Roger 2026-12-24, instead of Ledge Drop: one plain attack in a busy fight). From the right edge he bats big snowballs down her
-    // platform, 9 of them, a little quicker every 3. Every other one brings a second ball on one platform next to hers, so the other side is always free.
-    // Each sits at the edge for .6 s first. He stays there, in reach of her food, and which way she faces doesn't matter
+    // platform, 6 of them, quicker every 2. All but the first bring a second ball on one platform next to hers, so the other side is always free.
+    // Each sits at the edge for .45 s first. He stays there, in reach of her food, and which way she faces doesn't matter
     if(!a.ph){a.ph='get';a.k=0;a.balls=[];say('SNOWBALLS','HOP OUT OF THEIR WAY',C.hp);lionLeap(e,W-e.w-6,at(),.4)}
     if(a.ph==='get'){if(lionAir(e,dt)){a.ph='roll';a.pt=.15}}
     else{e.face=-1;e.crouch=0;
       if(e.leap&&lionAir(e,dt))e.leap=null;
       if(a.ph==='roll'&&a.pt<=0&&!e.leap){if(a.k>=LION.balls)a.ph='out';else{
-        const l=at(),n=a.k%2?pick([l-1,l+1].filter(q=>q>=0&&q<5&&(l+l-q>=0&&l+l-q<5))):null; // never a second one on the top or bottom platform: there is only one way out
+        const l=at(),n=a.k?pick([l-1,l+1].filter(q=>q>=0&&q<5&&(l+l-q>=0&&l+l-q<5))):null; // never a second one on the top or bottom platform: there is only one way out
         for(const q of n==null?[l]:[l,n])a.balls.push({lane:q,x:W-LION.ballR-2,w:LION.ballWarn,t:0,k:a.k});
-        if(e.lane!==l){lionLeap(e,W-e.w-6,l,.25,12);e.face=-1}a.pt=LION.ballGap[Math.floor(a.k/3)];a.k++;sfx('windup')}}
+        if(e.lane!==l){lionLeap(e,W-e.w-6,l,.25,12);e.face=-1}a.pt=LION.ballGap[Math.floor(a.k/2)];a.k++;sfx('windup')}}
       for(const b of a.balls){if(b.w>0){if((b.w-=dt)<=0)sfx('roll')}else{b.x-=LION.ballV*dt;b.t+=dt;if(onLane(b.lane,b.x,LION.ballR+1))hurt('A SNOWBALL')}}
       a.balls=a.balls.filter(b=>b.x>-LION.ballR-4);
       if(a.ph==='out'&&!a.balls.length)lionEnd(e)}
@@ -3389,19 +3389,20 @@ function updLobs(dt){
     if(P.lane===b.lane&&P.jt>=1&&Math.abs(P.x+4-b.x)<9){if(guarded(b)){burst(P.x+4,P.y-12,'#4f9a5a',4);sfx('tink')}else hurt(b.by)}}}
   lobs=lobs.filter(b=>!b.done);
 }
-// WAX WALLS (Roger 2026-12-23, instead of the nest chunks): comb that blocks you and your food; any left after 5 s hatches a hornet
-const WAX={n:4,gap:.3,warn:.8,near:[34,62],far:[70,215],hatch:5,hp:.035,hornetLife:6};
+// HORNET EGGS (Roger 2026-12-26, instead of the 4 wax walls: "too hard and unintuitive"; the code still calls them waxwall): 4 wax eggs (he asked for 4),
+// on your platform and the 3 nearest ones, with the hornet showing inside and a 5 to 1 countdown. Fed in time they are gone; else one hornet hatches.
+const WAX={n:4,gap:.3,warn:.8,near:[34,62],hatch:5,hp:3/160,hornetLife:4};
 const waxWalls=e=>en.filter(o=>o.type==='waxwall'&&o.owner===e&&!o.dead&&!o.fed);
 function waxUpd(e,dt){
   for(const w of waxWalls(e)){
     w.age+=dt;
-    if(w.age>=WAX.hatch){w.dead=1;burst(w.x+7,w.y-12,'#ffcf3a',16);mk('hornet',w.fl,w.fx+2);const h=en[en.length-1];h.y=L[w.fl]-8;h.life=WAX.hornetLife;sfx('buzz');continue}
-    if(P.lane===w.fl&&P.jt>=1&&P.x+8>w.fx&&P.x<w.fx+w.w){const left=P.x+4<w.fx+w.w/2,to=left?w.fx-8:w.fx+w.w;P.x=Math.abs(P.x-to)<8?to:P.x+Math.sign(to-P.x)*320*dt} // she can't walk through it
+    if(w.age>=WAX.hatch){w.dead=1;burst(w.x+7,w.y-10,'#ffcf3a',16);mk('hornet',w.fl,w.fx+2);const h=en[en.length-1];h.y=L[w.fl]-8;h.life=WAX.hornetLife;sfx('buzz');continue}
   }
 }
 const FURY={start:1.5,len:5.6,every:1.4,leave:.8,sweep:.3};
-// how far right the bees on platform l have come (0 = none there); she is hurt once they are past her
-const furyBees=(a,l)=>l===a.safe?0:W*clamp((l===a.old?a.lt-FURY.leave:a.t-FURY.start)/FURY.sweep,0,1);
+// how far right the danger on platform l has come (0 = none there): the bees sweep in from the left at the start.
+// A platform that was green has no bees, only a red stripe (Roger 2026-12-26), and turns dangerous all at once after leave+sweep s.
+const furyBees=(a,l)=>l===a.safe||l===a.old?0:W*clamp((a.t-FURY.start)/FURY.sweep,0,1);
 function queenUpd(e,dt){
   waxUpd(e,dt);
   if(e.x>e.home&&!e.atk){e.x=Math.max(e.home,e.x-e.sp*dt);return}
@@ -3421,21 +3422,23 @@ function queenUpd(e,dt){
     if(!a.sent&&a.t>=.6){a.sent=1;[-1,0,1].forEach((d,i)=>{const ln=clamp(e.lane+d,0,4);mk('hornet',ln,e.x-10+i*8);const h=en[en.length-1];h.y=L[ln]-6;h.life=6;h.sp=[62,70,80][i]});sfx('buzz')}
     if(a.t>=1.2)bossEnd(e);
   }else if(a.id==='a3'){
-    // 4 blobs of wax are marked for 0.8 s, one after another: the first just in front of you, the rest spread over the other platforms.
-    // They land beside you, never on you, and harden into walls.
-    if(!a.marks){a.marks=[];a.k=0;a.lanes=[P.lane,...shuffle([0,1,2,3,4].filter(l=>l!==P.lane))];sfx('crack')}
-    if(a.k<WAX.n&&a.t>=.2+a.k*WAX.gap){const x=a.k?rnd(...WAX.far):P.x+8+rnd(...WAX.near);a.marks.push({x:clamp(x,20,e.home-40),lane:a.lanes[a.k],t:WAX.warn});a.k++;sfx('spit')}
+    // 4 blobs of wax are marked for 0.8 s, one after another, your platform first, then the 3 nearest, each a little in front of you.
+    // They land beside you, never on you, and set into eggs you can walk past.
+    if(!a.marks){const l=P.jt<1?P.to:P.lane;a.marks=[];a.k=0;a.lanes=shuffle([0,1,2,3,4]).sort((p,q)=>Math.abs(p-l)-Math.abs(q-l));sfx('crack');say('HORNET EGGS!','FEED THEM BEFORE THEY HATCH','#ffcf3a')}
+    if(a.k<WAX.n&&a.t>=.2+a.k*WAX.gap){a.marks.push({x:clamp(P.x+8+rnd(...WAX.near),20,e.home-40),lane:a.lanes[a.k],t:WAX.warn});a.k++;sfx('spit')}
     for(const m of a.marks)if(m.t>0){m.t-=dt;if(m.t<=0){snd('hornet-wax-splat','thud');if(a.k>=WAX.n&&a.marks.every(o=>o.t<=0))clip('hornet-wax-hardens',0,.35);shake=Math.max(shake,.06);burst(m.x+7,L[m.lane]-6,'#ffcf3a',8);
       mk('waxwall',m.lane,m.x);const w=en[en.length-1];Object.assign(w,{owner:e,fx:m.x,fl:m.lane,age:0,red:0,swoop:1});w.hp=w.max=Math.max(1,Math.round((e.bar||e.max)*WAX.hp))}}
     if(a.k>=WAX.n&&a.marks.every(m=>m.t<=0))bossEnd(e);
   }else if(a.id==='r1'){
     // QUEEN'S FURY (rare): after 1.5 s, bees sweep in from the left over every platform but the green one. Every 1.4 s the green moves one
-    // step up or down (Roger 2026-12-23: green must always mean safe): the old platform loses its green at once and flashes orange, stays
-    // harmless for .8 s, then the bees sweep over it from left to right and only hurt once they reach her.
-    if(a.safe==null){a.safe=P.jt<1?P.to:P.lane;a.old=null;a.step=FURY.start+FURY.every-FURY.leave-FURY.sweep;snd('hornet-scream','buzz');say("THE QUEEN'S FURY!",'STAY ON THE GREEN PLATFORM',C.hp)}
-    if((a.t>=FURY.start&&a.t-dt<FURY.start)||(a.old!=null&&a.lt+dt>=FURY.leave&&a.lt<FURY.leave))clip('hornet-curtain'); // the bees set off
+    // step up or down (Roger 2026-12-23: green must always mean safe): the old platform loses its green at once and gets a red stripe
+    // (Roger 2026-12-26: no bees there), stays harmless for 1.1 s, then hurts until it is green again.
+    // As it starts, every hornet flies off harmlessly and leftover wax crumbles without hatching (Roger 2026-12-26): nothing may chase her off the green.
+    if(a.safe==null){for(const h of en)if(h.type==='hornet'){h.life=0;h.swoop=1}for(const w of waxWalls(e)){w.dead=1;burst(w.x+7,w.y-12,'#ffcf3a',16)}
+      a.safe=P.jt<1?P.to:P.lane;a.old=null;a.red=new Set();a.step=FURY.start+FURY.every-FURY.leave-FURY.sweep;snd('hornet-scream','buzz');say("THE QUEEN'S FURY!",'STAY ON THE GREEN PLATFORM',C.hp)}
+    if(a.t>=FURY.start&&a.t-dt<FURY.start)clip('hornet-curtain'); // the bees set off
     if(a.old!=null&&(a.lt+=dt)>=FURY.leave+FURY.sweep)a.old=null;
-    if(a.t>=a.step&&a.step<FURY.start+FURY.len-FURY.every){a.old=a.safe;a.safe=pick([a.safe-1,a.safe+1].filter(l=>l>=0&&l<=4));a.lt=a.t-a.step;a.step+=FURY.every;sfx('buzz')}
+    if(a.t>=a.step&&a.step<FURY.start+FURY.len-FURY.every){a.old=a.safe;a.red.add(a.old);a.safe=pick([a.safe-1,a.safe+1].filter(l=>l>=0&&l<=4));a.lt=a.t-a.step;a.step+=FURY.every;sfx('buzz')}
     if(P.jt>=1&&a.t<FURY.start+FURY.len&&furyBees(a,P.lane)>P.x+8)hurt(e);
     if(a.t>=FURY.start+FURY.len+.2)bossEnd(e);
   }
@@ -5699,13 +5702,13 @@ function drawBossFx2(){
   }
 }
 // the queen's nest hangs at the top right; her attacks' telegraphs
-function drawWaxWall(e,x,y,f){
-  const left=WAX.hatch-(e.age||0),wob=left<1.5?R(Math.sin(e.t*(left<.7?40:24))):0;
-  blit('waxwall',14,26,x+wob,y-26,b=>{b(1,0,12,26,'#c87a14');b(0,2,14,22,'#e8a020');for(let r=0;r<4;r++)for(let q=0;q<2;q++){const cx=1+q*6+(r%2?1:0),cy=2+r*6;b(cx,cy+1,5,3,'#8a4e0c');b(cx+1,cy,3,5,'#8a4e0c');b(cx+1,cy+1,2,1,'#ffcf3a')}b(1,0,12,1,'#ffe58a')});
-  if(f)box(x+wob,y-26,14,26,f);
-  if(e.hp<e.max*.5){box(x+4+wob,y-20,2,8,C.dark);box(x+6+wob,y-13,3,2,C.dark)}
-  // the grub inside fills in as it gets close to hatching
-  const k=clamp((e.age||0)/WAX.hatch,0,1),h=R(12*k);box(x+4+wob,y-7-h,6,h,left<1.5&&Math.floor(e.t*10)%2?C.hp:'#3a2410');if(k>.4)box(x+5+wob,y-6-h,2,1,'#ffcf3a');
+function drawWaxWall(e,x,y,f){ // a see-through wax egg: the hornet inside grows, and the number says how many seconds are left
+  const left=Math.max(0,WAX.hatch-(e.age||0)),X=x+(left<1?R(Math.sin(e.t*24)):0),k=1-left/WAX.hatch;
+  blit('hornetegg',14,20,X,y-20,b=>{b(4,0,6,20,'#c87a14');b(2,2,10,17,'#c87a14');b(0,6,14,11,'#c87a14');b(4,1,6,18,'#ffc84a');b(3,3,8,15,'#ffc84a');b(1,7,12,9,'#ffc84a');b(3,4,2,5,'#fff0b0')});
+  if(f){box(X+2,y-18,10,17,f);box(X,y-14,14,11,f)}
+  const w=4+R(5*k),h=3+R(4*k),hx=X+7-(w>>1),hy=y-9-(h>>1);box(hx,hy,w,h,'#e8a020');box(hx,hy+h,w,1,C.dark);for(let i=1;i<w;i+=3)box(hx+i,hy,1,h,C.dark);box(hx+1,hy-2,w-2,2,'#e8f4ff');
+  if(e.hp<e.max*.7){box(X+4,y-18,1,5,C.dark);box(X+5,y-14,2,1,C.dark);box(X+6,y-13,1,3,C.dark)}
+  const top=e.fl===0;txt(String(Math.max(1,Math.ceil(left))),x+(top?20:7),y-(top?13:31),left<=2?C.hp:'#fff',8,'center'); // beside the egg on the top platform: her food bar covers the spot above
 }
 const furyBee=(x,y)=>{box(x,y,5,4,'#ffd84a');box(x+2,y,1,4,C.dark);box(x+1,y-2,3,2,'#e8f4ff')};
 function drawQueenFx(){
@@ -5718,13 +5721,13 @@ function drawQueenFx(){
     const a=e.atk;if(!a)continue;
     if(a.id==='a1'&&a.lanes&&!a.sent&&a.t>=.8&&on)for(const l of a.lanes){const y=L[l];box(W-8,y-16,8,14,C.hp);txt('<',W-4,y-14,'#fff',8,'center')}
     if(a.id==='a2'&&!a.sent&&on)box(R(e.x)+24,R(e.y)-10,4,3,C.hp);
-    if(a.id==='a3'&&a.marks)for(const m of a.marks)if(m.t>0){const y=L[m.lane],k=1-m.t/WAX.warn,x=R(m.x);c.globalAlpha=.25+.15*on;box(x,y-26,14,26,'#ffcf3a');c.globalAlpha=1;box(x,y-1,14,1,'#fff');const bx=R(e.x+(m.x+2-e.x)*k),by=R(e.y-10+(y-14-e.y+10)*k-Math.sin(Math.PI*k)*26);box(bx,by,9,8,'#e8a020');box(bx+2,by+1,3,2,'#ffe58a')}
+    if(a.id==='a3'&&a.marks)for(const m of a.marks)if(m.t>0){const y=L[m.lane],k=1-m.t/WAX.warn,x=R(m.x);c.globalAlpha=.25+.15*on;box(x,y-20,14,20,'#ffcf3a');c.globalAlpha=1;box(x,y-1,14,1,'#fff');const bx=R(e.x+(m.x+2-e.x)*k),by=R(e.y-10+(y-14-e.y+10)*k-Math.sin(Math.PI*k)*26);box(bx,by,9,8,'#e8a020');box(bx+2,by+1,3,2,'#ffe58a')}
     if(a.id==='r1'){
       if(a.safe!=null&&a.t<FURY.start+FURY.len)for(let l=0;l<5;l++){const y=L[l],bee=furyBees(a,l);
         if(l===a.safe){c.globalAlpha=.3;box(0,y-18,W,18,'#9be36b');c.globalAlpha=1;box(0,y-19,W,1,'#9be36b');txt('SAFE',W/2,y-14,'#9be36b',8,'center');continue}
-        if(l===a.old){ // it was green a moment ago: orange, and which way to go
-          c.globalAlpha=on?.34:.14;box(bee,y-18,W-bee,18,'#ff9a2e');c.globalAlpha=1;if(bee<W/2-40)txt(a.safe<l?'MOVE UP':'MOVE DOWN',W/2,y-14,on?'#fff':'#ff9a2e',8,'center')}
-        const wait=l===a.old?a.lt:a.t-FURY.start+FURY.leave; // they gather at the left edge first
+        if(a.red&&a.red.has(l)){ // it was green before: a steady red stripe, brighter once it hurts, and which way to go while it doesn't yet
+          const soon=l===a.old;c.globalAlpha=soon?.25:.45;box(0,y-18,W,18,C.hp);c.globalAlpha=1;box(0,y-19,W,1,C.hp);if(soon)txt(a.safe<l?'MOVE UP':'MOVE DOWN',W/2,y-14,'#fff',8,'center');continue}
+        const wait=a.t-FURY.start+FURY.leave; // they gather at the left edge first
         if(!bee&&wait>0)for(let i=0;i<5;i++){const x=R(1+(i*7)%19+Math.sin(blink*22+i*2)*2),by=y-15+((i*7+l)%3)*4;furyBee(x,by)}
         if(bee)for(let i=0;i<14;i++){const x=R((blink*140+i*31+l*17)%(W+40)-10);if(x<bee)furyBee(x,y-14+((i*7+l)%3)*4)}}
     }
