@@ -5417,6 +5417,16 @@ test('leviathan: Free Fall is the floor dropping faster and faster, up to every 
     const m = levFight(2, 150, d, 'r1'); h = 0; for (let i = 0; i < 900 && m.b.atk; i++) { if (m.b.atk.ph === 'fall' && m.T.P.jt >= 1 && m.T.P.lane < 4) m.key('s'); h += frame(m) } assert.ok(h >= 2, 'only hopping: ' + h) }
 });
 
+test('leviathan: no big eyes pop up with the teeth at the end of Free Fall (Roger 2026-12-26)', () => {
+  let low = 0, teeth = 0; const c = { createRadialGradient: () => ({ addColorStop() {} }), fillRect(x, y, w, h) { if (this.fillStyle === '#d8e85a' && y > 170) low++; if (this.fillStyle === '#f0ead0') teeth++ } };
+  const ctx = new Proxy(c, { get: (t, k) => (k in t ? t[k] : () => {}), set: (t, k, v) => ((t[k] = v), true) });
+  const { T, key, step } = boot({ ctx }); step(2); key('Enter'); T.st = 'play'; T.en.length = 0; T.G.phase = 'boss'; T.G.stage = 25; T.G.lap = 5; T.G.bio[21] = 'ABYSSAL TRENCH'; T.spawnBoss('leviathan'); const b = T.en.find(e => e.d.boss);
+  for (let i = 0; i < 200 && !(b.dz && b.x <= T.LEV.x); i++) { T.P.inv = 9; b.gap = 1e9; step(1) }
+  b.depth = 3; b.hp = b.max * .2; b.atk = { id: 'r1', t: 0, d: 3, ph: 'fall', k: T.LEV.fall.length }; b.sinkT = .01; low = teeth = 0; let n = 0;
+  for (let i = 0; i < 200 && b.atk; i++) { T.P.inv = 9; T.P.hp = T.P.max; T.P.fire = 9; step(1); if (b.atk && b.atk.ph === 'mouth') n++ }
+  assert.ok(n > 30 && teeth > 100, n + ' ' + teeth); assert.equal(low, 0);
+});
+
 test('leviathan: the tail and the hands pull back after they strike, harmless by then, and The Hand goes back to the side it came from', () => {
   for (const k of ['slam', 'hand']) { const s = levFight(2, 150), { T, b } = s; b.sinkT = 9; b.dz.push({ k, l: k === 'hand' ? 2 : null, x0: 100, x1: 200, t: .75, warn: .5, on: .25, big: 1 }); let h = 0, n = 0; for (let i = 0; i < 40 && b.dz.length; i++) { h += frame(s); n++ } assert.equal(h, 0); assert.ok(n > 14 && n < 24, k + ' ' + n) }
   for (const x of [60, 280]) { const s = levFight(2, x, 2, 'a3'), { T, b } = s; frame(s); const a = b.atk, from = a.hx, dir = a.dir; for (let i = 0; i < 700 && b.atk; i++) { b.sinkT = 9; s.at(2, x < 165 ? 250 : 40); T.P.hp = T.P.max; T.P.inv = 9; s.step(1); assert.equal(a.dir, dir) } assert.ok(!b.atk); assert.ok(from < 165 ? a.hx < 0 : a.hx > 300, 'gone at ' + a.hx) }

@@ -5043,8 +5043,7 @@ function drawLevAll(e,on,a,g,yb,hh){
       c.save();if(s<0){c.translate(2*x,0);c.scale(-1,1)}c.globalAlpha=.8;levRope(x+42,Math.min(x+LEV_LONG,(s>0?W:x+x)+20),u=>yy+6+Math.sin((u-x)*.045-blink*9)*Math.min(11,(u-x-42)*.2),()=>9,u=>clamp((x+LEV_LONG-u)/300,0,1));c.restore();
       const hx=s>0?x-30:x+30-LEV_HEAD[0];levHead(hx,yy-42,.4,s<0);levEye(s>0?hx+LEV_EYE[0]:hx+LEV_HEAD[0]-LEV_EYE[0],yy-42+LEV_EYE[1]-1,8,5,1,P.x,P.y,1)}}
   if(!a)return;
-  if(a.id==='r1'){for(let i=0;i<16;i++){const x=(i*47+13)%W,y=H-((blink*420+i*61)%(H-TOP+40));g(x,y,1,26,'#5f8fc0',.5)}
-    if(a.ph==='mouth'){levEye(R(a.gx-70),H-24,26,12,Math.min(1,a.t%9),P.x,P.y,.95);levEye(R(a.gx+70),H-24,26,12,1,P.x,P.y,.95)}}
+  if(a.id==='r1'){for(let i=0;i<16;i++){const x=(i*47+13)%W,y=H-((blink*420+i*61)%(H-TOP+40));g(x,y,1,26,'#5f8fc0',.5)}}
   const k=a.d+a.id;
   if(k==='0a2'&&a.ph==='track')g(a.x-LEV.slamR,yb,LEV.slamR*2,hh,'#000814',.4);
   if((k==='0a3'&&a.t<LEV.pullT+.6)||(k==='3a1'&&a.ph==='in'))for(let i=0;i<22;i++){const x=(blink*260+i*53)%LEV.x,y=30+(i*37)%178;g(x,y,14,1,'#8fd8ff',.45)}
