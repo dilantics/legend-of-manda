@@ -11,7 +11,7 @@ const code = html.slice(html.lastIndexOf('<script>') + 8, html.lastIndexOf('</sc
 function boot(opt = {}) { // opt.ctx: a screen context to record drawing with; opt.createElement: a fake DOM, so baked art is used
   const grad = { addColorStop() {} };
   const ctx = opt.ctx || new Proxy({ createRadialGradient: () => grad }, { get: (t, k) => (k in t ? t[k] : () => {}), set: (t, k, v) => ((t[k] = v), true) });
-  const canvasL = {}, winL = {};
+  const canvasL = {}, winL = {}, docL = {}, contexts = [];
   const canvas = { getContext: () => ctx, addEventListener: (t, f) => (canvasL[t] = f), focus() {}, getBoundingClientRect: () => ({ top: 0, left: 0, width: 768, height: 480 }), setPointerCapture() {} };
   const param = () => ({ value: 0, setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {} });
   const node = () => ({ gain: param(), frequency: param(), Q: param(), type: '', buffer: null, connect: x => x, start() {}, stop() {}, setPeriodicWave() {} });
@@ -19,11 +19,11 @@ function boot(opt = {}) { // opt.ctx: a screen context to record drawing with; o
   const frames = [];
   const store = {};
   const g = {
-    document: { ...(opt.createElement ? { createElement: opt.createElement } : {}), getElementById: () => canvas, addEventListener() {}, fonts: null, hidden: false },
+    document: { ...(opt.createElement ? { createElement: opt.createElement } : {}), getElementById: () => canvas, addEventListener: (t, f) => (docL[t] = f), fonts: null, hidden: false },
     localStorage: { getItem: k => store[k] ?? null, setItem: (k, v) => (store[k] = v) },
     matchMedia: () => ({ matches: false, addEventListener() {} }),
     addEventListener: (t, f) => (winL[t] = f),
-    window: { AudioContext: function () { return { get currentTime() { return clock }, state: 'running', sampleRate: 8000, destination: {}, resume: () => Promise.resolve(), createGain: node, createOscillator: node, createBufferSource: node, createBiquadFilter: node, createPeriodicWave: () => ({}), ...(opt.audio || {}), createBuffer: (c, l) => ({ getChannelData: () => new Float32Array(l) }) } } },
+    window: { AudioContext: function () { const ac = { get currentTime() { return clock }, state: 'running', sampleRate: 8000, destination: {}, resume: () => Promise.resolve(), createGain: node, createOscillator: node, createBufferSource: node, createBiquadFilter: node, createPeriodicWave: () => ({}), ...(opt.audio || {}), createBuffer: (c, l) => ({ getChannelData: () => new Float32Array(l) }) }; contexts.push(ac); return ac } },
     performance: { now: () => now },
     requestAnimationFrame: f => frames.push(f),
     __MANDA_TEST__: true
@@ -37,7 +37,7 @@ function boot(opt = {}) { // opt.ctx: a screen context to record drawing with; o
   const step = n => { for (let i = 0; i < n; i++) { const f = frames.shift(); now += 16.7; clock += 0.0167; f && f(now) } };
   const heal = () => { if (T.P) T.P.hp = T.P.max };
   const click = () => canvasL.click && canvasL.click({});
-  return { T, key, step, heal, tap, click };
+  return { T, key, step, heal, tap, click, winL, docL, contexts, doc: g.document };
 }
 const LANES = [56, 92, 128, 164, 200];
 
@@ -6056,4 +6056,24 @@ test('mac-peng: every noodle hits the animals on its platform, tiny ones too, al
     assert.ok(made.size > 5, ty + ' noodles flew');
     assert.ok([...made].every(b => b.hit.has(e)), ty + ' at ' + x + ': ' + [...made].filter(b => !b.hit.has(e)).length + ' of ' + made.size + ' missed');
   }
+});
+
+test('sound comes back after leaving the page: paused, resumed, and a fresh engine on the first touch (iPhone Safari)', () => {
+  const start = () => {
+    const b = boot(); b.step(3); b.key('Enter'); b.step(80); const calls = [];
+    const ac = b.contexts[0]; ac.resume = () => (calls.push('resume'), Promise.resolve()); ac.suspend = () => (calls.push('suspend'), Promise.resolve()); ac.close = () => (calls.push('close'), Promise.resolve());
+    return { ...b, ac, calls };
+  };
+  const leave = b => { b.doc.hidden = true; b.docL.visibilitychange(); b.doc.hidden = false; b.docL.visibilitychange() };
+  const phone = start(); leave(phone);
+  assert.deepEqual(phone.calls, ['suspend', 'resume']);
+  assert.equal(phone.contexts.length, 1, 'nothing is swapped before a touch');
+  phone.winL.pointerdown({ pointerType: 'touch' }); phone.step(3);
+  assert.equal(phone.contexts.length, 2, 'the first touch swaps it, even if it says it is running'); assert.ok(phone.calls.includes('close'));
+  phone.step(80); phone.winL.pointerdown({ pointerType: 'touch' });
+  assert.equal(phone.contexts.length, 2, 'only the first touch');
+  const pc = start(); leave(pc); pc.winL.pointerdown({ pointerType: 'mouse' });
+  assert.equal(pc.contexts.length, 1, 'a mouse click keeps the engine that works');
+  const cut = start(); cut.ac.state = 'interrupted'; cut.winL.pointerdown({ pointerType: 'mouse' });
+  assert.equal(cut.contexts.length, 2, 'an interrupted one is swapped at any press');
 });

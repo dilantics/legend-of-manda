@@ -324,10 +324,26 @@ const saveVol=()=>{try{localStorage.setItem('fl-vol',JSON.stringify(VOL))}catch(
 const SFX_BASE=.97,MUS_BASE=.125; // base loudness before the sliders (raised about 35%)
 function applyVol(){if(master)master.gain.value=SFX_BASE*VOL.sfx}
 try{muted=localStorage.getItem('fl-mute')==='1'}catch(e){}
-function audioOn(){
-  if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)();master=AC.createGain();master.gain.value=SFX_BASE*VOL.sfx;master.connect(AC.destination)}catch(e){AC=null;return}}
-  if(AC.state==='suspended')AC.resume().catch(()=>{});
+// Leaving Safari on an iPhone can leave the sound 'interrupted', frozen, or "running" but silent, and resuming doesn't always help (WebKit bug 263627).
+// So it is paused on the way out and resumed on return, and the first touch back swaps in a fresh sound engine, which is what a refresh did.
+let acAway=false,acBorn=0,acSeen=-1,acMoved=0; // left the page since the engine was made; when it was made; its clock, and when that last moved
+const audioResume=()=>{try{AC.resume()?.catch?.(()=>{})}catch(e){}};
+function audioReset(){ // forget everything tied to the old engine or its clock; decoded sounds are kept, and a recorded song goes on where it was
+  const old=AC,s=MUS.src;MUS.back=s&&{id:s.id,at:trackPos(s)};
+  AC=master=null;MUS.gain=MUS.src=null;MUS.waves={};MUS.next=0;beamT=-9;clips.loops={};clips.last={};clips.busy={};clips.retry={};
+  for(const id in TRACKS){const k=TRACKS[id];k.busy=k.used=0;delete k.retry}
+  try{old.close()?.catch?.(()=>{})}catch(e){}
 }
+function audioOn(touch){ // on every tap and key
+  const now=performance.now(),stuck=AC&&(AC.state==='interrupted'||AC.state==='closed'||AC.state==='running'&&acSeen>=0&&now-acMoved>1000);
+  if(AC&&now-acBorn>1000&&(stuck||acAway&&touch===true))audioReset();
+  if(!AC){acBorn=acMoved=now;acSeen=-1;acAway=false;try{AC=new (window.AudioContext||window.webkitAudioContext)();master=AC.createGain();master.gain.value=SFX_BASE*VOL.sfx;master.connect(AC.destination)}catch(e){AC=null;return}}
+  if(AC.state!=='running')audioResume();
+}
+function audioLeave(){acAway=true;if(AC)try{AC.suspend()?.catch?.(()=>{})}catch(e){}}
+function audioBack(){acSeen=-1;acMoved=performance.now();if(AC&&!document.hidden)audioResume()}
+// a phone only lets sound start as the finger lifts, so not just on pointerdown
+for(const t of['pointerdown','pointerup','touchend','click'])addEventListener(t,e=>audioOn(e.pointerType==='touch'||t==='touchend'),true);
 function toggleMute(){muted=!muted;try{localStorage.setItem('fl-mute',muted?'1':'0')}catch(e){}if(!muted)sfx('ui')}
 // regular enemies are quieter than Manda and the bosses, recorded sounds and old notes alike (Roger 2026-12-24)
 const FOE_VOL=.5;let foeVol=1;
@@ -845,8 +861,9 @@ function trackLoad(id){
 function trackStart(id,at){
   const k=TRACKS[id],n=AC.createBufferSource(),g=AC.createGain();
   n.buffer=k.buf;n.loop=true;n.loopStart=k.loop[0];n.loopEnd=k.loop[1];g.gain.value=TRACK_VOL;
-  n.connect(g).connect(MUS.gain);n.start(AC.currentTime,at);MUS.src={n,g,id};
+  n.connect(g).connect(MUS.gain);n.start(AC.currentTime,at);MUS.src={n,g,id,at,t0:AC.currentTime};
 }
+const trackPos=s=>{const p=s.at+AC.currentTime-s.t0,[a,b]=TRACKS[s.id].loop;return p<b?p:a+(p-a)%(b-a)}; // how far into the song it is
 function trackStop(fade){
   const s=MUS.src;if(!s)return;MUS.src=null;const t=AC.currentTime;
   s.g.gain.setValueAtTime(TRACK_VOL,t);s.g.gain.linearRampToValueAtTime(0,t+fade);s.n.stop(t+fade+.02);
@@ -949,7 +966,7 @@ function trackTick(w){
   if(w==='hush'){if(MUS.cur!==w){trackStop(G&&G.bossT>0?.25:1.2);MUS.cur=w;MUS.want=null}return true}
   if(k&&k.buf){
     if(!MUS.src||MUS.src.id!==w){const b=phx(),late=st!=='music'&&k.body&&(b?!b.fall:!MUS.cur||MUS.cur===w&&MUS.wait!==w); // music switched back on (or loaded late) in the middle of a phase: skip its opening
-      trackStop(.25);startSong(w);trackStart(w,late?k.body:k.a);MUS.wait=null}
+      trackStop(.25);startSong(w);trackStart(w,MUS.back&&MUS.back.id===w?MUS.back.at:late?k.body:k.a);MUS.wait=MUS.back=null}
     return true}
   if(k&&k.busy&&!k.retry&&AC.currentTime-k.t0<TRACK_WAIT){if(MUS.cur!==w||MUS.src){trackStop(.4);startSong(w)}MUS.wait=w;MUS.next=AC.currentTime+.05;return true}
   if(MUS.src||MUS.cur==='hush'){trackStop(.4);startSong(w);MUS.next=AC.currentTime+.3}
@@ -959,6 +976,7 @@ function startSong(id){MUS.cur=id;MUS.sec='intro';MUS.pos=0;MUS.done=false;MUS.w
 // schedules notes slightly ahead of the audio clock; called every frame
 function musicTick(){
   if(!AC)return;
+  if(AC.currentTime!==acSeen){acSeen=AC.currentTime;acMoved=performance.now()}
   if(!MUS.gain){MUS.gain=AC.createGain();MUS.gain.connect(AC.destination)}
   MUS.gain.gain.value=MUS.on&&!muted?MUS_BASE*VOL.music:0;
   const now=AC.currentTime,w=wantSong();
@@ -9508,7 +9526,8 @@ cv.addEventListener('contextmenu',e=>e.preventDefault());
 const upright=matchMedia('(pointer:coarse) and (orientation:portrait)');
 upright.addEventListener?.('change',()=>{if(upright.matches&&st==='play'){st='pause';pausePage=0}});
 addEventListener('blur',()=>{keys.l=keys.r=keys.hold=0;resetTouch();if(st==='play'){st='pause';pausePage=0}});
-document.addEventListener('visibilitychange',()=>{if(AC&&MUS.src&&document.hidden)AC.suspend().catch(()=>{});else if(AC&&!document.hidden)audioOn();if(document.hidden&&st==='play'){st='pause';pausePage=0}});
+addEventListener('pagehide',audioLeave);addEventListener('pageshow',audioBack);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)audioLeave();else audioBack();if(document.hidden&&st==='play'){st='pause';pausePage=0}});
 
 newSetup();reset();wardSeed();
 // test hook: the automated tests (tests/game.test.mjs) set __MANDA_TEST__ to drive the game without a screen
