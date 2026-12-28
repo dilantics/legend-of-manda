@@ -5514,9 +5514,10 @@ function drawPolarBossFx(){
     if(!a)continue;
     if(a.id==='a1'&&(a.ph==='hop'||a.ph==='rear')){if(on){c.globalAlpha=.32;box(0,L[a.lane]-16,ICE.cols*ICE.w,16,C.hp);c.globalAlpha=1}}
     if(a.id==='a1'&&a.ph==='run'){const x=R(a.fx),y=L[a.lane];for(let i=0;i<6;i++)box(x+i*3-6,y-14+((i*5)%9),4,14-((i*5)%9),i%2?'#ffffff':'#9ad8f7')}
+    // the bite's teeth: only along the top of the top square and the bottom of the bottom one, none in the middle row (Roger 2026-12-28)
     if(a.id==='a3'&&a.hole&&(a.ph==='bubble'||(a.ph==='jump'&&a.pt>BEAR.jump*.55))){const h0=a.hole,bite=a.ph==='jump';
       for(let l=h0.l-1;l<=h0.l+1;l++)for(let k=h0.c-1;k<=h0.c+1;k++)if(l>=0&&l<5&&k>=0&&k<ICE.cols&&biteAt(h0,l,k)){const x=k*ICE.w,y=L[l];c.globalAlpha=bite?.6:on&&a.pt<.5?.5:.26;box(x+1,y-20,ICE.w-2,26,C.hp);c.globalAlpha=1;
-          if(bite)for(let i=0;i<4;i++){box(x+3+i*8,y-20,4,5,'#fff');box(x+3+i*8,y,4,5,'#fff')}else{box(x+1,y-20,ICE.w-2,1,C.hp);box(x+1,y+5,ICE.w-2,1,C.hp)}}
+          if(bite){if(l!==h0.l)for(let i=0;i<4;i++)box(x+3+i*8,l<h0.l?y-20:y,4,5,'#fff')}else{box(x+1,y-20,ICE.w-2,1,C.hp);box(x+1,y+5,ICE.w-2,1,C.hp)}}
       if(!bite)for(const h of[...a.near,h0]){const hot=h===h0,x=R(iceX(h.c)),y=L[h.l];for(let i=0;i<5;i++){const k=(blink*1.6+i*.21)%1;box(x-10+((i*9)%20),R(y+6-k*18),hot?3:2,hot?3:2,hot?'#ff8a8a':'#d8f4ff')}}}
   }
 }

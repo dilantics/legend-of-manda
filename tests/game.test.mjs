@@ -5310,6 +5310,18 @@ test('Breathing Hole: the bear leaves by the right edge and is not on screen unt
   const s = bearFight(1, 130, 'a3'), { T, b } = s; let off = 0, on = 0; for (let i = 0; i < 700 && b.atk; i++) { const ph = b.atk.ph; if (['pick', 'bubble', 'jump'].includes(ph)) { if (b.hidden && b.x >= 384) off++; else on++ } T.P.inv = 9; s.step(1) } assert.ok(off > 300); assert.equal(on, 0); assert.ok(!b.hidden); assert.equal(b.x, b.home);
 });
 
+test('Breathing Hole: the bite has teeth only on top of the top square and at the bottom of the bottom one (Roger 2026-12-28)', () => {
+  let rects = []; const c = { createRadialGradient: () => ({ addColorStop() {} }), fillRect(x, y, w, h) { if (this.fillStyle === '#fff' && w === 4 && h === 5) rects.push([x, y]) } };
+  const ctx = new Proxy(c, { get: (t, k) => (k in t ? t[k] : () => {}), set: (t, k, v) => ((t[k] = v), true) });
+  const { T, key, step } = boot({ ctx }); step(2); key('Enter'); T.st = 'play'; T.en.length = 0; T.G.phase = 'boss'; T.G.stage = 20; T.G.lap = 4; T.G.bio[16] = 'POLAR SHELF'; T.spawnBoss('polarbear'); const b = T.en.find(e => e.d.boss);
+  b.x = T.BEAR.home; T.P.inv = 9; step(1);
+  const bite = l => { b.gap = 1e9; T.P.inv = 9; b.atk = { id: 'a3', t: 0, k: 0, ph: 'jump', pt: T.BEAR.jump, hole: { l, c: 4 }, near: [] }; rects = []; step(1); return rects.map(r => r.join()).sort() };
+  const row = y => [0, 1, 2, 3].map(i => [4 * T.ICE.w + 3 + i * 8, y].join());
+  assert.deepEqual(bite(2), [...row(LANES[1] - 20), ...row(LANES[3])].sort());
+  assert.deepEqual(bite(0), row(LANES[1]).sort(), 'top platform: only the square below has teeth');
+  assert.deepEqual(bite(4), row(LANES[3] - 20).sort(), 'bottom platform: only the square above has teeth');
+});
+
 test('mountain lion: a rock slide warns for at least a second before anything falls', () => {
   const s = lionFight(2, 160), { T, b } = s; assert.ok(T.LION.rocksWarn >= 1); b.gap = 5.5; b.rockT = null; for (let i = 0; i < 100 && !b.slide; i++) frame(s); assert.ok(b.slide); T.P.face = Math.sign(b.x + 20 - T.P.x - 4) || 1; b.rest = 99;
   let n = 0; for (; n < 200; n++) if (frame(s)) break; assert.ok(n >= 57, 'first hit after ' + n + ' frames');
