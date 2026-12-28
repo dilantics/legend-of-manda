@@ -3082,6 +3082,8 @@ test('Scent Trail: two wolves run her exact path; keeping on the move is safe, s
   const serp = (s, i) => { const { T } = s; if (T.P.jt < 1) return; if (s.d == null) { s.d = 1; s.v = 1 } if (s.d > 0 ? T.P.x >= 230 : T.P.x <= 10) { if (T.P.lane + s.v > 4 || T.P.lane + s.v < 0) s.v *= -1; s.key(s.v > 0 ? 's' : 'w'); s.d *= -1 } T.P.x += s.d * 110 / 60 };
   assert.equal(run(serp).hits, 0, 'a route up and down the platforms');
   assert.ok(run(() => {}).hits >= 1, 'standing still');
+  // time to read the warning first: the first wolf comes after about 1.5 s, and after more than 1.1 s below half food
+  for (const [rage, lo, hi] of [[0, 1.5, 1.65], [1, 1.1, 1.25]]) { const s = stage15('wolfalpha', 'a1'), { b } = s; s.at(2, 100); if (rage) b.hp = b.max * .4; let i = 0; while (i < 300 && !frame(s)) i++; assert.ok(i / 60 >= lo && i / 60 <= hi, `rage ${rage}: first bite at ${i / 60} s`) }
   assert.ok(run((s, i) => { s.T.P.x += (i < 75 ? 1 : -1) * 110 / 60; if (s.T.P.x < 4) s.T.P.x = 4 }).hits >= 1, 'doubling back');
 });
 
