@@ -5832,7 +5832,7 @@ test('run history page, end screens and Collection draw; keys and taps work', ()
   assert.ok(T.overList().some(r => r.gone && r.d.id === 'cat'), 'a swapped-out animal still shows'); step(1); assert.ok(texts.includes('FED 7'), 'top animals on the end screen');
   T.openBoard('title'); step(1); assert.ok(texts.includes('H: HISTORY'));
   key('h'); assert.equal(T.st, 'hist'); step(1); assert.equal(T.hv.list.length, 7);
-  key('s'); assert.equal(T.hv.sel, 1); key('d'); assert.equal(T.hv.sel, 5); key('a'); assert.equal(T.hv.sel, 0); tap(100, 60); assert.equal(T.hv.sel, 2); step(1);
+  key('s'); assert.equal(T.hv.sel, 1); key('d'); assert.equal(T.hv.sel, 4); key('a'); assert.equal(T.hv.sel, 0); tap(100, 60); assert.equal(T.hv.sel, 2); step(1);
   tap(192, 198); assert.equal(T.st, 'lboard'); tap(T.HB.x + 20, 198); assert.equal(T.st, 'hist'); key('Escape'); key('Escape'); assert.equal(T.st, 'title');
   T.coll.w.push('cat'); T.collUI.tab = 0; T.collUI.page = Math.floor(T.WEAPONS.findIndex(w => w.id === 'cat') / 5); texts.length = 0; T.drawColl(); assert.ok(texts.includes('FED 28'));
   T.G.fedBy = { [T.P.own[0]]: 4 }; T.st = 'ending'; step(1); assert.ok(texts.includes('FED 4')); T.c.fillText = f0;
@@ -5854,6 +5854,45 @@ test('Supabase: runs wait while the table is missing, then go up once; totals co
     await T.syncRuns(); assert.equal(posts.length, 1, 'never sent twice');
     mode = 500; T.G.ended = 0; T.G.cont = ''; T.G.fedBy = { cat: 2 }; T.runEnd(); await new Promise(r => setTimeout(r, 20)); assert.equal(T.fedTotals().cat, 102, 'offline runs add on top');
   } finally { globalThis.fetch = real }
+});
+
+test('run items: saved when the run ends, active item last, and every id fits the database rule', () => {
+  const { T } = statsRun(), ids = [...T.ITEMS, ...T.ACTIVES].map(d => d.id);
+  assert.equal(new Set(ids).size, ids.length, 'an item and an active never share an id');
+  for (const id of ids) assert.match(id, /^[a-z0-9]{2,30}$/);
+  const [a, b] = T.ITEMS.map(d => d.id), act = T.ACTIVES[0].id;
+  T.P.list = [b, a]; T.P.items = new Set([b, a]); T.P.act = act; T.G.fedBy = { cat: 1 }; T.st = 'over'; T.runEnd();
+  assert.deepEqual(T.histRuns()[0].items, [b, a, act]);
+});
+
+test('run items: online runs carry them; without the new column the run still goes up and the items stay on the device', async () => {
+  const { T } = statsRun(), real = globalThis.fetch, posts = []; let column = false;
+  globalThis.fetch = async (u, o = {}) => {
+    if (o.method === 'POST' && u.endsWith('/runs')) { const b = JSON.parse(o.body); if ('items' in b && !column) return { ok: false, status: 400 }; posts.push(b); return { ok: true, status: 201 } }
+    return { ok: true, status: 200, json: async () => [] };
+  };
+  const end = async () => { T.G.ended = 0; T.G.cont = ''; T.G.fedBy = { cat: 5 }; T.st = 'over'; T.runEnd(); await new Promise(r => setTimeout(r, 20)) };
+  try {
+    T.LB.sb = { url: 'https://x.supabase.co', key: 'k' }; T.P.act = null; T.P.list = ['feather'];
+    await end(); assert.equal(posts.length, 1); assert.ok(!('items' in posts[0])); assert.equal(T.histRuns()[0].sent, 1); assert.deepEqual(T.histRuns()[0].items, ['feather']);
+    column = true; await end(); assert.deepEqual(posts[1].items, ['feather']);
+    const old = T.histRuns()[0]; delete old.items; old.sent = 0; old.id = 'oldrun'; T.setLS('fl-hist', JSON.stringify([old]));
+    await T.syncRuns(); assert.equal(posts[2].run_id, 'oldrun'); assert.ok(!('items' in posts[2]), 'an old waiting run goes up as before');
+  } finally { globalThis.fetch = real }
+});
+
+test('run items: the history page and its DETAILS show them; old runs say why they have none', () => {
+  const { T, key, step, tap } = statsRun(), texts = [], f0 = T.c.fillText; T.c.fillText = s => texts.push(String(s));
+  const all = T.ITEMS.map(d => d.id), base = { name: 'TESTER', board: 'a0', score: 5, hits: 1, stage: 9, win: false, secs: 60, bosses: 1, by: 'BOAR', total: 9, fed: { cat: 9 } };
+  const see = () => { texts.length = 0; step(1); return texts };
+  T.setLS('fl-hist', JSON.stringify([{ ...base, id: 'run1', t: 5, items: all.slice(0, 30).concat(T.ACTIVES[0].id) }, { ...base, id: 'run2', t: 4 }, { ...base, id: 'run3', t: 3, items: [] }, { ...base, id: 'run4', t: 2, items: ['goneitem', all[0]] }]));
+  T.openHist(); assert.ok(see().includes('+15'), 'more than one row fits says how many are left');
+  tap(100, 150); assert.ok(T.hv.open); assert.ok(see().includes('ITEMS 31')); key('d'); assert.ok(see().includes(T.ITEMS[0].name)); key('w'); assert.ok(see().includes(T.ACTIVES[0].name));
+  tap(330, 198); assert.equal(T.hv.open, null); assert.equal(T.st, 'hist');
+  key('s'); assert.ok(see().includes('PLAYED BEFORE ITEMS WERE SAVED'));
+  key('s'); assert.ok(see().includes('NO ITEMS'));
+  key('s'); key('Enter'); assert.ok(see().includes('ITEMS 1'), 'an item that left the game is skipped'); key('Escape'); assert.equal(T.st, 'hist'); key('Escape'); assert.equal(T.st, 'lboard');
+  T.c.fillText = f0;
 });
 
 // ---------- wardrobe (Roger 2026-12-24) ----------

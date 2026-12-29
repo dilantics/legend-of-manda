@@ -1667,6 +1667,8 @@ const readLS=(k,d)=>{try{return JSON.parse(localStorage.getItem(k)||'null')||d}c
 const histRuns=()=>{const a=readLS('fl-hist',[]);return Array.isArray(a)?a.filter(r=>r&&r.id):[]};
 const who=()=>NAME||'PLAYER';
 const cleanFed=o=>{const m={};if(o&&typeof o==='object')for(const k in o){const n=Math.round(+o[k]);if(n>0&&/^[a-z]{2,20}$/.test(k))m[k]=Math.min(n,100000)}return m};
+// what she still carried when the run ended: items in the order she found them, then the active item. null: played before items were saved (Roger 2026-12-29)
+const cleanItems=a=>Array.isArray(a)?[...new Set(a.filter(id=>typeof id==='string'&&/^[a-z0-9]{2,30}$/.test(id)))].slice(0,200):null;
 const HIST={rows:[],of:'',err:0,loading:0,busy:0};
 // adds one run's feeds to a total; a run that went on into endless already holds the feeds of its first part, so those come off
 function addFed(tot,r,all){const f=cleanFed(r.fed);for(const k in f)tot[k]=(tot[k]||0)+f[k];
@@ -1686,8 +1688,10 @@ async function syncRuns(){
   if(!LB.sb||typeof fetch==='undefined')return;if(HIST.busy){HIST.again=1;return}HIST.busy=1;HIST.again=0;
   try{
     for(const r of histRuns().filter(r=>!r.sent).slice(0,50)){
-      const q=await fetch(LB.sb.url+'/rest/v1/runs',{method:'POST',headers:Object.assign({'Content-Type':'application/json',Prefer:'return=minimal'},sbHeaders()),
-        body:JSON.stringify({run_id:r.id,name:r.name,board:r.board,score:r.score,hits:r.hits,stage:r.stage,win:!!r.win,secs:r.secs||0,bosses:r.bosses||0,sent_by:r.by||'',fed_total:r.total||0,fed:cleanFed(r.fed),cont:r.cont||null,ended_at:new Date(r.t).toISOString()})});
+      const items=cleanItems(r.items),send=more=>fetch(LB.sb.url+'/rest/v1/runs',{method:'POST',headers:Object.assign({'Content-Type':'application/json',Prefer:'return=minimal'},sbHeaders()),
+        body:JSON.stringify(Object.assign({run_id:r.id,name:r.name,board:r.board,score:r.score,hits:r.hits,stage:r.stage,win:!!r.win,secs:r.secs||0,bosses:r.bosses||0,sent_by:r.by||'',fed_total:r.total||0,fed:cleanFed(r.fed),cont:r.cont||null,ended_at:new Date(r.t).toISOString()},more))});
+      let q=await send(items?{items}:{});
+      if(q.status===400&&items)q=await send({}); // no items column yet (supabase/add-run-items.sql): the run still goes up, its items stay on this device
       if(q.ok||q.status===409)markRun(r.id,1);   // 409: it already got there
       else if(q.status===400)markRun(r.id,-1);   // refused for good: it stays on this device only
       else break;                                // offline or no table yet: try again later
@@ -1704,7 +1708,7 @@ function histFetch(){
   Promise.allSettled([get('scores?select=run_id,board,score,hits,stage,win,created_at'+n+'&order=created_at.desc&limit=200'),get('runs?select=*'+n+'&order=ended_at.desc&limit=200')]).then(([a,b])=>{
     if(nm!==NAME)return;
     const old=(a.value||[]).map(r=>({id:r.run_id,name:nm,board:r.board,score:r.score,hits:r.hits,stage:r.stage,win:r.win,t:Date.parse(r.created_at)||0}));
-    const full=(b.value||[]).map(r=>({id:r.run_id,name:nm,board:r.board,score:r.score,hits:r.hits,stage:r.stage,win:r.win,secs:r.secs,bosses:r.bosses,by:r.sent_by,total:r.fed_total,fed:r.fed,cont:r.cont,t:Date.parse(r.ended_at)||0}));
+    const full=(b.value||[]).map(r=>({id:r.run_id,name:nm,board:r.board,score:r.score,hits:r.hits,stage:r.stage,win:r.win,secs:r.secs,bosses:r.bosses,by:r.sent_by,total:r.fed_total,fed:r.fed,items:cleanItems(r.items),cont:r.cont,t:Date.parse(r.ended_at)||0}));
     HIST.rows=old.concat(full);HIST.of=nm;HIST.loading=0;HIST.err=a.status==='rejected'&&b.status==='rejected'?1:0;if(st==='hist')histRefresh()});
 }
 function histList(){
@@ -1727,7 +1731,7 @@ function runEnd(){
   G.runId=r.id;G.board=r.board;
   if(G.dev)return; // dev runs stay off the leaderboard
   WARD.r++;if(!G.rush){WARD.st=Math.max(WARD.st,G.stage);if(r.win)WARD.w=Math.max(WARD.w,Math.min(10,G.asc+1))}wardCheck();
-  const full={secs:Math.round(G.time||0),bosses:G.bossN||0,by:r.win?'':String(G.lastBy||'').slice(0,40),total:G.fedN||0,fed:cleanFed(G.fedBy),cont:G.cont||''};
+  const full={secs:Math.round(G.time||0),bosses:G.bossN||0,by:r.win?'':String(G.lastBy||'').slice(0,40),total:G.fedN||0,fed:cleanFed(G.fedBy),items:cleanItems(P.list.concat(P.act||[])),cont:G.cont||''};
   if(NAME)submitRun(r,full);else askName(()=>submitRun(r,full),'');
 }
 // ---------- the name box: a real text field over the game, so phone keyboards work ----------
@@ -1803,16 +1807,18 @@ function boardTap(gx,gy){
   else if(gy>=190&&gx>W/2-50&&gx<W/2+50)leaveBoard();
 }
 // ---------- run history: every finished run under this name, newest first (opened from the leaderboard) ----------
-const HB={x:W-108,y:193,w:92,h:14},HIST_PER=5,HIST_Y=16,HIST_H=20,HIST_FED=6;
-let hv={sel:0,list:[]};
+const HB={x:W-108,y:193,w:92,h:14},HIST_PER=4,HIST_Y=16,HIST_H=20,HIST_FED=6,HIST_BOX=100,HIST_IT=18;
+let hv={sel:0,list:[],open:null}; // open: the run whose DETAILS page is up
 // runs from other devices drop in while you look: the picked run stays picked
 function histRefresh(){const id=hv.list[hv.sel]&&hv.list[hv.sel].id;hv.list=histList();const i=hv.list.findIndex(r=>r.id===id);if(i>=0)hv.sel=i}
-function openHist(){hv={sel:0,list:histList()};st='hist';sfx('ui');histFetch()}
+function openHist(){hv={sel:0,list:histList(),open:null};st='hist';sfx('ui');histFetch()}
 const boardName=b=>b==='a0'?'NORMAL':/^a\d+$/.test(b)?'APPETITE '+b.slice(1):b==='rush'?'BOSS RUSH':String(b||'').startsWith('daily')?'DAILY':String(b||'').toUpperCase();
 const runDate=t=>{if(!t)return'-';const d=new Date(t),h=d.getHours();return(d.getMonth()+1)+'/'+d.getDate()+'/'+String(d.getFullYear()).slice(2)+' '+(h%12||12)+':'+String(d.getMinutes()).padStart(2,'0')+(h<12?'A':'P')};
 const runTime=s=>{const h=Math.floor(s/3600),m=Math.floor(s/60)%60,q=String(s%60).padStart(2,'0');return h?h+':'+String(m).padStart(2,'0')+':'+q:m+':'+q};
+const runItems=r=>(cleanItems(r.items)||[]).filter(id=>ID[id]||AD[id]).map(id=>ID[id]?{k:'i',d:ID[id]}:{k:'a',d:AD[id]});
 const topFed=f=>Object.entries(cleanFed(f)).filter(([id])=>WD[id]).sort((a,b)=>b[1]-a[1]);
 function drawHist(){
+  if(hv.open){drawDetails();return}
   box(0,0,W,H,'#1b1830');
   const l=hv.list,pages=Math.max(1,Math.ceil(l.length/HIST_PER));hv.sel=clamp(hv.sel,0,Math.max(0,l.length-1));const p=Math.floor(hv.sel/HIST_PER);
   txt(NAME?NAME+"'S RUNS":'RUN HISTORY',W/2,4,C.me,8,'center');txt((p+1)+'/'+pages,W-8,4,C.dim,8,'right');
@@ -1823,28 +1829,38 @@ function drawHist(){
     txt(runDate(r.t),14,y,C.dim);txt(boardName(r.board),14,y+9,C.ink);
     txt(r.win?'WON':(r.board==='rush'?'BOSS ':'STAGE ')+r.stage,162,y+4,r.win?C.gold:C.hp);txt(String(r.score),W-82,y+4,C.ink,8,'right');txt(r.secs?runTime(r.secs):'-',W-14,y+4,C.dim,8,'right')});
   const r=l[hv.sel];
-  if(r){panel(8,120,W-16,69,C.gold);
-    txt(r.win?'YOU WON!':r.by?'SENT HOME BY '+r.by.slice(0,30):'SENT HOME',14,124,r.win?C.gold:C.hp);
-    if(!r.fed)txt('HITS '+r.hits,14,134,C.ink),txt('PLAYED BEFORE FEEDS WERE COUNTED',W/2,160,C.dim,8,'center');
+  if(r){const Y=HIST_BOX;panel(8,Y,W-16,89,C.gold);
+    txt(r.win?'YOU WON!':r.by?'SENT HOME BY '+r.by.slice(0,24):'SENT HOME',14,Y+4,r.win?C.gold:C.hp);
+    if(!r.fed)txt('HITS '+r.hits,14,Y+14,C.ink),txt('PLAYED BEFORE FEEDS WERE COUNTED',W/2,Y+44,C.dim,8,'center');
     else{
-      txt('HITS '+r.hits+'  BOSSES '+(r.bosses||0)+'  FED '+(r.total||0),14,134,C.ink);
-      const f=topFed(r.fed);if(f.length>HIST_FED)txt('+'+(f.length-HIST_FED)+' MORE',W-14,134,C.dim,8,'right');
-      f.slice(0,HIST_FED).forEach(([id,n],j)=>{const x=14+(j%3)*120,y=145+Math.floor(j/3)*22,d=WD[id];collIcon(x,y,d,'w',true);txt(d.name.slice(0,11),x+24,y+1,d.col);txt('FED '+n,x+24,y+11,C.gold)});
-      if(!f.length)txt('NO ANIMAL FED ANYONE',W/2,160,C.dim,8,'center')}}
+      txt('DETAILS',W-14,Y+4,C.gold,8,'right');
+      txt('HITS '+r.hits+'  BOSSES '+(r.bosses||0)+'  FED '+(r.total||0),14,Y+14,C.ink);
+      const f=topFed(r.fed);if(f.length>HIST_FED)txt('+'+(f.length-HIST_FED)+' MORE',W-14,Y+14,C.dim,8,'right');
+      f.slice(0,HIST_FED).forEach(([id,n],j)=>{const x=14+(j%3)*120,y=Y+25+Math.floor(j/3)*22,d=WD[id];collIcon(x,y,d,'w',true);txt(d.name.slice(0,11),x+24,y+1,d.col);txt('FED '+n,x+24,y+11,C.gold)});
+      if(!f.length)txt('NO ANIMAL FED ANYONE',W/2,Y+40,C.dim,8,'center');
+      // her items in one row under the animals; DETAILS lists them all with their names
+      const its=runItems(r),n=its.length>HIST_IT?HIST_IT-2:its.length;
+      its.slice(0,n).forEach((o,j)=>{const x=14+j*20,y=Y+70;box(x,y,16,16,C.dark);if(!icon(o.d.id,x,y))box(x+2,y+2,12,12,o.k==='i'?CATCOL[o.d.cat]:o.d.col)});
+      if(its.length>n)txt('+'+(its.length-n),W-14,Y+74,C.dim,8,'right');
+      if(!n)txt(r.items?'NO ITEMS':'PLAYED BEFORE ITEMS WERE SAVED',W/2,Y+74,C.dim,8,'center')}}
   box(6,194,60,14,C.dark);txt('< PREV',36,197,p>0?C.ink:C.dim,8,'center');
   box(W-66,194,60,14,C.dark);txt('NEXT >',W-36,197,p<pages-1?C.ink:C.dim,8,'center');
   box(W/2-40,194,80,14,C.dark);txt('BACK',W/2,197,C.ink,8,'center');
 }
 function histSel(i){const n=clamp(i,0,Math.max(0,hv.list.length-1));if(n!==hv.sel){hv.sel=n;sfx('rtick')}}
 function histPage(d){const p=Math.floor(hv.sel/HIST_PER)+d;if(p>=0&&p*HIST_PER<hv.list.length)histSel(p*HIST_PER)}
+function histOpen(){const r=hv.list[hv.sel];if(r&&r.fed){hv.open=r;overTab=0;overSel=0;overTop=0;sfx('ui')}}
 function histBack(){st='lboard';sfx('ui')}
 function histKey(k,lk){
-  if(k==='Escape'||k==='Enter'||k===' '||lk==='h')histBack();
+  if(hv.open){if(detKey(k,lk))hv.open=null}
+  else if(k==='Enter'||k===' ')histOpen();else if(k==='Escape'||lk==='h')histBack();
   else if(k==='ArrowUp'||lk==='w')histSel(hv.sel-1);else if(k==='ArrowDown'||lk==='s')histSel(hv.sel+1);
   else if(k==='ArrowLeft'||lk==='a')histPage(-1);else if(k==='ArrowRight'||lk==='d')histPage(1);
 }
 function histTap(gx,gy){
+  if(hv.open){if(detTap(gx,gy))hv.open=null;return}
   if(gy>=190){if(gx<74)histPage(-1);else if(gx>W-74)histPage(1);else if(gx>W/2-50&&gx<W/2+50)histBack();return}
+  if(gy>=HIST_BOX){histOpen();return}
   const j=Math.floor((gy-HIST_Y+1)/HIST_H),i=Math.floor(hv.sel/HIST_PER)*HIST_PER+j;if(j>=0&&j<HIST_PER&&i<hv.list.length)histSel(i);
 }
 // ---------- continue run: checkpoints saved in this browser ----------
@@ -8356,8 +8372,10 @@ function drawBedArt(cx,cy){
   txt('Z',cx+30+Math.sin(blink*2)*2,cy-30,C.dim,8,'center');txt('z',cx+40+Math.sin(blink*2+1)*2,cy-40,C.dim,8,'center');
 }
 // animals: the ones she still had, then (grayed out) any she swapped away that fed someone
-const fedOf=id=>(G.fedBy&&G.fedBy[id])||0;
-function overList(t=overTab){return t===0?P.own.map(id=>({k:'w',d:WD[id]})).concat(topFed(G.fedBy).filter(([id])=>!P.own.includes(id)).map(([id])=>({k:'w',d:WD[id],gone:1}))):P.list.map(id=>({k:'i',d:ID[id]})).concat(P.act?[{k:'a',d:AD[P.act]}]:[])}
+const seenRun=()=>st==='hist'?hv.open:null; // DETAILS of a run from the history page, or null for the run that just ended
+const fedOf=id=>{const r=seenRun(),f=r?cleanFed(r.fed):G.fedBy;return(f&&f[id])||0};
+function overList(t=overTab){const r=seenRun();if(r)return t===0?topFed(r.fed).map(([id])=>({k:'w',d:WD[id]})):runItems(r);
+  return t===0?P.own.map(id=>({k:'w',d:WD[id]})).concat(topFed(G.fedBy).filter(([id])=>!P.own.includes(id)).map(([id])=>({k:'w',d:WD[id],gone:1}))):P.list.map(id=>({k:'i',d:ID[id]})).concat(P.act?[{k:'a',d:AD[P.act]}]:[])}
 function endStars(){box(0,0,W,H,'#120f1e');for(let i=0;i<40;i++)box((i*53)%W,(i*37)%120,1,1,i%3?'#3a3366':'#6a62a8')}
 function endStats(rows){
   rows.forEach(([l,v,col],i)=>{const y=36+i*21;txt(l,206,y+5,C.dim);txt(String(v),348,y,col,16,'right')});
@@ -8401,12 +8419,13 @@ function drawDetails(){
   ['ANIMALS','ITEMS'].forEach((t,i)=>{const x=12+i*182,sel=i===overTab;box(x,OV_TAB_Y,178,OV_TAB_H,sel?C.sel:C.dark);txt(t+' '+overList(i).length,x+90,OV_TAB_Y+5,sel?C.gold:C.dim,8,'center')});
   const list=overList();overSel=clamp(overSel,0,Math.max(0,list.length-1));
   if(overSel<overTop)overTop=overSel;if(overSel>=overTop+OV_ROWS)overTop=overSel-OV_ROWS+1;
-  if(!list.length)txt(overTab?'NO ITEMS':'NO ANIMALS',W/2,90,C.dim,8,'center');
+  const run=seenRun();
+  if(!list.length)txt(overTab?run&&!run.items?'PLAYED BEFORE ITEMS WERE SAVED':'NO ITEMS':'NO ANIMALS',W/2,90,C.dim,8,'center');
   list.slice(overTop,overTop+OV_ROWS).forEach((r,j)=>{const y=OV_LIST_Y+j*OV_ROWH;
     box(12,y,360,25,overTop+j===overSel?C.sel:C.panel);collIcon(16,y+2,r.d,r.k,true);
     txt(r.d.name,42,y+4,r.gone?C.dim:C.ink);txt(r.d.desc,42,y+14,C.dim);
     txt(r.k==='w'?'FED '+fedOf(r.d.id):RNAME[r.d.rar],366,y+4,r.k==='w'?C.gold:RCOL[r.d.rar],8,'right')});
-  txt('FED '+(G.fedN||0)+'  HITS '+G.hits,12,188,C.ink);txt('BOSSES '+(G.bossN||0)+'  COINS '+(G.coinsTotal||0),12,201,C.dim);
+  txt('FED '+((run?run.total:G.fedN)||0)+'  HITS '+(run||G).hits,12,188,C.ink);txt(run?'BOSSES '+(run.bosses||0):'BOSSES '+(G.bossN||0)+'  COINS '+(G.coinsTotal||0),12,201,C.dim);
   if(list.length>OV_ROWS){drawBtn(Object.assign({label:'^',off:overTop<=0},OV_UP));drawBtn(Object.assign({label:'v',off:overTop+OV_ROWS>=list.length},OV_DN))}
   drawBtn(Object.assign({label:'BACK'},OV_BACK),1);
 }
@@ -8417,18 +8436,24 @@ function overSetTab(t){if(t!==overTab){overTab=t;overSel=0;overTop=0;sfx('rtick'
 function endTap(gx,gy){
   if(!endReady())return;
   if(!endMore){const bs=endBtns(),i=bs.findIndex(b=>inBtn(b,gx,gy));if(i>=0){endSel=i;endChoose(bs[i].k)}return}
-  if(inBtn(OV_BACK,gx,gy)){endMore=0;sfx('ui');return}
+  if(detTap(gx,gy))endMore=0;
+}
+// taps and keys on the DETAILS page itself; true = close it
+function detTap(gx,gy){
+  if(inBtn(OV_BACK,gx,gy)){sfx('ui');return true}
   if(overList().length>OV_ROWS){if(inBtn(OV_UP,gx,gy)){overPage(-1);return}if(inBtn(OV_DN,gx,gy)){overPage(1);return}}
   if(gy>=OV_TAB_Y-3&&gy<OV_TAB_Y+OV_TAB_H+3){overSetTab(gx<W/2?0:1);return}
   if(gy>=OV_LIST_Y&&gy<OV_LIST_Y+OV_ROWS*OV_ROWH){const i=overTop+Math.floor((gy-OV_LIST_Y)/OV_ROWH);if(i<overList().length&&i!==overSel){overSel=i;sfx('rtick')}}
 }
+function detKey(k,lk){
+  if(k==='Enter'||k===' '||k==='Escape'){sfx('ui');return true}
+  if(k==='ArrowUp'||lk==='w')overMove(-1);else if(k==='ArrowDown'||lk==='s')overMove(1);
+  else if(k==='ArrowLeft'||k==='ArrowRight'||'adqe'.includes(lk)||k==='Tab')overSetTab(overTab^1);
+}
 function endKey(k,lk){
   if(!endReady())return;
   const up=k==='ArrowUp'||lk==='w',dn=k==='ArrowDown'||lk==='s',lt=k==='ArrowLeft'||lk==='a',rt=k==='ArrowRight'||lk==='d',ok=k==='Enter'||k===' ';
-  if(endMore){
-    if(ok||k==='Escape'){endMore=0;sfx('ui')}
-    else if(up||dn)overMove(up?-1:1);else if(lt||rt||lk==='q'||lk==='e'||k==='Tab')overSetTab(overTab^1);
-    return}
+  if(endMore){if(detKey(k,lk))endMore=0;return}
   const bs=endBtns(),n=bs.length,top=n-3;
   if(lt||rt){endSel=(endSel+(lt?-1:1)+n)%n;sfx('rtick')}
   else if(up||dn){endSel=endSel<top?(top===2&&endSel===1?top+2:top):0;sfx('rtick')}
